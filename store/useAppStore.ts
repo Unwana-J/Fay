@@ -371,7 +371,7 @@ export interface AppState {
   authUserId: string | null;
   isCloudSynced: boolean;
   lastCloudSyncAt: number | null;
-  registerWithCloud: (email: string, password: string, confirmedUsername?: string) => Promise<{ success: boolean; error?: string }>;
+  registerWithCloud: (email: string, password: string, confirmedUsername?: string) => Promise<{ success: boolean; error?: string; emailExists?: boolean }>;
   loginWithCloud: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logoutFromCloud: () => Promise<void>;
   syncToCloud: () => Promise<void>;
@@ -685,6 +685,12 @@ export const useAppStore = create<AppState>()(
         });
 
         if (res.success && res.user) {
+          // If the email already existed and password matched, signUpWithEmail transparently
+          // signed into the existing account. Merge cloud + local state into that single profile.
+          if (res.isNewUser === false && res.data) {
+            return get().loginWithCloud(trimmed, password);
+          }
+
           const prevDeviceId = state.profile.id;
           const prevUsername = state.profile.username;
 
@@ -732,7 +738,11 @@ export const useAppStore = create<AppState>()(
           analytics.track("account_registered_cloud", { email: trimmed, username: chosenUsername });
           return { success: true };
         } else {
-          return { success: false, error: res.error || "Failed to seal scholarship in the cloud." };
+          return {
+            success: false,
+            emailExists: res.emailExists,
+            error: res.error || "Failed to seal scholarship in the cloud.",
+          };
         }
       },
 

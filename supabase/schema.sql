@@ -105,6 +105,10 @@ create table if not exists public.user_profiles (
   updated_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
+create unique index if not exists user_profiles_email_unique_idx
+  on public.user_profiles (lower(email))
+  where email is not null and trim(email) <> '';
+
 alter table public.user_profiles enable row level security;
 
 drop policy if exists "Users can view their own profile" on public.user_profiles;

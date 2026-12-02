@@ -931,3 +931,24 @@
      - Surfaced inline on the post-sprint completion screen, inside Profile settings alongside Web Push reminders, and as a subtle dismissible banner on the Dashboard. Removed `orientation: "portrait"` from `app/manifest.ts` for desktop window resizing and added a `maskable` 512px icon entry for Android.
 - **"Building in Public" Content Takeaway**:
   > *"Browser push permissions get blocked half the time. Putting a repeating 10-minute calendar block in the user's own Apple/Outlook/Google Calendar — plus a one-click 'Install as an app' button right after their first completed take — builds a real daily habit with zero backend cron jobs."*
+
+
+---
+
+## Single-Account Email Deduplication Across Devices
+
+- **Date / Phase**: 02 Dec 2026 — Phase 2, Multi-Device Cloud Sync & Account Integrity
+- **The Problem / Context**:
+  When a user who already registered on one device (e.g. laptop) opened Fey on a second device (e.g. phone) and entered their same email in the **Sign Up** form, Supabase's default anti-enumeration behavior returned a fake `user` object with `identities: []` and `session: null` instead of an error. `signUpWithEmail` did not check for empty `identities`, and `public.user_profiles` lacked a unique index on `lower(email)`, allowing two separate profiles to be linked to the same email address.
+- **User Insight & Guiding Philosophy**:
+  One email must always map to one scholar profile across laptop, phone, and installed PWA windows. If a user accidentally tries to register with an email that already exists, Fey should never silently fork a second profile — it should seamlessly merge if the password matches, or guide them straight to Sign In.
+- **Architectural & Product Landing**:
+  1. **Duplicate-Signup Detection & Seamless Merge (`lib/auth-sync.ts`, `store/useAppStore.ts`)**:
+     - `signUpWithEmail` now detects both explicit `"already registered"` errors and Supabase's obfuscated `identities.length === 0` response.
+     - If the entered password matches the existing account, it transparently signs in and merges local + cloud progress into the single canonical `auth.users` ID; otherwise it returns `emailExists: true` without creating a profile.
+  2. **Auto-Switch to Sign In (`components/auth/PreserveScholarshipModal.tsx`, `app/profile/page.tsx`)**:
+     - Both registration forms automatically flip to **Sign In** mode with the email pre-filled whenever `emailExists` is returned.
+  3. **Database-Level Guard (`supabase/migrations/20261202_unique_profile_email.sql`, `supabase/schema.sql`)**:
+     - Added an idempotent deduplication migration + `CREATE UNIQUE INDEX user_profiles_email_unique_idx ON public.user_profiles (lower(email))` so Postgres enforces 1 email = 1 profile permanently.
+- **"Building in Public" Content Takeaway**:
+  > *"Supabase's `auth.signUp()` intentionally hides duplicate emails by returning a fake user with `identities: []`. If you don't check `user.identities.length === 0` AND put a `UNIQUE (lower(email))` index on your profiles table, users installing your app on their phone will silently split into two accounts."*

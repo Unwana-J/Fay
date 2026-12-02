@@ -116,6 +116,10 @@ export default function PreserveScholarshipModal() {
       if (mode === "register") {
         const result = await registerWithCloud(email.trim(), password, username.trim());
         if (!result.success) {
+          if (result.emailExists) {
+            setMode("login");
+            setPassword("");
+          }
           setError(result.error || "Failed to create cloud account.");
           setIsLoading(false);
           return;

@@ -144,6 +144,10 @@ export default function ProfilePage() {
       if (authMode === "register") {
         const res = await registerWithCloud(authEmailInput.trim(), authPasswordInput);
         if (!res.success) {
+          if (res.emailExists) {
+            setAuthMode("login");
+            setAuthPasswordInput("");
+          }
           setAuthError(res.error || "Failed to create cloud account.");
           setIsAuthLoading(false);
           return;

@@ -13,6 +13,7 @@ export interface CloudUserData {
 export interface AuthResult {
   success: boolean;
   error?: string;
+  emailExists?: boolean;
   user?: { id: string; email: string };
   data?: CloudUserData;
   isNewUser?: boolean;
@@ -59,11 +60,42 @@ export async function signUpWithEmail(
       },
     });
 
+    // Supabase returns either an explicit "already registered" error OR (by default, to prevent
+    // email enumeration) a fake user object with `identities: []` and `session: null`.
+    // Never create a second profile row for an existing email.
+    const isExistingEmailError = Boolean(
+      authError && /already registered|already exists|duplicate/i.test(authError.message)
+    );
+    const isObfuscatedDuplicate = Boolean(
+      !authError &&
+        authData.user &&
+        Array.isArray(authData.user.identities) &&
+        authData.user.identities.length === 0
+    );
+
+    if (isExistingEmailError || isObfuscatedDuplicate) {
+      // If the user typed their existing password on a second device, seamlessly sign them in
+      // and merge into their single canonical account.
+      const existingSignIn = await signInWithEmail(trimmedEmail, password);
+      if (existingSignIn.success && existingSignIn.user && existingSignIn.data) {
+        return {
+          ...existingSignIn,
+          isNewUser: false,
+        };
+      }
+      return {
+        success: false,
+        emailExists: true,
+        error:
+          "An account with this email already exists. Sign in with your password to sync your progress across devices.",
+      };
+    }
+
     if (authError) {
       return { success: false, error: authError.message };
     }
 
-    const user = authData.user;
+    let user = authData.user;
     if (!user) {
       return { success: false, error: "Failed to initialize user session." };
     }
@@ -71,10 +103,15 @@ export async function signUpWithEmail(
     // If signUp didn't create an active session (e.g. if email confirmation was still enabled),
     // attempt immediate login so user is not stranded waiting for emails
     if (!authData.session) {
-      await supabase.auth.signInWithPassword({
-        email: trimmedEmail,
-        password,
-      }).catch(() => {});
+      const { data: signInData } = await supabase.auth
+        .signInWithPassword({
+          email: trimmedEmail,
+          password,
+        })
+        .catch(() => ({ data: { user: null } }));
+      if (signInData?.user) {
+        user = signInData.user;
+      }
     }
 
     // Upsert user profile to Supabase
@@ -96,6 +133,14 @@ export async function signUpWithEmail(
     );
 
     if (profileError) {
+      if (profileError.code === "23505" && /email/i.test(profileError.message)) {
+        return {
+          success: false,
+          emailExists: true,
+          error:
+            "An account with this email already exists. Sign in with your password to sync your progress across devices.",
+        };
+      }
       console.warn("Could not save cloud profile:", profileError.message);
     }
 
