@@ -888,3 +888,26 @@
      - **In-Room (`ClassroomDetailClient`)**: Upgrades the `"Waiting on"` list once you've recorded your take with inline 1-tap **Nudge** buttons (`Nudge` → `Nudged`, persisted across the 6-hour cooldown).
 - **"Building in Public" Content Takeaway**:
   > *"Automated reminders tell you the app misses you. A 1-tap 'Sammy nudged you on Topic 2' tells you your friend is actually waiting to hear your voice. Gating the Nudge button to push-enabled friends with a 6-hour cooldown and quiet-hours check keeps it magical instead of noisy."*
+
+
+---
+
+## Classroom Deep-Linking, Public Classrooms & Zero-Friction Public Topic Primers
+
+- **Date / Phase**: 02 Dec 2026 — Phase 2, Social Classrooms & Organic News-Jacking Distribution
+- **The Problem / Context**:
+  All Classroom share buttons (`Copy Link`, `Invite on WhatsApp`, `Share on X`) and server-side `generateMetadata` hardcoded `/classroom/[code]` and Topic 1 (`slots[0]`), ignoring whichever topic the user was currently viewing. Even more importantly, when a real-world conversation broke online (e.g., INEC and OCR technology in Nigeria) about a topic a scholar had already studied in a private Classroom a week earlier, sharing the raw Classroom link with strangers backfired: private circles are capped at 8 friends and gate visitors behind a "Join Classroom" wall instead of giving them the foundational brief and curated sources they came for.
+- **User Insight & Guiding Philosophy**:
+  Separate **private circle collaboration** from **public knowledge sharing**, while keeping voice privacy consent-first. A scholar should be able to: (1) share a **Public Topic Primer** for any individual topic so anyone online can read the foundation and curated sources with zero sign-up wall, (2) optionally toggle their own Classroom to **Public** so visitors can browse the entire syllabus, and (3) opt-in per topic to attach *their own* 90s voice explainer publicly without ever exposing a friend's private recording.
+- **Architectural & Product Landing**:
+  1. **Zero-Migration Visibility & Per-Take Consent (`lib/classroom-types.ts`, `lib/classroom-db.ts`, `app/api/classroom/[code]/route.ts`, `store/useClassroomStore.ts`)**:
+     - Added `isPublic` on `Classroom` (mirrored on the host's `ClassroomMember.classroomPublic` inside the existing `members` JSONB column) and `publicAudioUserIds?: string[]` on `ClassroomSlot` (inside `slots` JSONB), requiring zero SQL migrations across both dedicated `classrooms` and event-sourced fallback tables.
+     - Added `set_visibility` (host-only) and `toggle_public_audio` (per-member opt-in for their own recorded slot) actions.
+  2. **Public Topic Primer Route (`app/classroom/[code]/topic/[slot]/page.tsx`, `TopicPrimerClient.tsx`)**:
+     - Public, zero-login editorial page displaying the topic question, `"Studied by ..."` attribution, foundational brief, comprehension check, and curated sources via `/api/ai/research`, plus dynamic per-topic OG/X metadata.
+     - Strictly filters audio server-side via `isSubmissionPublicOnSlot` so only explicitly opted-in takes are ever rendered, ending with Feynman CTAs (`Try a 90s Take` and `Start a Classroom`).
+  3. **Deep-Linking & Dual Share Controls (`app/classroom/[code]/page.tsx`, `ClassroomDetailClient.tsx`)**:
+     - Added `?topic=N` query-param deep-linking (synced on tab switch via `history.replaceState` and reflected in `generateMetadata`).
+     - Kept the top Classroom Header for whole-classroom sharing (`/classroom/[code]`), added a host `Private Circle` / `Public Classroom` toggle, added a contextual `Share Topic N` tray inside the Topic Card (Public Topic Primer vs. Direct Classroom Topic Link), and added a 1-click `Private Take` / `Public on Primer` toggle next to `1x Speed` and `Re-record`.
+- **"Building in Public" Content Takeaway**:
+  > *"When a trending news debate hits a topic you studied with a friend last week, nobody on X wants to join your private 8-person study group — they want a 2-minute foundation + curated sources to follow the thread. Turning every Classroom topic into a zero-login Public Topic Primer (with opt-in voice explainers) turns private learning into organic public distribution."*

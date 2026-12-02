@@ -26,6 +26,9 @@ import {
   RotateCcw,
   Award,
   Bell,
+  Globe,
+  BookOpen,
+  Link2,
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { toXSafeUrl } from "@/lib/share-origin";
@@ -44,6 +47,7 @@ import {
   normalizeClassroomCode,
   isSameClassroomScholar,
   getClassroomCompletionSummary,
+  isSubmissionPublicOnSlot,
 } from "@/lib/classroom-types";
 import {
   CATEGORIES,
@@ -89,7 +93,13 @@ function formatCollectiveDuration(totalSec: number): string {
   return `${mins}m ${rem}s`;
 }
 
-export default function ClassroomDetailClient({ code }: { code: string }) {
+export default function ClassroomDetailClient({
+  code,
+  initialTopicSlot,
+}: {
+  code: string;
+  initialTopicSlot?: number;
+}) {
   const router = useRouter();
   const cleanCode = normalizeClassroomCode(code);
 
@@ -112,6 +122,8 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
     swapSlotTopic,
     unlockNextSlotEarly,
     setClassroomStatus,
+    setClassroomVisibility,
+    toggleSlotPublicAudio,
     extendClassroom,
     submitRecording,
     markHeard,
@@ -131,11 +143,16 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
 
   const [initialLoading, setInitialLoading] = useState(!classroom);
   const [notFound, setNotFound] = useState(false);
-  const [selectedSlot, setSelectedSlot] = useState<number>(1);
+  const [selectedSlot, setSelectedSlot] = useState<number>(initialTopicSlot || 1);
   const [didAutoSelectSlot, setDidAutoSelectSlot] = useState(false);
 
   // Invite & Join UI state
-  const [copiedKind, setCopiedKind] = useState<"link" | "code" | null>(null);
+  const [copiedKind, setCopiedKind] = useState<
+    "link" | "code" | "topic-primer" | "topic-link" | null
+  >(null);
+  const [shareTopicMenuOpen, setShareTopicMenuOpen] = useState(false);
+  const [togglingVisibility, setTogglingVisibility] = useState(false);
+  const [togglingPublicAudio, setTogglingPublicAudio] = useState(false);
   const [joinNameInput, setJoinNameInput] = useState("");
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -197,9 +214,18 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
     };
   }, [cleanCode, fetchClassroom]);
 
-  // Auto-focus current unlocked slot on first hydration
+  // Auto-focus requested ?topic=N or current unlocked slot on first hydration
   useEffect(() => {
     if (classroom && !didAutoSelectSlot) {
+      if (
+        initialTopicSlot &&
+        initialTopicSlot >= 1 &&
+        initialTopicSlot <= classroom.totalTopics
+      ) {
+        setSelectedSlot(initialTopicSlot);
+        setDidAutoSelectSlot(true);
+        return;
+      }
       const unlocked = computeEffectiveUnlockedSlot(classroom, submissions);
       // Pick earliest unlocked slot the user hasn't recorded yet, else latest unlocked
       let target = unlocked;
@@ -212,7 +238,19 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
       setSelectedSlot(target);
       setDidAutoSelectSlot(true);
     }
-  }, [classroom, submissions, didAutoSelectSlot, profile.id, profile.username]);
+  }, [classroom, submissions, didAutoSelectSlot, initialTopicSlot, profile.id, profile.username]);
+
+  function handleSelectSlot(slotNumber: number) {
+    setSelectedSlot(slotNumber);
+    setShareTopicMenuOpen(false);
+    if (typeof window !== "undefined") {
+      try {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set("topic", String(slotNumber));
+        window.history.replaceState(null, "", `${nextUrl.pathname}${nextUrl.search}`);
+      } catch {}
+    }
+  }
 
   const isMember = useMemo(() => {
     if (!classroom) return false;
@@ -345,9 +383,29 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
     return `${window.location.origin}/classroom/${cleanCode}`;
   }
 
+  function getTopicDeepLinkUrl(slotNumber: number) {
+    return `${getInviteUrl()}?topic=${slotNumber}`;
+  }
+
+  function getTopicPrimerUrl(slotNumber: number) {
+    return `${getInviteUrl()}/topic/${slotNumber}`;
+  }
+
   async function handleCopyInviteLink() {
     await copyTextToClipboard(getInviteUrl());
     setCopiedKind("link");
+    setTimeout(() => setCopiedKind(null), 2000);
+  }
+
+  async function handleCopyTopicPrimerLink(slotNumber: number) {
+    await copyTextToClipboard(getTopicPrimerUrl(slotNumber));
+    setCopiedKind("topic-primer");
+    setTimeout(() => setCopiedKind(null), 2000);
+  }
+
+  async function handleCopyTopicDeepLink(slotNumber: number) {
+    await copyTextToClipboard(getTopicDeepLinkUrl(slotNumber));
+    setCopiedKind("topic-link");
     setTimeout(() => setCopiedKind(null), 2000);
   }
 
@@ -360,10 +418,8 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
   function handleWhatsAppInvite() {
     if (!classroom) return;
     const url = getInviteUrl();
-    const slot1Recorded = submissions.some((s) => s.slotNumber === 1);
-    const firstTopic = classroom.slots[0]?.topicText || "";
-    const msg = slot1Recorded
-      ? `I started a ${classroom.totalTopics}-topic Fey Classroom ("${classroom.title}") and already recorded Topic 1: "${firstTopic}". Record your ${classroom.speakingDurationSec}s take to unlock & hear mine: ${url}`
+    const msg = classroom.isPublic
+      ? `Browse all ${classroom.totalTopics} topics & curated briefs in our Fey Classroom ("${classroom.title}"): ${url}`
       : `Join my ${classroom.totalTopics}-topic Fey Classroom ("${classroom.title}") — we learn and record a ${classroom.speakingDurationSec}s take on each topic together: ${url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
   }
@@ -371,16 +427,75 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
   function handleXInvite() {
     if (!classroom) return;
     const xUrl = toXSafeUrl(getInviteUrl());
-    const slot1Recorded = submissions.some((s) => s.slotNumber === 1);
-    const firstTopic = classroom.slots[0]?.topicText || "";
-    const msg = slot1Recorded
-      ? `I started a ${classroom.totalTopics}-topic Fey Classroom ("${classroom.title}") and already recorded Topic 1: "${firstTopic}". Record your ${classroom.speakingDurationSec}s take to unlock and hear mine:`
+    const msg = classroom.isPublic
+      ? `Browse all ${classroom.totalTopics} topics & curated reading briefs in our Fey Classroom ("${classroom.title}"):`
       : `Join my ${classroom.totalTopics}-topic Fey Classroom ("${classroom.title}") — learn and record a ${classroom.speakingDurationSec}s take on each topic together:`;
     window.open(
       `https://twitter.com/intent/tweet?text=${encodeURIComponent(msg)}&url=${encodeURIComponent(xUrl)}`,
       "_blank",
       "noopener,noreferrer"
     );
+  }
+
+  function handleShareTopicPrimerWhatsApp(slot: ClassroomSlot) {
+    if (!classroom) return;
+    const url = getTopicPrimerUrl(slot.slotNumber);
+    const msg = `We studied "${slot.topicText}" in our Fey Classroom ("${classroom.title}"). Here is the foundational brief & curated reading if you want to get up to speed: ${url}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+  }
+
+  function handleShareTopicPrimerX(slot: ClassroomSlot) {
+    if (!classroom) return;
+    const xUrl = toXSafeUrl(getTopicPrimerUrl(slot.slotNumber));
+    const msg = `We studied "${slot.topicText}" in our Fey Classroom ("${classroom.title}"). Here is the foundational brief & curated reading if you want a solid grounding:`;
+    window.open(
+      `https://twitter.com/intent/tweet?text=${encodeURIComponent(msg)}&url=${encodeURIComponent(xUrl)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
+  async function handleToggleClassroomVisibility() {
+    if (!classroom || !isHost || togglingVisibility) return;
+    setTogglingVisibility(true);
+    await setClassroomVisibility(cleanCode, profile.id, !classroom.isPublic);
+    setTogglingVisibility(false);
+  }
+
+  async function handleToggleMyPublicAudio() {
+    if (!classroom || !currentSlotObj || !hasRecordedCurrentSlot || togglingPublicAudio) return;
+    const currentlyPublic = isSubmissionPublicOnSlot(
+      currentSlotObj,
+      profile.id,
+      profile.username
+    );
+    setTogglingPublicAudio(true);
+    await toggleSlotPublicAudio({
+      code: cleanCode,
+      slotNumber: currentSlotObj.slotNumber,
+      userId: profile.id,
+      username: profile.username,
+      isPublicAudio: !currentlyPublic,
+    });
+    setTogglingPublicAudio(false);
+  }
+
+  function launchSoloTopicSession(slot: ClassroomSlot, initialStage: "research" | "speaking") {
+    if (!classroom) return;
+    const topicObj: Topic = {
+      id: slot.topicId,
+      text: slot.topicText,
+      category: slot.category,
+      difficulty: slot.difficulty || classroom.difficulty,
+      tags: slot.tags || [],
+    };
+    const sessionId = startSession(
+      topicObj,
+      classroom.researchDurationMin || settings.researchMin || 10,
+      initialStage,
+      classroom.speakingDurationSec || 90
+    );
+    router.push(`/session/${sessionId}`);
   }
 
   async function handleJoinCircle(e: React.FormEvent) {
@@ -679,6 +794,39 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
         </Link>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {isHost && (
+            <button
+              type="button"
+              disabled={togglingVisibility}
+              onClick={handleToggleClassroomVisibility}
+              className={cn(
+                "px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
+                classroom.isPublic
+                  ? "border-[var(--olive)] bg-[var(--olive)]/10 text-[var(--olive)]"
+                  : "hover:border-[var(--olive)]"
+              )}
+              style={
+                classroom.isPublic
+                  ? undefined
+                  : { background: "var(--bg-panel)", borderColor: "var(--border-dim)", color: "var(--text-dim)" }
+              }
+              title={
+                classroom.isPublic
+                  ? "Public: Anyone with the link can browse topics & curated briefs. Click to make Private."
+                  : "Private: Only invited circle members can browse. Click to make Public."
+              }
+            >
+              {classroom.isPublic ? <Globe size={11} /> : <Lock size={11} />}
+              <span>
+                {togglingVisibility
+                  ? "Saving..."
+                  : classroom.isPublic
+                  ? "Public Classroom"
+                  : "Private Circle"}
+              </span>
+            </button>
+          )}
+
           {isHost && classroom.status === "active" && (
             confirmingClose ? (
               <div className="flex items-center gap-1.5">
@@ -934,8 +1082,16 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
       >
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-4">
           <div>
-            <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-[var(--olive)] mb-1">
-              {classroom.totalTopics}-Topic Classroom · {classroom.speakingDurationSec}s Speaking Time
+            <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-[var(--olive)] mb-1 flex items-center gap-1.5 flex-wrap">
+              <span>
+                {classroom.totalTopics}-Topic Classroom · {classroom.speakingDurationSec}s Speaking Time
+              </span>
+              {classroom.isPublic && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--olive)]/12 text-[var(--olive)]">
+                  <Globe size={10} />
+                  <span>Public</span>
+                </span>
+              )}
             </div>
             <h1 className="font-serif font-bold text-2xl sm:text-3xl leading-tight" style={{ color: "var(--text)" }}>
               {classroom.title}
@@ -950,7 +1106,7 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
               style={{ borderColor: "var(--border)", color: "var(--text)" }}
             >
               {copiedKind === "link" ? <Check size={13} className="text-[var(--olive)]" /> : <Copy size={13} />}
-              <span>{copiedKind === "link" ? "Link Copied" : "Copy Link"}</span>
+              <span>{copiedKind === "link" ? "Classroom Link Copied" : "Copy Classroom Link"}</span>
             </button>
 
             <button
@@ -959,7 +1115,7 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
               className="px-3.5 py-2 rounded-xl text-xs font-mono font-bold bg-[var(--olive)] text-white flex items-center gap-1.5 active:scale-[0.98] transition-transform cursor-pointer"
             >
               <Share2 size={13} />
-              <span>Invite on WhatsApp</span>
+              <span>{classroom.isPublic ? "Share on WhatsApp" : "Invite on WhatsApp"}</span>
             </button>
 
             <button
@@ -1005,8 +1161,29 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
         </div>
       </div>
 
-      {/* Join Classroom Banner for Non-Members Opening Invite Link */}
-      {!isMember && (
+      {/* Join Classroom Banner (Private Invite vs Public Showcase) */}
+      {!isMember && classroom.isPublic ? (
+        <div
+          className="rounded-2xl border-[1.5px] p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          style={{ background: "var(--bg-card)", borderColor: "var(--olive)" }}
+        >
+          <div className="flex-1">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--olive)] mb-1 flex items-center gap-1.5">
+              <Globe size={11} />
+              <span>Public Classroom by {classroom.hostName}</span>
+            </div>
+            <p className="text-xs sm:text-sm font-medium" style={{ color: "var(--text)" }}>
+              Browse any topic below to read the curated foundational brief, listen to shared voice explainers, or try your own {classroom.speakingDurationSec}s take.
+            </p>
+          </div>
+          <Link
+            href="/classroom"
+            className="px-4 py-2.5 rounded-xl border border-[var(--olive)] text-xs font-mono font-bold text-[var(--olive)] hover:bg-[var(--olive)] hover:text-white transition-colors shrink-0"
+          >
+            Start Your Own Classroom
+          </Link>
+        </div>
+      ) : !isMember && (
         <form
           onSubmit={handleJoinCircle}
           className="rounded-2xl border-[1.5px] p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -1077,7 +1254,7 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
               <button
                 key={slot.slotNumber}
                 type="button"
-                onClick={() => setSelectedSlot(slot.slotNumber)}
+                onClick={() => handleSelectSlot(slot.slotNumber)}
                 className={cn(
                   "px-3.5 py-2 rounded-xl border text-xs font-mono font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer active:scale-[0.98]",
                   active
@@ -1184,31 +1361,173 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
               )}
             </div>
 
-            {/* Swap Unstarted Topic Button */}
-            {isMember && canSwapClassroomSlot(currentSlotObj.slotNumber, submissions) && (
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Share Specific Topic Button */}
               <button
                 type="button"
-                onClick={() => {
-                  setSwapSearch("");
-                  setSwapCategory("all");
-                  setSwapMode("bank");
-                  setSwappingSlotNum(currentSlotObj.slotNumber);
-                }}
-                className="px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold flex items-center gap-1 hover:border-[var(--olive)] transition-colors cursor-pointer"
-                style={{ background: "var(--bg-panel)", borderColor: "var(--border)", color: "var(--text-dim)" }}
+                onClick={() => setShareTopicMenuOpen((v) => !v)}
+                className={cn(
+                  "px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
+                  shareTopicMenuOpen
+                    ? "border-[var(--olive)] bg-[var(--olive)] text-white"
+                    : "hover:border-[var(--olive)]"
+                )}
+                style={
+                  shareTopicMenuOpen
+                    ? undefined
+                    : { background: "var(--bg-panel)", borderColor: "var(--border)", color: "var(--text)" }
+                }
               >
-                <RefreshCw size={11} />
-                <span>Swap Topic</span>
+                <Share2 size={11} />
+                <span>Share Topic {currentSlotObj.slotNumber}</span>
               </button>
-            )}
+
+              {/* Swap Unstarted Topic Button */}
+              {isMember && canSwapClassroomSlot(currentSlotObj.slotNumber, submissions) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSwapSearch("");
+                    setSwapCategory("all");
+                    setSwapMode("bank");
+                    setSwappingSlotNum(currentSlotObj.slotNumber);
+                  }}
+                  className="px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold flex items-center gap-1 hover:border-[var(--olive)] transition-colors cursor-pointer"
+                  style={{ background: "var(--bg-panel)", borderColor: "var(--border)", color: "var(--text-dim)" }}
+                >
+                  <RefreshCw size={11} />
+                  <span>Swap Topic</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Contextual Share Topic Tray */}
+          {shareTopicMenuOpen && (
+            <div
+              className="rounded-xl border p-4 mb-4 space-y-3.5"
+              style={{ background: "var(--bg-panel)", borderColor: "var(--olive)" }}
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--olive)]">
+                    <Globe size={12} />
+                    <span>Public Topic Primer (For Anyone Online)</span>
+                  </div>
+                  <Link
+                    href={`/classroom/${cleanCode}/topic/${currentSlotObj.slotNumber}`}
+                    className="text-[11px] font-mono font-semibold underline underline-offset-2 hover:text-[var(--olive)]"
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    Preview Primer
+                  </Link>
+                </div>
+                <p className="text-xs mb-2.5" style={{ color: "var(--text-dim)" }}>
+                  Shares the foundational brief &amp; curated sources for Topic {currentSlotObj.slotNumber} — no sign-up or member limit, and your private circle stays private.
+                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyTopicPrimerLink(currentSlotObj.slotNumber)}
+                    className="px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 hover:bg-[var(--bg-input)] cursor-pointer"
+                    style={{ background: "var(--bg-card)", borderColor: "var(--border)", color: "var(--text)" }}
+                  >
+                    {copiedKind === "topic-primer" ? (
+                      <Check size={12} className="text-[var(--olive)]" />
+                    ) : (
+                      <Copy size={12} />
+                    )}
+                    <span>
+                      {copiedKind === "topic-primer" ? "Primer Link Copied" : "Copy Primer Link"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleShareTopicPrimerWhatsApp(currentSlotObj)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[var(--olive)] text-white flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Share2 size={11} />
+                    <span>WhatsApp</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleShareTopicPrimerX(currentSlotObj)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#14171A] text-white cursor-pointer"
+                  >
+                    Share on X
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className="pt-3 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                style={{ borderColor: "var(--border-dim)" }}
+              >
+                <div>
+                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider" style={{ color: "var(--text-dim)" }}>
+                    Direct Classroom Link (Topic {currentSlotObj.slotNumber})
+                  </div>
+                  <p className="text-[11px]" style={{ color: "var(--text-mute)" }}>
+                    Jumps a member or visitor straight to Topic {currentSlotObj.slotNumber} inside this classroom.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCopyTopicDeepLink(currentSlotObj.slotNumber)}
+                  className="px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shrink-0 hover:bg-[var(--bg-input)] cursor-pointer"
+                  style={{ background: "var(--bg-card)", borderColor: "var(--border)", color: "var(--text)" }}
+                >
+                  {copiedKind === "topic-link" ? (
+                    <Check size={12} className="text-[var(--olive)]" />
+                  ) : (
+                    <Link2 size={12} />
+                  )}
+                  <span>
+                    {copiedKind === "topic-link" ? "Topic Link Copied" : `Copy Topic ${currentSlotObj.slotNumber} Link`}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
 
           <h2 className="font-serif font-bold text-lg sm:text-xl leading-snug mb-5" style={{ color: "var(--text)" }}>
             {currentSlotObj.topicText}
           </h2>
 
           {/* Action State on Selected Slot */}
-          {!isSlotUnlocked ? (
+          {!isMember && classroom.isPublic ? (
+            <div
+              className="rounded-xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              style={{ background: "var(--bg-panel)", borderColor: "var(--border)" }}
+            >
+              <div>
+                <div className="text-xs font-bold mb-0.5" style={{ color: "var(--text)" }}>
+                  Explore Topic {currentSlotObj.slotNumber}
+                </div>
+                <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+                  Read the curated foundational brief and sources, or try a solo {classroom.speakingDurationSec}s explanation.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <Link
+                  href={`/classroom/${cleanCode}/topic/${currentSlotObj.slotNumber}`}
+                  className="px-3.5 py-2.5 rounded-xl border text-xs font-mono font-semibold flex items-center gap-1.5 hover:border-[var(--olive)] transition-colors"
+                  style={{ background: "var(--bg-card)", borderColor: "var(--border)", color: "var(--text)" }}
+                >
+                  <BookOpen size={13} />
+                  <span>Read Curated Brief</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => launchSoloTopicSession(currentSlotObj, "speaking")}
+                  className="btn-terra px-4 py-2.5 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Mic size={13} />
+                  <span>Try a {classroom.speakingDurationSec}s Take</span>
+                </button>
+              </div>
+            </div>
+          ) : !isSlotUnlocked ? (
             <div
               className="rounded-xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               style={{ background: "var(--bg-panel)", borderColor: "var(--border-dim)" }}
@@ -1305,7 +1624,46 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
                   You recorded Topic {currentSlotObj.slotNumber} · Circle audio unlocked
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                {(() => {
+                  const myTakePublic = isSubmissionPublicOnSlot(
+                    currentSlotObj,
+                    profile.id,
+                    profile.username
+                  );
+                  return (
+                    <button
+                      type="button"
+                      disabled={togglingPublicAudio}
+                      onClick={handleToggleMyPublicAudio}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
+                        myTakePublic
+                          ? "border-[var(--olive)] bg-[var(--olive)] text-white"
+                          : "hover:border-[var(--olive)]"
+                      )}
+                      style={
+                        myTakePublic
+                          ? undefined
+                          : { background: "var(--bg-card)", borderColor: "var(--border)", color: "var(--text-dim)" }
+                      }
+                      title={
+                        myTakePublic
+                          ? "Your voice take is visible on this topic's Public Primer. Click to make it private."
+                          : "Opt-in to share your voice take publicly on this topic's Public Primer."
+                      }
+                    >
+                      {myTakePublic ? <Globe size={11} /> : <Lock size={11} />}
+                      <span>
+                        {togglingPublicAudio
+                          ? "Saving..."
+                          : myTakePublic
+                          ? "Public on Primer"
+                          : "Private Take"}
+                      </span>
+                    </button>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={cycleSpeed}
@@ -1329,58 +1687,78 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
       )}
 
       {/* Circle Recordings Section */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--olive)]">
-            Circle Recordings ({slotSubmissions.length}/{classroom.members.length})
-          </h3>
-          {isSlotUnlocked &&
-            selectedSlot === unlockedUpTo &&
-            selectedSlot < classroom.totalTopics &&
-            slotSubmissions.length > 0 && (
-              <div className="flex items-center gap-2 text-[11px]" style={{ color: "var(--text-mute)" }}>
-                {safetyValveRemaining !== null && safetyValveRemaining > 0 && (
-                  <span className="flex items-center gap-1">
-                    <Clock size={11} />
-                    <span>Auto-advances in {formatCountdownHours(safetyValveRemaining)}</span>
-                  </span>
-                )}
-                {isHost && (
-                  <button
-                    type="button"
-                    disabled={unlockingNext}
-                    onClick={handleUnlockNextEarly}
-                    className="text-[var(--olive)] font-mono font-bold hover:underline cursor-pointer"
-                  >
-                    {unlockingNext ? "Unlocking..." : "Unlock Topic " + (selectedSlot + 1)}
-                  </button>
-                )}
-              </div>
-            )}
-        </div>
+      {(() => {
+        const isPublicVisitor = !isMember && Boolean(classroom.isPublic);
+        const visibleSubmissions = isPublicVisitor
+          ? slotSubmissions.filter((s) =>
+              isSubmissionPublicOnSlot(currentSlotObj, s.userId, s.username)
+            )
+          : slotSubmissions;
 
-        {slotSubmissions.length === 0 ? (
-          <div
-            className="rounded-2xl border p-7 text-center surface"
-            style={{ borderColor: "var(--border-dim)" }}
-          >
-            <Users size={20} className="mx-auto mb-2 text-[var(--text-mute)]" />
-            <p className="text-sm font-semibold mb-1" style={{ color: "var(--text)" }}>
-              No takes recorded on Topic {selectedSlot} yet
-            </p>
-            <p className="text-xs" style={{ color: "var(--text-dim)" }}>
-              Be the first to record your {classroom.speakingDurationSec}s explanation—your friends will see that yours is waiting for them to unlock.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3.5">
-            {slotSubmissions.map((sub) => {
-              const isMine =
-                sub.userId === profile.id ||
-                (profile.username &&
-                  profile.username !== "Scholar" &&
-                  sub.username?.trim().toLowerCase() === profile.username.trim().toLowerCase());
-              const canPlay = isMine || hasRecordedCurrentSlot;
+        return (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--olive)]">
+                {isPublicVisitor
+                  ? `Shared Voice Explainers (${visibleSubmissions.length})`
+                  : `Circle Recordings (${slotSubmissions.length}/${classroom.members.length})`}
+              </h3>
+              {!isPublicVisitor &&
+                isSlotUnlocked &&
+                selectedSlot === unlockedUpTo &&
+                selectedSlot < classroom.totalTopics &&
+                slotSubmissions.length > 0 && (
+                  <div className="flex items-center gap-2 text-[11px]" style={{ color: "var(--text-mute)" }}>
+                    {safetyValveRemaining !== null && safetyValveRemaining > 0 && (
+                      <span className="flex items-center gap-1">
+                        <Clock size={11} />
+                        <span>Auto-advances in {formatCountdownHours(safetyValveRemaining)}</span>
+                      </span>
+                    )}
+                    {isHost && (
+                      <button
+                        type="button"
+                        disabled={unlockingNext}
+                        onClick={handleUnlockNextEarly}
+                        className="text-[var(--olive)] font-mono font-bold hover:underline cursor-pointer"
+                      >
+                        {unlockingNext ? "Unlocking..." : "Unlock Topic " + (selectedSlot + 1)}
+                      </button>
+                    )}
+                  </div>
+                )}
+            </div>
+
+            {visibleSubmissions.length === 0 ? (
+              <div
+                className="rounded-2xl border p-7 text-center surface"
+                style={{ borderColor: "var(--border-dim)" }}
+              >
+                <Users size={20} className="mx-auto mb-2 text-[var(--text-mute)]" />
+                <p className="text-sm font-semibold mb-1" style={{ color: "var(--text)" }}>
+                  {isPublicVisitor
+                    ? `No public voice explainers shared on Topic ${selectedSlot} yet`
+                    : `No takes recorded on Topic ${selectedSlot} yet`}
+                </p>
+                <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+                  {isPublicVisitor
+                    ? "Open the Curated Brief above to read the foundation and sources, or try recording your own take."
+                    : `Be the first to record your ${classroom.speakingDurationSec}s explanation—your friends will see that yours is waiting for them to unlock.`}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                {visibleSubmissions.map((sub) => {
+                  const isMine =
+                    sub.userId === profile.id ||
+                    (profile.username &&
+                      profile.username !== "Scholar" &&
+                      sub.username?.trim().toLowerCase() === profile.username.trim().toLowerCase());
+                  const canPlay =
+                    isMine ||
+                    hasRecordedCurrentSlot ||
+                    (isPublicVisitor &&
+                      isSubmissionPublicOnSlot(currentSlotObj, sub.userId, sub.username));
               const isPlaying = playingSubId === sub.id;
               const heardList = sub.heardBy || [];
               const notesList = sub.marginNotes || [];
@@ -1626,8 +2004,8 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
               );
             })}
 
-            {/* Pending Friends Indicator + 1-Tap Nudge (when you've recorded and friend has push on) */}
-            {unrecordedMembersOnSlot.length > 0 && (
+            {/* Pending Friends Indicator + 1-Tap Nudge (members only) */}
+            {!isPublicVisitor && unrecordedMembersOnSlot.length > 0 && (
               <div
                 className="rounded-xl border px-4 py-3 mt-1"
                 style={{ background: "var(--bg-panel)", borderColor: "var(--border-dim)" }}
@@ -1707,6 +2085,8 @@ export default function ClassroomDetailClient({ code }: { code: string }) {
           </div>
         )}
       </div>
+        );
+      })()}
 
       {/* Swap Unstarted Topic Modal */}
       <AnimatePresence>

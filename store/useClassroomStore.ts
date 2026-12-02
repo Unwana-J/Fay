@@ -80,6 +80,18 @@ interface ClassroomStoreState {
     hostId: string,
     status: "active" | "completed"
   ) => Promise<{ ok: boolean; error?: string }>;
+  setClassroomVisibility: (
+    code: string,
+    hostId: string,
+    isPublic: boolean
+  ) => Promise<{ ok: boolean; error?: string }>;
+  toggleSlotPublicAudio: (opts: {
+    code: string;
+    slotNumber: number;
+    userId: string;
+    username?: string;
+    isPublicAudio: boolean;
+  }) => Promise<{ ok: boolean; error?: string }>;
   extendClassroom: (opts: {
     code: string;
     actorId: string;
@@ -558,6 +570,54 @@ export const useClassroomStore = create<ClassroomStoreState>()(
           };
         } catch {
           return { ok: false, message: "Could not send nudge right now." };
+        }
+      },
+
+      setClassroomVisibility: async (code, hostId, isPublic) => {
+        const cleanCode = normalizeClassroomCode(code);
+        try {
+          const res = await fetch(`/api/classroom/${encodeURIComponent(cleanCode)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "set_visibility",
+              hostId,
+              isPublic,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.classroom) {
+            return { ok: false, error: data?.error || "Could not update Classroom visibility." };
+          }
+          get().upsertLocalBundle(data.classroom, data.submissions || []);
+          return { ok: true };
+        } catch {
+          return { ok: false, error: "Network error updating Classroom visibility." };
+        }
+      },
+
+      toggleSlotPublicAudio: async ({ code, slotNumber, userId, username, isPublicAudio }) => {
+        const cleanCode = normalizeClassroomCode(code);
+        try {
+          const res = await fetch(`/api/classroom/${encodeURIComponent(cleanCode)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "toggle_public_audio",
+              slotNumber,
+              userId,
+              username,
+              isPublicAudio,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.classroom) {
+            return { ok: false, error: data?.error || "Could not update public take setting." };
+          }
+          get().upsertLocalBundle(data.classroom, data.submissions || []);
+          return { ok: true };
+        } catch {
+          return { ok: false, error: "Network error updating public take setting." };
         }
       },
     }),

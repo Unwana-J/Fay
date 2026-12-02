@@ -20,6 +20,8 @@ import {
   saveClassroom,
   setClassroomLifecycleStatus,
   extendClassroomTopics,
+  setClassroomVisibility,
+  toggleClassroomSlotPublicAudio,
 } from "@/lib/classroom-db";
 
 export async function GET(
@@ -415,6 +417,46 @@ export async function POST(
         status: "not_enabled",
         message: `${targetMember.username} doesn't have notifications turned on.`,
       });
+    }
+
+    if (action === "set_visibility") {
+      const hostId = String(body?.hostId || "");
+      const isPublic = Boolean(body?.isPublic);
+      if (!hostId) {
+        return NextResponse.json({ error: "Missing host identity." }, { status: 400 });
+      }
+      const res = await setClassroomVisibility({ code, hostId, isPublic });
+      if (!res) {
+        return NextResponse.json({ error: "Classroom not found." }, { status: 404 });
+      }
+      if (res.error) {
+        return NextResponse.json({ error: res.error }, { status: 403 });
+      }
+      return NextResponse.json(res);
+    }
+
+    if (action === "toggle_public_audio") {
+      const slotNumber = Number(body?.slotNumber);
+      const userId = String(body?.userId || "");
+      const username = body?.username ? String(body.username).slice(0, 50) : undefined;
+      const isPublicAudio = Boolean(body?.isPublicAudio);
+      if (!slotNumber || !userId) {
+        return NextResponse.json({ error: "Missing slot or user identity." }, { status: 400 });
+      }
+      const res = await toggleClassroomSlotPublicAudio({
+        code,
+        slotNumber,
+        userId,
+        username,
+        isPublicAudio,
+      });
+      if (!res) {
+        return NextResponse.json({ error: "Classroom not found." }, { status: 404 });
+      }
+      if (res.error) {
+        return NextResponse.json({ error: res.error }, { status: 400 });
+      }
+      return NextResponse.json(res);
     }
 
     return NextResponse.json({ error: "Unknown Classroom action." }, { status: 400 });

@@ -130,6 +130,8 @@ export async function uploadClassroomVoiceClip(opts: {
 // ─── Row Mappers ─────────────────────────────────────────────────────────────
 
 function mapDedicatedRowToClassroom(row: any): Classroom {
+  const members: ClassroomMember[] = Array.isArray(row.members) ? row.members : [];
+  const hostMember = members.find((m) => m.isHost);
   return {
     id: row.id,
     code: normalizeClassroomCode(row.code),
@@ -143,10 +145,11 @@ function mapDedicatedRowToClassroom(row: any): Classroom {
     categories: Array.isArray(row.categories) ? row.categories : [],
     difficulty: row.difficulty || "Novice",
     maxMembers: row.max_members || 8,
-    members: Array.isArray(row.members) ? row.members : [],
+    members,
     slots: Array.isArray(row.slots) ? row.slots : [],
     manualUnlockedUpToSlot: row.manual_unlocked_up_to_slot || 1,
     status: row.status === "completed" ? "completed" : "active",
+    isPublic: Boolean(row.is_public ?? hostMember?.classroomPublic ?? false),
     createdAt: row.created_at || new Date().toISOString(),
   };
 }
@@ -361,6 +364,10 @@ function hydrateClassroomBundleFromScoreRows(
         snap.manualUnlockedUpToSlot || 1
       ),
       status: incomingIsNewer && snap.status ? snap.status : hydrated.status,
+      isPublic:
+        incomingIsNewer && typeof snap.isPublic === "boolean"
+          ? snap.isPublic
+          : hydrated.isPublic,
       closedAt:
         (incomingIsNewer ? snap.status : hydrated.status) === "completed"
           ? (incomingIsNewer ? snap.closedAt : hydrated.closedAt) || hydrated.closedAt
@@ -1146,4 +1153,105 @@ export async function extendClassroomTopics(opts: {
 
   const saved = await saveClassroom(updatedClassroom);
   return { classroom: saved, submissions, firstNewSlot };
+}
+
+/**
+ * Host toggles whether a Classroom is a private friend circle or a public
+ * browseable showcase (syllabus + curated briefs + opted-in public takes).
+ */
+export async function setClassroomVisibility(opts: {
+  code: string;
+  hostId: string;
+  isPublic: boolean;
+}): Promise<{ classroom: Classroom; submissions: ClassroomSubmission[]; error?: string } | null> {
+  const bundle = await getClassroomWithSubmissions(opts.code);
+  if (!bundle) return null;
+
+  const { classroom, submissions } = bundle;
+  if (classroom.hostId !== opts.hostId) {
+    return {
+      classroom,
+      submissions,
+      error: "Only the Classroom host can change public visibility.",
+    };
+  }
+
+  const nextPublic = Boolean(opts.isPublic);
+  const updatedMembers = classroom.members.map((m) =>
+    m.isHost || m.userId === classroom.hostId
+      ? { ...m, classroomPublic: nextPublic }
+      : m
+  );
+
+  const updatedClassroom: Classroom = {
+    ...classroom,
+    isPublic: nextPublic,
+    members: updatedMembers,
+  };
+
+  const saved = await saveClassroom(updatedClassroom);
+  return { classroom: saved, submissions };
+}
+
+/**
+ * Allows a member who recorded a take on `slotNumber` to opt-in (or opt-out)
+ * of displaying their own voice recording publicly on the Topic Primer and
+ * Public Classroom showcase.
+ */
+export async function toggleClassroomSlotPublicAudio(opts: {
+  code: string;
+  slotNumber: number;
+  userId: string;
+  username?: string;
+  isPublicAudio: boolean;
+}): Promise<{ classroom: Classroom; submissions: ClassroomSubmission[]; error?: string } | null> {
+  const bundle = await getClassroomWithSubmissions(opts.code);
+  if (!bundle) return null;
+
+  const { classroom, submissions } = bundle;
+  const targetSlot = classroom.slots.find((s) => s.slotNumber === opts.slotNumber);
+  if (!targetSlot) {
+    return { classroom, submissions, error: "Topic slot not found." };
+  }
+
+  const hasRecorded = submissions.some(
+    (s) =>
+      s.slotNumber === opts.slotNumber &&
+      isSameClassroomScholar(s.userId, s.username, opts.userId, opts.username)
+  );
+  if (!hasRecorded) {
+    return {
+      classroom,
+      submissions,
+      error: "Record your take on this topic before sharing it publicly.",
+    };
+  }
+
+  const normName = opts.username?.trim().toLowerCase();
+  const nameKey = normName && normName !== "scholar" ? `name:${normName}` : null;
+
+  const updatedSlots = classroom.slots.map((slot) => {
+    if (slot.slotNumber !== opts.slotNumber) return slot;
+    const current = Array.isArray(slot.publicAudioUserIds) ? slot.publicAudioUserIds : [];
+    const cleaned = current.filter(
+      (entry) =>
+        entry !== opts.userId &&
+        (!nameKey || entry.toLowerCase() !== nameKey)
+    );
+    const nextList = opts.isPublicAudio
+      ? [...cleaned, opts.userId, ...(nameKey ? [nameKey] : [])]
+      : cleaned;
+    return {
+      ...slot,
+      publicAudioUserIds: Array.from(new Set(nextList)),
+    };
+  });
+
+  const updatedClassroom: Classroom = {
+    ...classroom,
+    slots: updatedSlots,
+  };
+
+  const saved = await saveClassroom(updatedClassroom);
+  return { classroom: saved, submissions };
 }

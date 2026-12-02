@@ -59,6 +59,8 @@ export interface ClassroomSlot {
   category: string;
   difficulty: Difficulty;
   tags?: string[];
+  /** User IDs (or lowercase usernames) who opted to make their voice take public on the Topic Primer */
+  publicAudioUserIds?: string[];
   swappedBy?: {
     userId: string;
     username: string;
@@ -73,6 +75,8 @@ export interface ClassroomMember {
   isHost: boolean;
   joinedAt: string;
   favoriteCategories?: string[];
+  /** Mirrored on host member so classroom visibility persists cleanly in JSONB without SQL migrations */
+  classroomPublic?: boolean;
 }
 
 export type ClassroomTotalTopics = number;
@@ -95,6 +99,8 @@ export interface Classroom {
   slots: ClassroomSlot[];
   manualUnlockedUpToSlot: number; // Starts at 1
   status: "active" | "completed";
+  /** When true, anyone with the link can browse the full syllabus and opted-in public takes */
+  isPublic?: boolean;
   closedAt?: string;
   createdAt: string;
 }
@@ -467,4 +473,26 @@ export function getClassroomCompletionSummary(
     totalDurationSeconds,
     totalInteractions,
   };
+}
+
+/**
+ * Checks whether a member's voice submission on a slot has been opted-in for
+ * public playback (on the Topic Primer or Public Classroom showcase).
+ */
+export function isSubmissionPublicOnSlot(
+  slot: ClassroomSlot | undefined,
+  userId?: string,
+  username?: string
+): boolean {
+  if (!slot || !Array.isArray(slot.publicAudioUserIds) || slot.publicAudioUserIds.length === 0) {
+    return false;
+  }
+  const normName = username?.trim().toLowerCase();
+  return slot.publicAudioUserIds.some((entry) => {
+    if (userId && entry === userId) return true;
+    if (normName && normName !== "scholar" && entry.toLowerCase() === `name:${normName}`) {
+      return true;
+    }
+    return false;
+  });
 }
