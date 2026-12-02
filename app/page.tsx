@@ -32,6 +32,8 @@ import { analytics } from "@/lib/analytics";
 import { useFeatureStore } from "@/store/useFeatureStore";
 import LandingPageView from "@/components/marketing/LandingPageView";
 import OnboardingModal from "@/components/auth/OnboardingModal";
+import InstallAppCard from "@/components/notifications/InstallAppCard";
+import InstalledReminderCard from "@/components/notifications/InstalledReminderCard";
 
 const DAYS_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -1038,6 +1040,17 @@ export default function Dashboard() {
             </motion.div>
           )}
 
+          {/* First-launch reminder setup inside installed PWA */}
+          <InstalledReminderCard
+            userId={profile.id || "local-scholar"}
+            streak={streak.current}
+            categories={
+              settings.favoriteCategories?.length
+                ? settings.favoriteCategories
+                : settings.enabledCategories
+            }
+          />
+
           {/* ── The Centerpiece: Today's Feynman Inquiry (High-Impact Active Workspace) ── */}
           <motion.div
             variants={cardVariants}
@@ -2000,6 +2013,9 @@ export default function Dashboard() {
               </button>
             </motion.div>
           )}
+
+          {/* Subtle dismissible PWA Install prompt for returning users */}
+          <InstallAppCard variant="banner" source="dashboard" />
         </motion.div>
       )}
       </AnimatePresence>

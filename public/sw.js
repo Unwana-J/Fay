@@ -30,7 +30,14 @@ self.addEventListener("push", (event) => {
     },
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, options),
+      self.navigator && typeof self.navigator.setAppBadge === "function"
+        ? self.navigator.setAppBadge(1).catch(() => {})
+        : Promise.resolve(),
+    ])
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
@@ -42,6 +49,9 @@ self.addEventListener("notificationclick", (event) => {
 
   event.waitUntil(
     (async () => {
+      if (self.navigator && typeof self.navigator.clearAppBadge === "function") {
+        self.navigator.clearAppBadge().catch(() => {});
+      }
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const client of windows) {
         if (new URL(client.url).origin === self.location.origin && "focus" in client) {

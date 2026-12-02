@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BellRing, Check, Share, SquarePlus } from "lucide-react";
 import { analytics } from "@/lib/analytics";
+import CalendarReminderCard from "@/components/notifications/CalendarReminderCard";
 import {
   formatReminderTime,
   getPromptState,
@@ -254,6 +255,8 @@ export default function ReminderSettingsCard({
           <span>{statusNote}</span>
         </p>
       )}
+
+      <CalendarReminderCard variant="compact" source="profile" />
     </div>
   );
 }

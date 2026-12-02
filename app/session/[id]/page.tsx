@@ -35,6 +35,8 @@ import { useClassroomStore } from "@/store/useClassroomStore";
 import { normalizeClassroomCode, isSameClassroomScholar } from "@/lib/classroom-types";
 import UserAvatar from "@/components/ui/UserAvatar";
 import ReminderOptInCard from "@/components/notifications/ReminderOptInCard";
+import CalendarReminderCard from "@/components/notifications/CalendarReminderCard";
+import InstallAppCard from "@/components/notifications/InstallAppCard";
 import { syncPracticeActivity, shouldShowReminderPrompt } from "@/lib/push-notifications";
 
 // ─── Utility: Blob to Base64 ────────────────────────────────────────────────
@@ -1729,6 +1731,17 @@ function StageComplete({
         streak={streak}
         categories={settings.favoriteCategories?.length ? settings.favoriteCategories : settings.enabledCategories}
       />
+
+      {/* ── Daily Calendar Reminder & Install as App ── */}
+      <motion.div
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.45 }}
+        className="w-full space-y-3"
+      >
+        <CalendarReminderCard variant="editorial" source="sprint" />
+        <InstallAppCard variant="card" source="sprint" />
+      </motion.div>
 
       {/* ── Queue Tomorrow's Topic (Next-Day Return Commitment Hook) ── */}
       {tomorrowCandidates.length > 0 && (

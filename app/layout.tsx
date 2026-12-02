@@ -78,6 +78,11 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap"
           rel="stylesheet"
         />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__feyDeferredInstallPrompt=e;window.dispatchEvent(new Event("fey:install-prompt-ready"));});window.addEventListener("appinstalled",function(){window.__feyDeferredInstallPrompt=null;window.__feyAppInstalled=true;window.dispatchEvent(new Event("fey:app-installed"));});`,
+          }}
+        />
         <JsonLd data={siteJsonLd()} />
       </head>
       <body

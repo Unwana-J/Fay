@@ -911,3 +911,23 @@
      - Kept the top Classroom Header for whole-classroom sharing (`/classroom/[code]`), added a host `Private Circle` / `Public Classroom` toggle, added a contextual `Share Topic N` tray inside the Topic Card (Public Topic Primer vs. Direct Classroom Topic Link), and added a 1-click `Private Take` / `Public on Primer` toggle next to `1x Speed` and `Re-record`.
 - **"Building in Public" Content Takeaway**:
   > *"When a trending news debate hits a topic you studied with a friend last week, nobody on X wants to join your private 8-person study group — they want a 2-minute foundation + curated sources to follow the thread. Turning every Classroom topic into a zero-login Public Topic Primer (with opt-in voice explainers) turns private learning into organic public distribution."*
+
+
+---
+
+## One-Click PWA Install & Zero-Friction Daily Calendar Reminders
+
+- **Date / Phase**: 02 Dec 2026 — Phase 2, Habit Retention & App-Like Distribution
+- **The Problem / Context**:
+  Fey already had Web Push notifications, a Web App Manifest, and a service worker, yet users had no obvious way to install Fey to their dock, taskbar, or home screen — and Web Push alone fails when browser permissions are blocked, unsupported, or not yet installed on iOS Safari.
+- **User Insight & Guiding Philosophy**:
+  Meet users where their daily habits already live. Pairing a **one-click "Install Fey as an app" flow** (putting Fey one tap away in its own standalone window) with a **zero-permission daily calendar reminder** (Apple/Outlook `.ics` + Google Calendar recurring event with a link back to Fey) creates a reliable habit loop across every device without nagging.
+- **Architectural & Product Landing**:
+  1. **Global Install Prompt Capture (`lib/pwa-install.ts`, `components/notifications/ServiceWorkerRegistrar.tsx`)**:
+     - Captures `beforeinstallprompt` and `appinstalled` once at the root layout so the native install prompt is never missed across route transitions, with automatic standalone hiding, 14-day snooze on dismissal, and tailored 2-step guides for iOS Safari (*Add to Home Screen*) and macOS Safari (*Add to Dock*).
+  2. **Zero-Backend Daily Calendar Reminders (`lib/calendar-reminder.ts`, `components/notifications/CalendarReminderCard.tsx`)**:
+     - Generates RFC 5545 `.ics` files (`RRULE:FREQ=DAILY`, floating local time, `VALARM` at start, deep link to `/?source=calendar`) for Apple Calendar/Outlook and pre-filled recurring Google Calendar links with `ctz` timezone pinning.
+  3. **Three-Touchpoint Integration & Manifest Polish (`app/session/[id]/page.tsx`, `app/profile/page.tsx`, `components/notifications/ReminderSettingsCard.tsx`, `app/page.tsx`, `app/manifest.ts`)**:
+     - Surfaced inline on the post-sprint completion screen, inside Profile settings alongside Web Push reminders, and as a subtle dismissible banner on the Dashboard. Removed `orientation: "portrait"` from `app/manifest.ts` for desktop window resizing and added a `maskable` 512px icon entry for Android.
+- **"Building in Public" Content Takeaway**:
+  > *"Browser push permissions get blocked half the time. Putting a repeating 10-minute calendar block in the user's own Apple/Outlook/Google Calendar — plus a one-click 'Install as an app' button right after their first completed take — builds a real daily habit with zero backend cron jobs."*

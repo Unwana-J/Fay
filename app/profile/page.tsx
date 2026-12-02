@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import ReminderSettingsCard from "@/components/notifications/ReminderSettingsCard";
+import InstallAppCard from "@/components/notifications/InstallAppCard";
 import { ACHIEVEMENTS, getLevelForXP, getNextLevel, getLevelProgress } from "@/lib/achievements";
 import { CATEGORY_ICONS, CATEGORIES } from "@/lib/topics";
 import { cn } from "@/lib/utils";
@@ -486,6 +487,11 @@ export default function ProfilePage() {
                   : settings.enabledCategories
               }
             />
+          </motion.div>
+
+          {/* Install Fey as an App */}
+          <motion.div variants={cardVariants}>
+            <InstallAppCard variant="settings" source="profile" />
           </motion.div>
 
           {/* Reset Beta Data Controls */}
