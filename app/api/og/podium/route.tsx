@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 import { decodePodiumDeck } from "@/lib/podium-share";
+import { buildOgFontOptions, FeyButterflyMark, getOgFonts } from "@/lib/og-shared";
 
 export const runtime = "edge";
 
@@ -51,6 +52,10 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const ogFonts = await getOgFonts();
+    const serifFont = ogFonts ? "Lora" : "serif";
+    const sansFont = ogFonts ? "Inter" : "sans-serif";
+
     return new ImageResponse(
       (
         <div
@@ -60,10 +65,10 @@ export async function GET(req: NextRequest) {
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
-            padding: "55px 65px",
+            padding: "52px 68px 86px 68px",
             backgroundColor: bgColor,
             color: "#FFFFFF",
-            fontFamily: "sans-serif",
+            fontFamily: sansFont,
             position: "relative",
           }}
         >
@@ -71,13 +76,14 @@ export async function GET(req: NextRequest) {
           <div
             style={{
               position: "absolute",
-              top: "20px",
-              left: "20px",
-              right: "20px",
-              bottom: "20px",
-              border: "1px solid rgba(255, 255, 255, 0.12)",
-              borderRadius: "28px",
+              top: "22px",
+              left: "22px",
+              right: "22px",
+              bottom: "22px",
+              border: "1.5px solid rgba(255, 255, 255, 0.14)",
+              borderRadius: "24px",
               pointerEvents: "none",
+              display: "flex",
             }}
           />
 
@@ -91,42 +97,62 @@ export async function GET(req: NextRequest) {
               zIndex: 2,
             }}
           >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                background: "rgba(255, 255, 255, 0.08)",
-                padding: "10px 20px",
-                borderRadius: "999px",
-                border: "1px solid rgba(255, 255, 255, 0.15)",
-              }}
-            >
-              <span style={{ fontSize: "20px" }}>🎤</span>
-              <span
+            <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <FeyButterflyMark size={42} />
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: "34px",
+                    fontFamily: serifFont,
+                    fontWeight: 700,
+                    color: "#FFFFFF",
+                    letterSpacing: "-0.02em",
+                  }}
+                >
+                  Fey
+                </div>
+              </div>
+              <div
                 style={{
+                  display: "flex",
+                  width: "1.5px",
+                  height: "24px",
+                  background: "rgba(255, 255, 255, 0.25)",
+                }}
+              />
+              <div
+                style={{
+                  display: "flex",
+                  padding: "7px 16px",
+                  borderRadius: "999px",
+                  background: "rgba(255, 255, 255, 0.08)",
+                  border: "1px solid rgba(255, 255, 255, 0.16)",
                   fontSize: "15px",
-                  fontWeight: 700,
-                  letterSpacing: "0.15em",
+                  fontFamily: sansFont,
+                  fontWeight: 600,
+                  letterSpacing: "0.12em",
                   textTransform: "uppercase",
                   color: accentColor,
                 }}
               >
-                The Podium · Fey
-              </span>
+                The Podium
+              </div>
             </div>
 
             <div
               style={{
+                display: "flex",
                 fontSize: "14px",
+                fontFamily: sansFont,
                 letterSpacing: "0.12em",
                 textTransform: "uppercase",
-                color: "rgba(255, 255, 255, 0.7)",
-                fontWeight: 700,
-                background: "rgba(255, 255, 255, 0.06)",
+                color: "rgba(255, 255, 255, 0.78)",
+                fontWeight: 600,
+                background: "rgba(255, 255, 255, 0.08)",
                 padding: "8px 16px",
                 borderRadius: "999px",
-                border: "1px solid rgba(255, 255, 255, 0.1)",
+                border: "1px solid rgba(255, 255, 255, 0.14)",
               }}
             >
               {countBadge}
@@ -145,17 +171,18 @@ export async function GET(req: NextRequest) {
           >
             <div
               style={{
+                display: "flex",
                 fontSize:
                   displayHeading.length > 70
-                    ? "40px"
+                    ? "42px"
                     : displayHeading.length > 40
-                    ? "50px"
+                    ? "52px"
                     : "62px",
-                fontWeight: 900,
+                fontFamily: serifFont,
+                fontWeight: 700,
                 lineHeight: 1.15,
                 color: "#FFFFFF",
                 letterSpacing: "-0.02em",
-                textShadow: "0 2px 20px rgba(0,0,0,0.5)",
               }}
             >
               {displayHeading.startsWith("“") ? displayHeading : `“${displayHeading}”`}
@@ -210,8 +237,8 @@ export async function GET(req: NextRequest) {
               >
                 {author.charAt(0).toUpperCase()}
               </div>
-              <div style={{ fontSize: "17px", color: "#FFFFFF", fontWeight: 600 }}>
-                Presented by {author}
+              <div style={{ display: "flex", fontSize: "17px", color: "#FFFFFF", fontWeight: 600 }}>
+                {`Presented by ${author}`}
               </div>
             </div>
 
@@ -233,6 +260,7 @@ export async function GET(req: NextRequest) {
       {
         width: 1200,
         height: 630,
+        fonts: buildOgFontOptions(ogFonts),
         headers: {
           "Cache-Control": "public, immutable, no-transform, max-age=31536000, s-maxage=31536000",
         },

@@ -252,7 +252,7 @@ export default function TopicPrimerClient({
             ) : (
               <Copy size={13} />
             )}
-            <span>{copied ? "Link Copied" : "Copy Primer Link"}</span>
+            <span>{copied ? "Link Copied" : "Copy Link"}</span>
           </button>
 
           <button
@@ -282,7 +282,7 @@ export default function TopicPrimerClient({
         <div className="flex items-center gap-2 flex-wrap mb-3">
           <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-[var(--bg-input)] text-[var(--olive)]">
             <Globe size={11} />
-            <span>Public Topic Primer</span>
+            <span>Public Topic Page</span>
           </span>
           <span
             className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md"
@@ -399,7 +399,7 @@ export default function TopicPrimerClient({
           <div className="flex items-center gap-2">
             <BookOpen size={15} className="text-[var(--olive)]" />
             <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--olive)]">
-              Foundational Brief & Curated Sources
+              Study Guide &amp; Curated Sources
             </span>
           </div>
           {!loading && error && (

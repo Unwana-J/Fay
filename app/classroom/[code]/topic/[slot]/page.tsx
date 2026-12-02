@@ -35,9 +35,9 @@ export async function generateMetadata({
   const slotObj = bundle?.classroom?.slots.find((s) => s.slotNumber === slotNum);
 
   if (!bundle?.classroom || !slotObj) {
-    const fallbackTitle = `Topic Primer · Fey`;
+    const fallbackTitle = `Topic Guide · Fey`;
     const fallbackDesc =
-      "Read the foundational brief and curated sources on Fey, then test your understanding in 90 seconds.";
+      "Read the quick overview and curated sources on Fey, then test your understanding in 90 seconds.";
     return {
       title: fallbackTitle,
       description: fallbackDesc,
@@ -57,17 +57,34 @@ export async function generateMetadata({
     };
   }
 
-  const { classroom } = bundle;
+  const { classroom, submissions } = bundle;
   const studiedBy = formatStudiedBy(
     classroom.hostName,
     classroom.members.map((m) => m.username)
+  );
+  const hasPublicAudio = submissions.some(
+    (s) =>
+      s.slotNumber === slotNum &&
+      Boolean(s.audioUrl) &&
+      isSubmissionPublicOnSlot(slotObj, s.userId, s.username)
   );
   const shortTopic =
     slotObj.topicText.length > 90
       ? `${slotObj.topicText.slice(0, 87).trimEnd()}...`
       : slotObj.topicText;
-  const title = `${shortTopic} · Fey Topic Primer`;
-  const description = `Foundational brief & curated reading on ${slotObj.category} — studied by ${studiedBy} in "${classroom.title}" (${formatClassroomCodeDisplay(cleanCode)}).`;
+  const title = `${shortTopic} · Fey`;
+  const description = `Quick overview & curated reading on ${slotObj.category} — studied by ${studiedBy} in "${classroom.title}" (${formatClassroomCodeDisplay(cleanCode)}).`;
+
+  const ogParams = new URLSearchParams({
+    mode: "primer",
+    title: slotObj.topicText,
+    category: slotObj.category,
+    classroom: classroom.title,
+    by: studiedBy,
+    sec: String(classroom.speakingDurationSec || 90),
+    audio: hasPublicAudio ? "1" : "0",
+  });
+  const dynamicOgImageUrl = `${origin}/api/og/classroom?${ogParams.toString()}`;
 
   return {
     title,
@@ -77,13 +94,13 @@ export async function generateMetadata({
       description,
       url: pageUrl,
       type: "article",
-      images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title, type: "image/png" }],
+      images: [{ url: dynamicOgImageUrl, width: 1200, height: 630, alt: title, type: "image/png" }],
     },
     twitter: {
       card: "summary_large_image",
       title: shortTopic,
       description,
-      images: [ogImageUrl],
+      images: [dynamicOgImageUrl],
     },
   };
 }

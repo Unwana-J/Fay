@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
+import { buildOgFontOptions, FeyButterflyMark, getOgFonts } from "@/lib/og-shared";
 
 export const runtime = "edge";
 
@@ -15,16 +16,20 @@ export async function GET(req: NextRequest) {
     const defaultGrade = challengeTitle
       ? `${difficulty.toUpperCase()} MODE`
       : parseInt(pct, 10) >= 80
-      ? "Naija Expert! 🏆"
+      ? "Naija Expert"
       : parseInt(pct, 10) >= 60
-      ? "Sharp Sharp! 🎯"
+      ? "Sharp Sharp"
       : parseInt(pct, 10) >= 40
-      ? "Not bad o! 🙌"
-      : "Keep Studying! 📚";
+      ? "Not Bad At All"
+      : "Keep Studying";
     const grade = searchParams.get("grade") || defaultGrade;
     const xp = searchParams.get("xp");
     const theme = searchParams.get("theme") || "parchment";
     const isParchment = theme === "parchment";
+
+    const ogFonts = await getOgFonts();
+    const serifFont = ogFonts ? "Lora" : "serif";
+    const sansFont = ogFonts ? "Inter" : "sans-serif";
 
     // ── Editorial Color Palette ──
     const colors = isParchment
@@ -102,10 +107,10 @@ export async function GET(req: NextRequest) {
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
-            padding: "48px 56px",
+            padding: "48px 60px 84px 60px",
             backgroundColor: colors.bg,
             backgroundImage: colors.bgGradient,
-            fontFamily: "sans-serif",
+            fontFamily: sansFont,
             position: "relative",
           }}
         >
@@ -144,43 +149,31 @@ export async function GET(req: NextRequest) {
               zIndex: 2,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <div
-                style={{
-                  width: "38px",
-                  height: "38px",
-                  borderRadius: "10px",
-                  backgroundColor: isParchment ? "rgba(68, 78, 44, 0.12)" : "rgba(122, 28, 46, 0.35)",
-                  border: isParchment ? "1px solid rgba(68, 78, 44, 0.25)" : "1px solid rgba(122, 28, 46, 0.7)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "20px",
-                }}
-              >
-                🇳🇬
-              </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+              <FeyButterflyMark size={44} />
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <span
                   style={{
                     color: colors.brandHeader,
-                    fontSize: "20px",
-                    fontWeight: 900,
-                    letterSpacing: "-0.01em",
+                    fontSize: "26px",
+                    fontFamily: serifFont,
+                    fontWeight: 700,
+                    letterSpacing: "-0.02em",
                   }}
                 >
-                  Fey Scholar Dispatch
+                  Fey Trivia
                 </span>
                 <span
                   style={{
                     color: colors.brandSub,
-                    fontSize: "11px",
-                    fontWeight: 700,
+                    fontSize: "12px",
+                    fontFamily: sansFont,
+                    fontWeight: 600,
                     letterSpacing: "0.14em",
                     textTransform: "uppercase",
                   }}
                 >
-                  Naija Trivia Arcade · Proof of Intellect
+                  Naija Trivia Arcade
                 </span>
               </div>
             </div>
@@ -192,12 +185,12 @@ export async function GET(req: NextRequest) {
                 gap: "8px",
                 backgroundColor: colors.challengePillBg,
                 border: `1px solid ${colors.challengePillBorder}`,
-                padding: "6px 16px",
-                borderRadius: "20px",
+                padding: "7px 16px",
+                borderRadius: "999px",
               }}
             >
-              <span style={{ fontSize: "12px", color: colors.challengePillText, fontWeight: 800, letterSpacing: "0.05em" }}>
-                ⚔️ SCHOLAR CHALLENGE
+              <span style={{ fontSize: "13px", fontFamily: sansFont, color: colors.challengePillText, fontWeight: 600, letterSpacing: "0.08em" }}>
+                TRIVIA CHALLENGE
               </span>
             </div>
           </div>
@@ -220,7 +213,7 @@ export async function GET(req: NextRequest) {
               <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
                 <div
                   style={{
-                    display: "inline-flex",
+                    display: "flex",
                     alignItems: "center",
                     padding: "6px 18px",
                     borderRadius: "20px",
@@ -238,7 +231,7 @@ export async function GET(req: NextRequest) {
                 {xp && parseInt(xp, 10) > 0 && (
                   <div
                     style={{
-                      display: "inline-flex",
+                      display: "flex",
                       alignItems: "center",
                       padding: "6px 14px",
                       borderRadius: "20px",
@@ -262,7 +255,7 @@ export async function GET(req: NextRequest) {
                   lineHeight: 1.15,
                   margin: "0 0 10px 0",
                   letterSpacing: "-0.03em",
-                  fontFamily: "Georgia, serif",
+                  fontFamily: serifFont,
                 }}
               >
                 {challengeTitle ? challengeTitle : `${by} scored ${pct}% on Naija Trivia`}
@@ -276,7 +269,7 @@ export async function GET(req: NextRequest) {
                   color: colors.subtitle,
                   margin: "0 0 10px 0",
                   lineHeight: 1.3,
-                  fontFamily: "Georgia, serif",
+                  fontFamily: serifFont,
                 }}
               >
                 {challengeTitle ? `Challenge by ${by} · Can you beat this score? 🇳🇬` : "Can you beat this? 🇳🇬"}
@@ -420,6 +413,7 @@ export async function GET(req: NextRequest) {
       {
         width: 1200,
         height: 630,
+        fonts: buildOgFontOptions(ogFonts),
         headers: {
           "Cache-Control": "public, immutable, no-transform, max-age=31536000, s-maxage=31536000",
         },

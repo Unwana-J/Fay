@@ -72,6 +72,17 @@ export async function generateMetadata({
         ? `Topic ${targetSlot.slotNumber} in "${classroom.title}": "${shortTopic}". Record your ${classroom.speakingDurationSec}s take to unlock everyone's audio.`
         : `Topic ${targetSlot.slotNumber} in "${classroom.title}" (${classroom.totalTopics}-topic Classroom): "${shortTopic}".`;
 
+    const topicOgParams = new URLSearchParams({
+      mode: "topic",
+      title: targetSlot.topicText,
+      category: targetSlot.category,
+      classroom: classroom.title,
+      slot: `Topic ${targetSlot.slotNumber} of ${classroom.totalTopics}`,
+      sec: String(classroom.speakingDurationSec || 90),
+      public: classroom.isPublic ? "1" : "0",
+    });
+    const topicOgUrl = `${origin}/api/og/classroom?${topicOgParams.toString()}`;
+
     return {
       title,
       description,
@@ -80,13 +91,13 @@ export async function generateMetadata({
         description,
         url: pageUrl,
         type: "website",
-        images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title, type: "image/png" }],
+        images: [{ url: topicOgUrl, width: 1200, height: 630, alt: title, type: "image/png" }],
       },
       twitter: {
         card: "summary_large_image",
         title: `Topic ${targetSlot.slotNumber} · ${classroom.title}`,
         description,
-        images: [ogImageUrl],
+        images: [topicOgUrl],
       },
     };
   }
@@ -96,6 +107,17 @@ export async function generateMetadata({
     ? `Browse all ${classroom.totalTopics} topics & curated briefs in "${classroom.title}", hosted by ${classroom.hostName} on Fey.`
     : `${classroom.hostName} invited you to "${classroom.title}" — a ${classroom.totalTopics}-topic Fey Classroom. Learn each topic and record a ${classroom.speakingDurationSec}s take to unlock your circle's audio.`;
 
+  const classroomOgParams = new URLSearchParams({
+    mode: "classroom",
+    title: classroom.title,
+    classroom: displayCode,
+    by: classroom.hostName,
+    topics: String(classroom.totalTopics),
+    sec: String(classroom.speakingDurationSec || 90),
+    public: classroom.isPublic ? "1" : "0",
+  });
+  const classroomOgUrl = `${origin}/api/og/classroom?${classroomOgParams.toString()}`;
+
   return {
     title,
     description,
@@ -104,13 +126,13 @@ export async function generateMetadata({
       description,
       url: pageUrl,
       type: "website",
-      images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title, type: "image/png" }],
+      images: [{ url: classroomOgUrl, width: 1200, height: 630, alt: title, type: "image/png" }],
     },
     twitter: {
       card: "summary_large_image",
       title: `${classroom.title} · Fey Classroom`,
       description,
-      images: [ogImageUrl],
+      images: [classroomOgUrl],
     },
   };
 }

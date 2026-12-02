@@ -1422,18 +1422,18 @@ export default function ClassroomDetailClient({
                 <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
                   <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--olive)]">
                     <Globe size={12} />
-                    <span>Public Topic Primer (For Anyone Online)</span>
+                    <span>Public Topic Page (For Anyone Online)</span>
                   </div>
                   <Link
                     href={`/classroom/${cleanCode}/topic/${currentSlotObj.slotNumber}`}
                     className="text-[11px] font-mono font-semibold underline underline-offset-2 hover:text-[var(--olive)]"
                     style={{ color: "var(--text-dim)" }}
                   >
-                    Preview Primer
+                    Preview Page
                   </Link>
                 </div>
                 <p className="text-xs mb-2.5" style={{ color: "var(--text-dim)" }}>
-                  Shares the foundational brief &amp; curated sources for Topic {currentSlotObj.slotNumber} — no sign-up or member limit, and your private circle stays private.
+                  Shares the quick overview &amp; curated sources for Topic {currentSlotObj.slotNumber} — no sign-up or member limit, and your private circle stays private.
                 </p>
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
@@ -1448,7 +1448,7 @@ export default function ClassroomDetailClient({
                       <Copy size={12} />
                     )}
                     <span>
-                      {copiedKind === "topic-primer" ? "Primer Link Copied" : "Copy Primer Link"}
+                      {copiedKind === "topic-primer" ? "Public Link Copied" : "Copy Public Link"}
                     </span>
                   </button>
                   <button
@@ -1656,11 +1656,11 @@ export default function ClassroomDetailClient({
                       }}
                       title={
                         myTakePublic
-                          ? "Your voice take is visible on this topic's Public Primer. Click to turn off."
-                          : "Turn on to share your voice take publicly on this topic's Public Primer."
+                          ? "Your voice take is visible on this topic's public page. Click to turn off."
+                          : "Turn on to share your voice take publicly on this topic's public page."
                       }
                     >
-                      <span>{togglingPublicAudio ? "Saving..." : "Public on Primer"}</span>
+                      <span>{togglingPublicAudio ? "Saving..." : "Public Voice"}</span>
                       <span
                         className="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors"
                         style={{
