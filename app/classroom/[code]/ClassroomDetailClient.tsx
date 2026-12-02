@@ -455,10 +455,12 @@ export default function ClassroomDetailClient({
     );
   }
 
-  async function handleToggleClassroomVisibility() {
+  async function handleToggleClassroomVisibility(nextPublic?: boolean) {
     if (!classroom || !isHost || togglingVisibility) return;
+    const target = typeof nextPublic === "boolean" ? nextPublic : !classroom.isPublic;
+    if (Boolean(classroom.isPublic) === target) return;
     setTogglingVisibility(true);
-    await setClassroomVisibility(cleanCode, profile.id, !classroom.isPublic);
+    await setClassroomVisibility(cleanCode, profile.id, target);
     setTogglingVisibility(false);
   }
 
@@ -795,36 +797,44 @@ export default function ClassroomDetailClient({
 
         <div className="flex items-center gap-2 flex-wrap">
           {isHost && (
-            <button
-              type="button"
-              disabled={togglingVisibility}
-              onClick={handleToggleClassroomVisibility}
-              className={cn(
-                "px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
-                classroom.isPublic
-                  ? "border-[var(--olive)] bg-[var(--olive)]/10 text-[var(--olive)]"
-                  : "hover:border-[var(--olive)]"
-              )}
-              style={
-                classroom.isPublic
-                  ? undefined
-                  : { background: "var(--bg-panel)", borderColor: "var(--border-dim)", color: "var(--text-dim)" }
-              }
-              title={
-                classroom.isPublic
-                  ? "Public: Anyone with the link can browse topics & curated briefs. Click to make Private."
-                  : "Private: Only invited circle members can browse. Click to make Public."
-              }
+            <div
+              role="group"
+              aria-label="Classroom visibility"
+              className="inline-flex items-center p-0.5 rounded-lg border text-[11px] font-mono font-semibold"
+              style={{ background: "var(--bg-input)", borderColor: "var(--border)" }}
+              title="Switch between a private friend circle and a public browseable classroom"
             >
-              {classroom.isPublic ? <Globe size={11} /> : <Lock size={11} />}
-              <span>
-                {togglingVisibility
-                  ? "Saving..."
-                  : classroom.isPublic
-                  ? "Public Classroom"
-                  : "Private Circle"}
-              </span>
-            </button>
+              <button
+                type="button"
+                disabled={togglingVisibility}
+                aria-pressed={!classroom.isPublic}
+                onClick={() => handleToggleClassroomVisibility(false)}
+                className={cn(
+                  "px-2.5 py-1 rounded-md flex items-center gap-1 transition-all cursor-pointer",
+                  !classroom.isPublic
+                    ? "bg-[var(--bg-card)] text-[var(--text)] shadow-xs"
+                    : "text-[var(--text-mute)] hover:text-[var(--text)]"
+                )}
+              >
+                <Lock size={11} />
+                <span>Private</span>
+              </button>
+              <button
+                type="button"
+                disabled={togglingVisibility}
+                aria-pressed={Boolean(classroom.isPublic)}
+                onClick={() => handleToggleClassroomVisibility(true)}
+                className={cn(
+                  "px-2.5 py-1 rounded-md flex items-center gap-1 transition-all cursor-pointer",
+                  classroom.isPublic
+                    ? "bg-[var(--olive)] text-white shadow-xs"
+                    : "text-[var(--text-mute)] hover:text-[var(--text)]"
+                )}
+              >
+                <Globe size={11} />
+                <span>{togglingVisibility ? "..." : "Public"}</span>
+              </button>
+            </div>
           )}
 
           {isHost && classroom.status === "active" && (
@@ -1634,32 +1644,35 @@ export default function ClassroomDetailClient({
                   return (
                     <button
                       type="button"
+                      role="switch"
+                      aria-checked={myTakePublic}
                       disabled={togglingPublicAudio}
                       onClick={handleToggleMyPublicAudio}
-                      className={cn(
-                        "px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold flex items-center gap-1.5 transition-colors cursor-pointer",
-                        myTakePublic
-                          ? "border-[var(--olive)] bg-[var(--olive)] text-white"
-                          : "hover:border-[var(--olive)]"
-                      )}
-                      style={
-                        myTakePublic
-                          ? undefined
-                          : { background: "var(--bg-card)", borderColor: "var(--border)", color: "var(--text-dim)" }
-                      }
+                      className="px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold flex items-center gap-2 transition-colors hover:border-[var(--olive)] cursor-pointer"
+                      style={{
+                        background: "var(--bg-card)",
+                        borderColor: myTakePublic ? "var(--olive)" : "var(--border)",
+                        color: myTakePublic ? "var(--olive)" : "var(--text-dim)",
+                      }}
                       title={
                         myTakePublic
-                          ? "Your voice take is visible on this topic's Public Primer. Click to make it private."
-                          : "Opt-in to share your voice take publicly on this topic's Public Primer."
+                          ? "Your voice take is visible on this topic's Public Primer. Click to turn off."
+                          : "Turn on to share your voice take publicly on this topic's Public Primer."
                       }
                     >
-                      {myTakePublic ? <Globe size={11} /> : <Lock size={11} />}
-                      <span>
-                        {togglingPublicAudio
-                          ? "Saving..."
-                          : myTakePublic
-                          ? "Public on Primer"
-                          : "Private Take"}
+                      <span>{togglingPublicAudio ? "Saving..." : "Public on Primer"}</span>
+                      <span
+                        className="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors"
+                        style={{
+                          background: myTakePublic ? "var(--olive)" : "var(--border)",
+                        }}
+                      >
+                        <span
+                          className={cn(
+                            "inline-block h-3 w-3 rounded-full bg-white shadow-xs transition-transform",
+                            myTakePublic ? "translate-x-3.5" : "translate-x-0.5"
+                          )}
+                        />
                       </span>
                     </button>
                   );
