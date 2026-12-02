@@ -374,7 +374,7 @@ export interface AppState {
   registerWithCloud: (email: string, password: string, confirmedUsername?: string) => Promise<{ success: boolean; error?: string; emailExists?: boolean }>;
   loginWithCloud: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logoutFromCloud: () => Promise<void>;
-  syncToCloud: () => Promise<void>;
+  syncToCloud: () => Promise<{ ok: boolean; needsReauth?: boolean; error?: string }>;
 
   // Profile
   profile: UserProfile;
@@ -791,10 +791,35 @@ export const useAppStore = create<AppState>()(
 
           const finalXP = Math.max(local.profile.xp, cloud.profile.xp || 0);
 
+          const cleanCloudName =
+            cloud.profile.username && cloud.profile.username !== "Scholar" && cloud.profile.username !== "Learner"
+              ? cloud.profile.username
+              : "";
+          const cleanLocalName =
+            local.profile.username && local.profile.username !== "Scholar" && local.profile.username !== "Learner"
+              ? local.profile.username
+              : "";
+
+          // Prefer the profile with more progress when merging two devices into one account
           const resolvedUsername =
-            (cloud.profile.username && cloud.profile.username !== "Scholar" && cloud.profile.username !== "Learner" ? cloud.profile.username : "") ||
-            (local.profile.username && local.profile.username !== "Scholar" && local.profile.username !== "Learner" ? local.profile.username : "") ||
+            (local.profile.xp > (cloud.profile.xp || 0) ? cleanLocalName || cleanCloudName : cleanCloudName || cleanLocalName) ||
             "";
+
+          const mergedProfile = {
+            ...local.profile,
+            id: res.user.id,
+            email: res.user.email,
+            username: resolvedUsername,
+            avatar: (local.profile.xp > (cloud.profile.xp || 0) ? local.profile.avatar : cloud.profile.avatar) || cloud.profile.avatar || local.profile.avatar || "/avatars/avatar-scholar.svg",
+            bio: (local.profile.xp > (cloud.profile.xp || 0) ? local.profile.bio : cloud.profile.bio) || cloud.profile.bio || local.profile.bio,
+            xp: finalXP,
+            unlockedAchievements: mergedAchievements,
+            hasClaimedAccount: true,
+          };
+          const mergedSettings =
+            local.profile.xp > (cloud.profile.xp || 0)
+              ? local.settings || cloud.settings
+              : cloud.settings || local.settings;
 
           set({
             isOnboarded: true,
@@ -802,22 +827,20 @@ export const useAppStore = create<AppState>()(
             authUserId: res.user.id,
             isCloudSynced: true,
             lastCloudSyncAt: Date.now(),
-            profile: {
-              ...local.profile,
-              id: res.user.id,
-              email: res.user.email,
-              username: resolvedUsername,
-              avatar: cloud.profile.avatar || local.profile.avatar || "/avatars/avatar-scholar.svg",
-              bio: cloud.profile.bio || local.profile.bio,
-              xp: finalXP,
-              unlockedAchievements: mergedAchievements,
-              hasClaimedAccount: true,
-            },
+            profile: mergedProfile,
             sessions: mergedSessions,
             streak: mergedStreak,
             claimedQuestIds: mergedQuests,
-            settings: cloud.settings || local.settings,
+            settings: mergedSettings,
           });
+
+          // Immediately push the merged state back to Supabase so all other devices see it
+          syncStateToCloud(res.user.id, {
+            profile: mergedProfile,
+            streak: mergedStreak,
+            settings: mergedSettings,
+            claimedQuestIds: mergedQuests,
+          }).catch(() => {});
 
           if (typeof window !== "undefined") {
             if (resolvedUsername) {
@@ -855,27 +878,70 @@ export const useAppStore = create<AppState>()(
 
       logoutFromCloud: async () => {
         await signOutUser();
+        analytics.reset();
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.removeItem("fey_player_name");
+            localStorage.removeItem("fey_device_player_id");
+          } catch {
+            /* ignore */
+          }
+        }
         set({
+          isOnboarded: false,
           authEmail: null,
           authUserId: null,
           isCloudSynced: false,
           lastCloudSyncAt: null,
+          profile: {
+            id: uid(),
+            username: "",
+            email: undefined,
+            bio: "Building knowledge one topic at a time.",
+            avatar: "/avatars/avatar-scholar.svg",
+            xp: 0,
+            unlockedAchievements: [],
+            hasClaimedAccount: false,
+            createdAt: Date.now(),
+          },
+          sessions: [],
+          activeSession: null,
+          streak: {
+            current: 0,
+            longest: 0,
+            lastDate: null,
+            total: 0,
+            history: [],
+            shields: 1,
+          },
+          claimedQuestIds: [],
+          claimPromptDismissed: false,
+          isClaimAccountModalOpen: false,
         });
         analytics.track("account_logged_out_cloud", {});
       },
 
       syncToCloud: async () => {
         const state = get();
-        if (!state.authUserId) return;
-        const ok = await syncStateToCloud(state.authUserId, {
+        const targetId = state.authUserId || state.profile.id;
+        if (!targetId) {
+          return { ok: false, needsReauth: true, error: "Sign in to sync your progress to the cloud." };
+        }
+        const res = await syncStateToCloud(targetId, {
           profile: state.profile,
           streak: state.streak,
           settings: state.settings,
           claimedQuestIds: state.claimedQuestIds,
         });
-        if (ok) {
-          set({ lastCloudSyncAt: Date.now(), isCloudSynced: true });
+        if (res.ok) {
+          set((s) => ({
+            lastCloudSyncAt: Date.now(),
+            isCloudSynced: true,
+            authUserId: res.userId || s.authUserId,
+            profile: res.userId ? { ...s.profile, id: res.userId } : s.profile,
+          }));
         }
+        return res;
       },
 
       createAccount: ({ username, avatar, bio, interests }) => {

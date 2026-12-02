@@ -115,9 +115,20 @@ export default function ProfilePage() {
     setIsSyncing(true);
     setSyncFeedback(null);
     try {
-      await syncToCloud();
-      setSyncFeedback("Synced successfully!");
-      setTimeout(() => setSyncFeedback(null), 3000);
+      const res = await syncToCloud();
+      if (res.ok) {
+        setSyncFeedback("Synced successfully!");
+        setTimeout(() => setSyncFeedback(null), 3000);
+      } else if (res.needsReauth) {
+        setAuthMode("login");
+        setAuthEmailInput(authEmail || profile.email || "");
+        setAuthPasswordInput("");
+        setAuthError(res.error || "Your cloud session expired. Sign in again to sync your progress.");
+        setShowAuthModal(true);
+      } else {
+        setSyncFeedback(res.error || "Sync failed. Check connection.");
+        setTimeout(() => setSyncFeedback(null), 4000);
+      }
     } catch {
       setSyncFeedback("Sync failed. Check connection.");
       setTimeout(() => setSyncFeedback(null), 3000);

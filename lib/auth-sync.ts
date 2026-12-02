@@ -303,8 +303,16 @@ export async function signOutUser(): Promise<{ success: boolean; error?: string 
   }
 }
 
+export interface SyncStateResult {
+  ok: boolean;
+  needsReauth?: boolean;
+  userId?: string;
+  error?: string;
+}
+
 /**
  * Sync active state changes to Supabase cloud profile.
+ * Verifies an active Supabase Auth session so RLS never silently rejects writes.
  */
 export async function syncStateToCloud(
   userId: string,
@@ -314,14 +322,31 @@ export async function syncStateToCloud(
     settings: any;
     claimedQuestIds: string[];
   }
-): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase || !userId) return false;
+): Promise<SyncStateResult> {
+  if (!isSupabaseConfigured || !supabase || !userId) {
+    return { ok: false, error: "Cloud sync is not configured." };
+  }
 
   try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!session?.user) {
+      return {
+        ok: false,
+        needsReauth: true,
+        error: "Your cloud session expired. Sign in again to sync your progress (your local XP and sessions are safe).",
+      };
+    }
+
+    const activeUserId = session.user.id;
+    const activeEmail = (session.user.email || state.profile.email || "").trim().toLowerCase() || null;
+
     const { error } = await supabase.from("user_profiles").upsert(
       {
-        id: userId,
-        email: state.profile.email,
+        id: activeUserId,
+        email: activeEmail,
         username: state.profile.username,
         avatar: state.profile.avatar,
         bio: state.profile.bio,
@@ -335,9 +360,13 @@ export async function syncStateToCloud(
       { onConflict: "id" }
     );
 
-    return !error;
-  } catch {
-    return false;
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+
+    return { ok: true, userId: activeUserId };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || "Failed to sync to cloud." };
   }
 }
 
