@@ -410,6 +410,7 @@ export interface AppState {
     researchMin: number;
     speakingSec: number;
     mode: "roulette" | "path";
+    alwaysSkipReflection?: boolean;
   };
 
   // Custom topics
@@ -641,6 +642,7 @@ export const useAppStore = create<AppState>()(
         researchMin: 15,
         speakingSec: 60,
         mode: "roulette",
+        alwaysSkipReflection: false,
       },
       customTopics: [],
       seenTriviaQuestionIds: [],

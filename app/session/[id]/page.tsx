@@ -12,8 +12,8 @@ import Placeholder from "@tiptap/extension-placeholder";
 import {
   Clock, BookOpen, Mic, CheckCircle2, AlertCircle, X,
   Bold, Italic, List, ListOrdered, CheckSquare,
-  ChevronRight, Star, ArrowLeft, Zap, Volume2, RefreshCcw, Globe,
-  Share2, Check, ExternalLink, Sparkles, Image as ImageIcon,
+  ChevronRight, Star, ArrowLeft, Volume2, RefreshCcw,
+  Share2, Check, Sparkles,
   Calendar, ShieldCheck, Flame, Target, MessageSquareQuote, Bell,
 } from "lucide-react";
 import { useAppStore, type ActiveSession } from "@/store/useAppStore";
@@ -21,11 +21,6 @@ import { CATEGORY_ICONS, CATEGORY_COLORS, TOPIC_BANK, DIFFICULTY_LABELS, type To
 import { formatTime, cn } from "@/lib/utils";
 import ShareNoteModal from "@/components/notes/ShareNoteModal";
 import { FeyLogo } from "@/components/ui/FeyLogo";
-import { encodeSharedNote } from "@/lib/share-note";
-import { getShortenedUrl } from "@/lib/url-shortener";
-import { toXSafeUrl } from "@/lib/share-origin";
-import { copyTextToClipboard } from "@/lib/clipboard";
-import { copyFeynmanCardToClipboard, downloadFeynmanCard } from "@/lib/feynman-card-canvas";
 import { analytics } from "@/lib/analytics";
 import ResearchReader from "@/components/research/ResearchReader";
 import ResearchQuizCard from "@/components/research/ResearchQuizCard";
@@ -36,7 +31,6 @@ import { normalizeClassroomCode, isSameClassroomScholar } from "@/lib/classroom-
 import UserAvatar from "@/components/ui/UserAvatar";
 import ReminderOptInCard from "@/components/notifications/ReminderOptInCard";
 import CalendarReminderCard from "@/components/notifications/CalendarReminderCard";
-import InstallAppCard from "@/components/notifications/InstallAppCard";
 import { syncPracticeActivity, shouldShowReminderPrompt } from "@/lib/push-notifications";
 
 // ─── Utility: Blob to Base64 ────────────────────────────────────────────────
@@ -540,22 +534,6 @@ function StageResearch({ session, onAdvance, onAbandon }: {
   );
 }
 
-// Editor notes are stored as HTML; turn them into readable plain text for previews
-function notesToPlainText(html: string): string {
-  return html
-    .replace(/<\/(p|h[1-6]|blockquote)>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<\/li>/gi, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&")
-    .replace(/\n{2,}/g, "\n")
-    .trim();
-}
-
 // ─── Speaking Starter & Timed Scaffolding Helpers ────────────────────────────
 function getFirstSentenceStarter(topicText: string): string {
   const clean = topicText
@@ -905,10 +883,14 @@ function StageSpeaking({ session, onComplete, onAbandon }: {
 }
 
 // ─── Stage Reflection ─────────────────────────────────────────────────────────
-function StageReflection({ session, speakingSeconds, onComplete, onAbandon }: {
+function StageReflection({ session, speakingSeconds, onComplete, onAlwaysSkip, onAbandon }: {
   session: ActiveSession;
   speakingSeconds: number;
   onComplete: (data: {
+    reflection: { interesting: string; hardest: string; different: string };
+    ratings: { confidence: number; understanding: number; communication: number };
+  }) => void;
+  onAlwaysSkip: (data: {
     reflection: { interesting: string; hardest: string; different: string };
     ratings: { confidence: number; understanding: number; communication: number };
   }) => void;
@@ -919,8 +901,8 @@ function StageReflection({ session, speakingSeconds, onComplete, onAbandon }: {
 
   const canSubmit = ratings.confidence > 0 && ratings.understanding > 0 && ratings.communication > 0;
 
-  function handleSkip() {
-    onComplete({
+  function buildSkipPayload() {
+    return {
       reflection: {
         interesting: reflection.interesting.trim(),
         hardest: reflection.hardest.trim(),
@@ -931,7 +913,15 @@ function StageReflection({ session, speakingSeconds, onComplete, onAbandon }: {
         understanding: ratings.understanding || 4,
         communication: ratings.communication || 4,
       },
-    });
+    };
+  }
+
+  function handleSkipOnce() {
+    onComplete(buildSkipPayload());
+  }
+
+  function handleAlwaysSkip() {
+    onAlwaysSkip(buildSkipPayload());
   }
 
   return (
@@ -939,13 +929,12 @@ function StageReflection({ session, speakingSeconds, onComplete, onAbandon }: {
       <div className="flex items-center justify-between mb-8">
         <div className="w-16" />
         <div className="text-center">
-          <div className="text-4xl mb-3">🧠</div>
           <h2 className="font-serif text-3xl font-bold mb-1" style={{ color: "var(--text)" }}>Reflection</h2>
           <p className="font-serif italic text-sm" style={{ color: "var(--text-dim)" }}>The final step. What did you actually learn?</p>
         </div>
         <button
           type="button"
-          onClick={handleSkip}
+          onClick={handleSkipOnce}
           className="text-xs font-mono text-[var(--text-dim)] hover:text-[var(--terra)] flex items-center gap-1 transition-colors px-3 py-1.5 rounded-lg border border-[var(--border-dim)] hover:border-[var(--terra)] cursor-pointer"
         >
           <span>Skip</span>
@@ -982,24 +971,24 @@ function StageReflection({ session, speakingSeconds, onComplete, onAbandon }: {
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button onClick={onAbandon} className="btn-ghost text-xs">
           Abandon
         </button>
         <button
           type="button"
-          onClick={handleSkip}
+          onClick={handleAlwaysSkip}
           className="btn-ghost text-xs font-mono border border-[var(--border-dim)] hover:border-[var(--text)] hover:text-[var(--text)] transition-all px-4 py-3.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
+          title="Skip reflection now and automatically skip it after future sessions (can be re-enabled in Profile)"
         >
-          <span>Skip Reflection</span>
-          <ChevronRight size={13} />
+          <span>Always skip reflection</span>
         </button>
         <button
           disabled={!canSubmit}
           onClick={() => onComplete({ reflection, ratings })}
           className="flex-1 btn-terra h-14 font-mono font-medium"
         >
-          <Zap size={16} /> Complete &amp; Earn XP
+          Complete &amp; Earn XP
         </button>
       </div>
     </div>
@@ -1115,7 +1104,7 @@ function StarRating({ label, value, onChange }: { label: string; value: number; 
   );
 }
 
-// ─── Completion screen ────────────────────────────────────────────────────────
+// ─── Completion screen (2-step streamlined flow) ──────────────────────────────
 function StageComplete({
   sessionId,
   xpEarned,
@@ -1155,6 +1144,7 @@ function StageComplete({
   retryingClassroomSubmit?: boolean;
   onRetryClassroomSubmit?: () => void;
 }) {
+  const [postStep, setPostStep] = useState<"summary" | "tomorrow">("summary");
   const [bonusQuizXP, setBonusQuizXP] = useState(0);
   const { ACHIEVEMENTS } = require("@/lib/achievements");
   const unlockedAchs = ACHIEVEMENTS.filter((a: any) => newAchievements.includes(a.id));
@@ -1171,8 +1161,6 @@ function StageComplete({
     removeScheduledTopic,
   } = useAppStore();
   const isFav = settings.favoriteTopics?.includes(topicId);
-  const [copiedDispatch, setCopiedDispatch] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
 
   // Classroom Nudge state (Duolingo-style post-session friend nudge)
@@ -1259,7 +1247,6 @@ function StageComplete({
       ? settings.enabledCategories
       : [topicCategory];
 
-    // 1. Strict match: user's favorite categories + user's difficulty level (e.g., Novice)
     const levelAndCatPool = TOPIC_BANK.filter(
       (t) =>
         !completedIds.has(t.id) &&
@@ -1267,12 +1254,10 @@ function StageComplete({
         (t.category === topicCategory || favCats.includes(t.category))
     );
 
-    // 2. Fallback: any uncompleted topic at user's difficulty level
     const levelOnlyPool = TOPIC_BANK.filter(
       (t) => !completedIds.has(t.id) && t.difficulty === activeDifficulty
     );
 
-    // 3. Final fallback: category match if all topics at that difficulty are completed
     const fallbackPool = TOPIC_BANK.filter(
       (t) => !completedIds.has(t.id) && (t.category === topicCategory || favCats.includes(t.category))
     );
@@ -1299,7 +1284,6 @@ function StageComplete({
 
   useEffect(() => { fireConfetti(); }, []);
 
-  const catColor = CATEGORY_COLORS[topicCategory] || "var(--terra)";
   const displayNotes = notes && notes.trim().length > 0
     ? notes.trim()
     : "Understanding proven through Feynman vocal articulation.";
@@ -1317,693 +1301,516 @@ function StageComplete({
     tags: tags || [],
   };
 
-  const [shortUrl, setShortUrl] = useState<string>("");
-
-  const fullShareUrl = useMemo(() => {
-    try {
-      const code = encodeSharedNote(sharePayload);
-      const isLocalhost =
-        typeof window !== "undefined" &&
-        (window.location.hostname === "localhost" ||
-          window.location.hostname === "127.0.0.1" ||
-          window.location.hostname.endsWith(".local"));
-      const origin =
-        typeof window !== "undefined" && !isLocalhost
-          ? window.location.origin
-          : "https://fey.lokinlabs.com.ng";
-      return `${origin}/note/${code}`;
-    } catch {
-      return "";
+  function goToStep(next: "summary" | "tomorrow") {
+    setPostStep(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
-  }, [topicId, topicText, topicCategory, topicDifficulty, displayNotes, profile.username, speakingSeconds, xpEarned]);
-
-  useEffect(() => {
-    if (!fullShareUrl) return;
-    setShortUrl(fullShareUrl);
-    let isMounted = true;
-    getShortenedUrl(fullShareUrl).then((res) => {
-      if (isMounted && res) {
-        setShortUrl(res);
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, [fullShareUrl]);
-
-  const activeShareUrl = shortUrl || fullShareUrl;
-
-  async function handleCopyShareLink() {
-    if (!activeShareUrl) return;
-    const ok = await copyTextToClipboard(activeShareUrl);
-    if (ok) {
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2500);
-    }
-  }
-
-  async function handleShareDispatch() {
-    const dispatch = `🏛️ Fey Daily Sprint · "${topicText}"\n🎙️ ${speakingSeconds}s Spoken Synthesis · ${topicCategory}\n✨ Understanding proven through the Feynman Technique.\n${activeShareUrl || "https://fey.lokinlabs.com.ng"}`;
-    const ok = await copyTextToClipboard(dispatch);
-    if (ok) {
-      setCopiedDispatch(true);
-      setTimeout(() => setCopiedDispatch(false), 2500);
-    }
-  }
-
-  function handleShareTwitter() {
-    const tweet = `Read my synthesis on "${topicText}" — written using the Feynman Technique on Fey:\n\n`;
-    const urlToShare = toXSafeUrl(activeShareUrl, fullShareUrl);
-    window.open(
-      `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweet)}&url=${encodeURIComponent(urlToShare)}`,
-      "_blank"
-    );
-  }
-
-  function handleShareWhatsApp() {
-    const text = `Read my synthesis on "${topicText}" — written using the Feynman Technique on Fey:\n\n${activeShareUrl || "https://fey.lokinlabs.com.ng"}`;
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, "_blank");
-  }
-
-  const [copiedCardImage, setCopiedCardImage] = useState(false);
-
-  async function handleCopyCardImage() {
-    const cardData = {
-      topicText,
-      category: topicCategory,
-      difficulty: topicDifficulty || "Scholar",
-      author: profile.username || "Scholar",
-      notesSnippet: displayNotes,
-      speakingSeconds,
-      xpEarned,
-    };
-    const success = await copyFeynmanCardToClipboard(cardData);
-    analytics.trackProofCardShared({
-      topicId,
-      method: success ? "clipboard" : "download",
-    });
-    if (success) {
-      setCopiedCardImage(true);
-      setTimeout(() => setCopiedCardImage(false), 2500);
-    } else {
-      await downloadFeynmanCard(cardData);
-    }
-  }
-
-  function handleShareLinkedIn() {
-    analytics.track("proof_card_shared", {
-      topicId,
-      method: "linkedin",
-    });
-    window.open(
-      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(activeShareUrl)}`,
-      "_blank"
-    );
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className="flex flex-col items-center justify-center min-h-[500px] gap-6 text-center max-w-2xl mx-auto"
-    >
-      <motion.div
-        initial={{ scale: 0 }}
-        animate={{ scale: 1 }}
-        transition={{ type: "spring", stiffness: 200, delay: 0.2 }}
-        className="relative flex items-center justify-center my-2"
-      >
-        <div className="w-20 h-20 rounded-3xl border border-[var(--gold)]/50 bg-[var(--bg-card)] shadow-lg flex items-center justify-center relative">
-          <div className="absolute -inset-1.5 rounded-[28px] border border-[var(--gold)]/30 border-dashed animate-[spin_24s_linear_infinite]" />
-          <FeyLogo size={46} />
-        </div>
-      </motion.div>
-
-      <div>
-        <h2 className="font-serif text-3xl md:text-4xl font-bold mb-1" style={{ color: "var(--text)" }}>
-          Session Complete!
-        </h2>
-        <p className="font-serif italic text-sm" style={{ color: "var(--text-dim)" }}>
-          True understanding proven. Your synthesis is permanently archived.
-        </p>
-      </div>
-
-      <div className="flex gap-4">
-        <motion.div
-          initial={{ y: 12, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.25 }}
-          className="rounded-2xl px-8 py-5 text-center surface border"
-          style={{ borderColor: "var(--border-dim)" }}
-        >
-          <div className="text-4xl font-bold font-mono" style={{ color: "var(--gold)" }}>
-            +<CountUp end={xpEarned + bonusQuizXP} />
-          </div>
-          <div className="text-xs font-mono mt-1" style={{ color: "var(--text-dim)" }}>
-            XP Earned{bonusQuizXP > 0 ? ` (+${bonusQuizXP} Recall)` : ""}
-          </div>
-        </motion.div>
-        <motion.div
-          initial={{ y: 12, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.3 }}
-          className="rounded-2xl px-8 py-5 text-center surface border"
-          style={{ borderColor: "var(--border-dim)" }}
-        >
-          <div className="text-4xl font-bold font-mono" style={{ color: "var(--terra)" }}>
-            <CountUp end={streak} />
-          </div>
-          <div className="text-xs font-mono mt-1" style={{ color: "var(--text-dim)" }}>Day Streak</div>
-        </motion.div>
-      </div>
-
-      {/* ── Prominent Broadside Note Preview Card ── */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.35 }}
-        className="w-full text-left rounded-2xl p-6 border surface-raised relative overflow-hidden"
-        style={{
-          borderColor: "var(--border)",
-          background: "var(--bg-card)",
-          boxShadow: "0 4px 24px -6px rgba(0,0,0,0.06)",
-        }}
-      >
-        <div className="flex items-center justify-between mb-3 text-[10px] font-mono uppercase tracking-widest text-[var(--text-mute)] border-b pb-2" style={{ borderColor: "var(--border-dim)" }}>
-          <div className="flex items-center gap-1.5">
-            <Sparkles size={12} className="text-[var(--gold)]" />
-            <span className="font-semibold text-[var(--text)]">Your Synthesized Note Preview</span>
-          </div>
-          <span className="text-[var(--olive)] font-semibold flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--olive)] animate-pulse" />
-            Ready to Share
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 mb-2.5 flex-wrap">
-          <span
-            className="tag text-[10px] font-mono font-bold"
-            style={{
-              backgroundColor: `${catColor}18`,
-              color: catColor,
-              border: `1px solid ${catColor}30`,
-            }}
+    <div className="max-w-xl mx-auto">
+      <AnimatePresence mode="wait">
+        {postStep === "summary" ? (
+          <motion.div
+            key="summary"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.22 }}
+            className="flex flex-col items-center text-center gap-5 py-2"
           >
-            {CATEGORY_ICONS[topicCategory] || "📜"} {topicCategory}
-          </span>
-          {topicDifficulty && (
-            <span className="tag tag-olive text-[10px] font-mono">
-              {topicDifficulty}
-            </span>
-          )}
-          {speakingSeconds > 0 && (
-            <span className="tag tag-gold text-[10px] font-mono flex items-center gap-1">
-              <Mic size={9} />
-              <span>{speakingSeconds}s Spoken Synthesis</span>
-            </span>
-          )}
-        </div>
-
-        <h3 className="font-serif font-bold text-lg mb-2.5 leading-snug" style={{ color: "var(--text)" }}>
-          {topicText}
-        </h3>
-
-        <div className="rounded-xl p-4 surface border mb-4" style={{ borderColor: "var(--border-dim)", background: "var(--bg-panel)" }}>
-          <p className="font-serif italic text-xs sm:text-sm leading-relaxed text-[var(--text-dim)] whitespace-pre-wrap max-h-40 overflow-y-auto">
-            &ldquo;{notesToPlainText(displayNotes)}&rdquo;
-          </p>
-          <div className="mt-3 pt-2 border-t text-[10px] font-mono text-[var(--text-mute)] flex items-center justify-between" style={{ borderColor: "var(--border-dim)" }}>
-            <span>Scholar {profile.username || "Scholar"}</span>
-            <span>Fey Academic Archive</span>
-          </div>
-        </div>
-
-        {/* Action controls directly inside the preview card */}
-        <div className="flex items-center justify-between gap-3 pt-1 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={handleCopyShareLink}
-              className="btn-terra px-4 py-2 text-xs font-mono rounded-lg flex items-center gap-1.5 cursor-pointer shadow-sm hover:opacity-90 transition-opacity"
+            {/* Compact Hero */}
+            <motion.div
+              initial={{ scale: 0.85 }}
+              animate={{ scale: 1 }}
+              transition={{ type: "spring", stiffness: 220, damping: 18 }}
+              className="relative flex items-center justify-center"
             >
-              {copiedLink ? <Check size={13} /> : <Share2 size={13} />}
-              <span>{copiedLink ? "✓ Copied Public Link!" : "Copy Public Link"}</span>
-            </button>
-
-            <button
-              onClick={handleCopyCardImage}
-              className="btn-ghost px-3 py-2 text-xs font-mono rounded-lg border border-[var(--border-dim)] hover:border-[var(--text)] transition-colors flex items-center gap-1.5 cursor-pointer"
-              title="Copy an aesthetic 1200x630 social proof card image to your clipboard"
-            >
-              {copiedCardImage ? <Check size={13} className="text-[var(--olive)]" /> : <ImageIcon size={13} className="text-[var(--gold)]" />}
-              <span>{copiedCardImage ? "Card Copied!" : "Copy Card Image"}</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleShareWhatsApp}
-              className="px-3 py-1.5 rounded-lg text-xs font-mono border border-[rgba(37,211,102,0.4)] hover:bg-[#25D366]/10 text-[#25D366] transition-colors cursor-pointer"
-              title="Share on WhatsApp"
-            >
-              WhatsApp
-            </button>
-            <button
-              onClick={handleShareTwitter}
-              className="px-3 py-1.5 rounded-lg text-xs font-mono border border-[var(--border-dim)] hover:border-[var(--text)] text-[var(--text-dim)] transition-colors cursor-pointer"
-              title="Post to X / Twitter"
-            >
-              Post to X
-            </button>
-            <button
-              onClick={handleShareLinkedIn}
-              className="px-3 py-1.5 rounded-lg text-xs font-mono border border-[var(--border-dim)] hover:border-[var(--text)] text-[var(--text-dim)] transition-colors cursor-pointer"
-              title="Share on LinkedIn"
-            >
-              LinkedIn
-            </button>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Constellation star notification */}
-      <div
-        className="p-3.5 rounded-xl border flex items-center justify-between gap-4 w-full surface"
-        style={{ borderColor: "var(--border-dim)" }}
-      >
-        <div className="flex items-center gap-2.5 text-left">
-          <span className="text-xl select-none">✨</span>
-          <div>
-            <div className="text-xs font-bold font-serif" style={{ color: "var(--text)" }}>
-              New Star Ignited
-            </div>
-            <div className="text-[11px] font-mono" style={{ color: "var(--text-mute)" }}>
-              Added to your {topicCategory} constellation cluster
-            </div>
-          </div>
-        </div>
-        <a
-          href="/constellation"
-          className="text-xs font-mono font-semibold hover:underline"
-          style={{ color: "var(--terra)" }}
-        >
-          View Map →
-        </a>
-      </div>
-
-      {/* ── Post-Session 3-Question Recall Check (+60 Bonus XP max) ── */}
-      <ResearchQuizCard
-        sessionId={sessionId}
-        topicId={topicId}
-        topicText={topicText}
-        category={topicCategory}
-        tags={tags}
-        onBonusXPClaimed={(xp) => setBonusQuizXP((prev) => prev + xp)}
-      />
-
-      <div className="flex gap-3 flex-wrap justify-center">
-        <button
-          onClick={handleShareDispatch}
-          className="btn-ghost flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border cursor-pointer font-mono"
-          style={{ borderColor: "var(--border-dim)" }}
-        >
-          <span>{copiedDispatch ? "✓ Copied Dispatch!" : "📋 Copy Text Feynman Card"}</span>
-        </button>
-
-        <button
-          onClick={() => toggleFavoriteTopic(topicId)}
-          className={cn(
-            "btn-ghost flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border cursor-pointer font-mono",
-            isFav && "border-yellow-500/30 bg-yellow-500/5 text-yellow-600"
-          )}
-        >
-          <Star size={13} className={isFav ? "fill-yellow-500 text-yellow-500" : "text-gray-400"} />
-          {isFav ? "Favorited" : "Save Topic"}
-        </button>
-      </div>
-
-      <ShareNoteModal
-        isOpen={showShareModal}
-        onClose={() => setShowShareModal(false)}
-        note={sharePayload}
-      />
-
-      {unlockedAchs.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="rounded-2xl p-5 surface w-full"
-        >
-          <div className="text-label mb-3">Achievements unlocked</div>
-          <div className="flex flex-wrap gap-2 justify-center">
-            {unlockedAchs.map((a: any) => (
-              <div key={a.id} className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold tag tag-gold">
-                <span>{a.icon}</span>
-                <span>{a.title}</span>
+              <div className="w-16 h-16 rounded-2xl border border-[var(--gold)]/50 bg-[var(--bg-card)] shadow-md flex items-center justify-center relative">
+                <div className="absolute -inset-1.5 rounded-[22px] border border-[var(--gold)]/25 border-dashed animate-[spin_24s_linear_infinite]" />
+                <FeyLogo size={38} />
               </div>
-            ))}
-          </div>
-        </motion.div>
-      )}
+            </motion.div>
 
-      {/* ── 3-Day Habit Momentum Track (Day 1 → Day 2 → Day 3 Retention Nudge) ── */}
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.42 }}
-        className="w-full rounded-2xl p-5 border surface text-left"
-        style={{ borderColor: "var(--border)" }}
-      >
-        <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <Flame size={15} className="text-[var(--terra)]" />
-            <span className="font-serif font-bold text-sm" style={{ color: "var(--text)" }}>
-              3-Day Habit Momentum
-            </span>
-          </div>
-          <span className="text-[11px] font-mono font-semibold text-[var(--gold)]">
-            {streak === 1
-              ? "Come back tomorrow for +50 Bonus XP"
-              : streak === 2
-              ? "Day 2 Bonus Unlocked · 1 day to Bonus Shield"
-              : `${streak}-Day Streak Active`}
-          </span>
-        </div>
+            <div>
+              <h2 className="font-serif text-3xl font-bold mb-1" style={{ color: "var(--text)" }}>
+                Session Complete
+              </h2>
+              <p className="font-serif italic text-sm" style={{ color: "var(--text-dim)" }}>
+                Understanding proven. Saved to your archive.
+              </p>
+            </div>
 
-        <div className="grid grid-cols-3 gap-2.5">
-          {[
-            { day: 1, title: "Day 1", reward: "First Voice", done: streak >= 1 },
-            { day: 2, title: "Day 2", reward: "+50 Bonus XP", done: streak >= 2 },
-            { day: 3, title: "Day 3", reward: "+1 Streak Shield", done: streak >= 3 },
-          ].map((step) => (
-            <div
-              key={step.day}
-              className="rounded-xl p-3 border transition-all"
-              style={{
-                borderColor: step.done ? "var(--gold)" : "var(--border-dim)",
-                background: step.done ? "rgba(166, 124, 30, 0.08)" : "var(--bg-card)",
-              }}
-            >
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-mute)]">
-                  {step.title}
-                </span>
-                {step.done ? (
-                  <CheckCircle2 size={13} className="text-[var(--gold)]" />
-                ) : (
-                  <ShieldCheck size={13} className="text-[var(--text-mute)] opacity-50" />
+            {/* Unified Stats + Lightweight Rewards Strip */}
+            <div className="w-full space-y-3">
+              <div className="grid grid-cols-2 gap-3 max-w-sm mx-auto">
+                <div
+                  className="rounded-2xl px-6 py-4 text-center surface border"
+                  style={{ borderColor: "var(--border-dim)" }}
+                >
+                  <div className="text-3xl font-bold font-mono" style={{ color: "var(--gold)" }}>
+                    +<CountUp end={xpEarned + bonusQuizXP} />
+                  </div>
+                  <div className="text-[11px] font-mono mt-1" style={{ color: "var(--text-dim)" }}>
+                    XP Earned{bonusQuizXP > 0 ? ` (+${bonusQuizXP})` : ""}
+                  </div>
+                </div>
+                <div
+                  className="rounded-2xl px-6 py-4 text-center surface border"
+                  style={{ borderColor: "var(--border-dim)" }}
+                >
+                  <div className="text-3xl font-bold font-mono" style={{ color: "var(--terra)" }}>
+                    <CountUp end={streak} />
+                  </div>
+                  <div className="text-[11px] font-mono mt-1" style={{ color: "var(--text-dim)" }}>
+                    Day Streak
+                  </div>
+                </div>
+              </div>
+
+              {/* Compact inline chips for Achievements + Constellation */}
+              <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+                {unlockedAchs.map((a: any) => (
+                  <span
+                    key={a.id}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold tag tag-gold"
+                  >
+                    <span>{a.icon}</span>
+                    <span>{a.title}</span>
+                  </span>
+                ))}
+                <a
+                  href="/constellation"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono border transition-colors hover:border-[var(--olive)]"
+                  style={{
+                    borderColor: "var(--border-dim)",
+                    background: "var(--bg-card)",
+                    color: "var(--text-dim)",
+                  }}
+                >
+                  <Sparkles size={11} className="text-[var(--gold)]" />
+                  <span>Added to {topicCategory} Constellation</span>
+                  <ChevronRight size={11} className="text-[var(--olive)]" />
+                </a>
+              </div>
+            </div>
+
+            {/* Classroom Publish Status / Retry Banner */}
+            {classroomCode && classroomSubmitStatus === "publishing" && (
+              <div
+                className="w-full rounded-2xl border px-4 py-3 text-left flex items-center gap-2.5 text-xs font-mono"
+                style={{ background: "var(--bg-panel)", borderColor: "var(--border)", color: "var(--text-dim)" }}
+              >
+                <span className="w-2 h-2 rounded-full bg-[var(--olive)] animate-pulse shrink-0" />
+                <span>Publishing your take to the Classroom...</span>
+              </div>
+            )}
+
+            {classroomCode && classroomSubmitError && (
+              <div
+                className="w-full rounded-2xl border-[1.5px] p-4 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                style={{ background: "var(--red-bg)", borderColor: "var(--red)" }}
+              >
+                <div>
+                  <div className="text-xs font-bold mb-0.5" style={{ color: "var(--red)" }}>
+                    Saved locally, but couldn&apos;t publish to Classroom yet
+                  </div>
+                  <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+                    {classroomSubmitError}
+                  </p>
+                </div>
+                {onRetryClassroomSubmit && (
+                  <button
+                    type="button"
+                    disabled={retryingClassroomSubmit}
+                    onClick={onRetryClassroomSubmit}
+                    className="btn-terra px-4 py-2 rounded-xl text-xs font-mono font-bold shrink-0 cursor-pointer disabled:opacity-60"
+                  >
+                    {retryingClassroomSubmit ? "Publishing..." : "Retry Publish"}
+                  </button>
                 )}
               </div>
+            )}
+
+            {/* Single Primary Interactive Card: 3-Question Recall Check */}
+            <ResearchQuizCard
+              sessionId={sessionId}
+              topicId={topicId}
+              topicText={topicText}
+              category={topicCategory}
+              tags={tags}
+              onBonusXPClaimed={(xp) => setBonusQuizXP((prev) => prev + xp)}
+            />
+
+            {/* Classroom Friend Nudge (only shown when relevant) */}
+            {activeClassroom && nudgeableFriends.length > 0 && (
               <div
-                className="text-xs font-bold"
-                style={{ color: step.done ? "var(--gold)" : "var(--text)" }}
+                className="w-full rounded-2xl border p-4 text-left surface"
+                style={{ borderColor: "var(--olive)" }}
               >
-                {step.reward}
+                <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-[var(--olive)] mb-1">
+                  <Bell size={12} />
+                  <span>Your Take Is Live · Nudge Your Circle</span>
+                </div>
+                <p className="text-xs mb-3" style={{ color: "var(--text-dim)" }}>
+                  Nudge friends in <span className="font-semibold" style={{ color: "var(--text)" }}>{activeClassroom.title}</span> to record Topic {classroomSlot || 1}.
+                </p>
+
+                <div className="space-y-2">
+                  {nudgeableFriends.map((friend) => {
+                    const nudgeKey = `${cleanClassroomCode}:${friend.userId}`;
+                    const lastNudged = nudgedAtByKey[nudgeKey] || 0;
+                    const recentlyNudged = Date.now() - lastNudged < 6 * 3600 * 1000;
+                    const isSending = nudgingUserId === friend.userId;
+                    const feedback = nudgeFeedbackByUser[friend.userId];
+
+                    return (
+                      <div
+                        key={friend.userId}
+                        className="rounded-xl px-3.5 py-2 border flex items-center justify-between gap-3 flex-wrap"
+                        style={{
+                          background: "var(--bg-panel)",
+                          borderColor: recentlyNudged ? "var(--olive)" : "var(--border-dim)",
+                        }}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <UserAvatar avatar={friend.avatar} size="sm" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold truncate" style={{ color: "var(--text)" }}>
+                              {friend.username}
+                            </div>
+                            <div className="text-[11px]" style={{ color: "var(--text-mute)" }}>
+                              {feedback || `Waiting on Topic ${classroomSlot || 1}`}
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={isSending || recentlyNudged}
+                          onClick={() => handleNudgeFriend(friend.userId)}
+                          className={cn(
+                            "px-3 py-1.5 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer disabled:cursor-default",
+                            recentlyNudged
+                              ? "bg-[var(--olive)]/12 text-[var(--olive)] border border-[var(--olive)]/30"
+                              : "btn-terra active:scale-[0.98]"
+                          )}
+                        >
+                          {recentlyNudged ? (
+                            <>
+                              <Check size={12} />
+                              <span>Nudged</span>
+                            </>
+                          ) : (
+                            <span>{isSending ? "Sending..." : "Nudge"}</span>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Compact Share & Save Row */}
+            <div className="flex items-center justify-center gap-2.5 flex-wrap w-full">
+              <button
+                type="button"
+                onClick={() => setShowShareModal(true)}
+                className="btn-ghost flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-semibold rounded-xl border cursor-pointer"
+                style={{ borderColor: "var(--border-dim)" }}
+              >
+                <Share2 size={13} className="text-[var(--terra)]" />
+                <span>Share Note</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleFavoriteTopic(topicId)}
+                className={cn(
+                  "btn-ghost flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-semibold rounded-xl border cursor-pointer",
+                  isFav && "border-[var(--gold)]/40 bg-[var(--gold)]/8 text-[var(--gold)]"
+                )}
+                style={!isFav ? { borderColor: "var(--border-dim)" } : undefined}
+              >
+                <Star size={13} className={isFav ? "fill-[var(--gold)] text-[var(--gold)]" : "text-[var(--text-mute)]"} />
+                <span>{isFav ? "Saved" : "Save Topic"}</span>
+              </button>
+            </div>
+
+            {/* Clear Primary & Secondary Exit CTAs */}
+            <div className="w-full pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+              {classroomCode ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onNext}
+                    className="btn-terra h-12 px-6 w-full sm:w-auto font-mono text-xs font-semibold cursor-pointer"
+                  >
+                    Return to Classroom
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToStep("tomorrow")}
+                    className="btn-ghost h-12 px-5 w-full sm:w-auto rounded-xl border text-xs font-mono font-semibold cursor-pointer"
+                    style={{ borderColor: "var(--border)" }}
+                  >
+                    Plan Tomorrow
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => goToStep("tomorrow")}
+                    className="btn-terra h-12 px-7 w-full sm:w-auto font-mono text-xs font-semibold cursor-pointer"
+                  >
+                    Plan Tomorrow
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onNext}
+                    className="btn-ghost h-12 px-6 w-full sm:w-auto rounded-xl border text-xs font-mono font-semibold cursor-pointer"
+                    style={{ borderColor: "var(--border)" }}
+                  >
+                    Back to Dashboard
+                  </button>
+                </>
+              )}
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="tomorrow"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -24 }}
+            transition={{ duration: 0.22 }}
+            className="flex flex-col gap-5 py-2 text-left"
+          >
+            {/* Step 2 Header */}
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => goToStep("summary")}
+                className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold hover:text-[var(--text)] transition-colors cursor-pointer"
+                style={{ color: "var(--text-dim)" }}
+              >
+                <ArrowLeft size={13} />
+                <span>Back to summary</span>
+              </button>
+              <span className="text-[11px] font-mono text-[var(--text-mute)]">
+                Next up
+              </span>
+            </div>
+
+            <div className="text-center">
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold mb-1" style={{ color: "var(--text)" }}>
+                Set Up Tomorrow
+              </h2>
+              <p className="font-serif italic text-sm" style={{ color: "var(--text-dim)" }}>
+                Pick tomorrow&apos;s topic and a daily reminder so it&apos;s effortless to return.
+              </p>
+            </div>
+
+            {/* Slim 3-Day Habit Momentum Bar */}
+            <div
+              className="rounded-xl px-4 py-3 border surface flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              style={{ borderColor: "var(--border-dim)" }}
+            >
+              <div className="flex items-center gap-2">
+                <Flame size={14} className="text-[var(--gold)] shrink-0" />
+                <span className="text-xs font-semibold" style={{ color: "var(--text)" }}>
+                  {streak === 1
+                    ? "Return tomorrow for +50 Bonus XP"
+                    : streak === 2
+                    ? "1 more day for +1 Streak Shield"
+                    : `${streak}-Day Streak Active`}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-[10px] font-mono">
+                {[
+                  { day: 1, label: "D1", done: streak >= 1 },
+                  { day: 2, label: "D2 +50XP", done: streak >= 2 },
+                  { day: 3, label: "D3 Shield", done: streak >= 3 },
+                ].map((step) => (
+                  <span
+                    key={step.day}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border"
+                    style={{
+                      borderColor: step.done ? "var(--gold)" : "var(--border-dim)",
+                      background: step.done ? "rgba(166, 124, 30, 0.1)" : "transparent",
+                      color: step.done ? "var(--gold)" : "var(--text-mute)",
+                    }}
+                  >
+                    {step.done ? <CheckCircle2 size={10} /> : <ShieldCheck size={10} className="opacity-50" />}
+                    <span>{step.label}</span>
+                  </span>
+                ))}
               </div>
             </div>
-          ))}
-        </div>
-      </motion.div>
 
-      {/* ── Practice Reminder Soft-Ask (Web Push, shown only after a completed sprint) ── */}
+            {/* Queue Tomorrow's Topic */}
+            {tomorrowCandidates.length > 0 && (
+              <div
+                className="w-full rounded-2xl p-5 border surface-raised text-left"
+                style={{
+                  borderColor: queuedTomorrowTopic ? "var(--olive)" : "var(--border)",
+                  background: "var(--bg-card)",
+                }}
+              >
+                <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <Calendar size={15} className="text-[var(--olive)]" />
+                    <span className="font-serif font-bold text-sm sm:text-base" style={{ color: "var(--text)" }}>
+                      Queue Tomorrow&apos;s Topic
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {(["Novice", "Scholar", "Expert"] as Difficulty[]).map((lvl) => {
+                      const isCurrent = activeDifficulty === lvl;
+                      return (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() => updateSettings({ difficultyMode: lvl })}
+                          className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border transition-colors cursor-pointer"
+                          style={{
+                            borderColor: isCurrent ? "var(--olive)" : "var(--border-dim)",
+                            backgroundColor: isCurrent ? "var(--olive)" : "var(--bg-panel)",
+                            color: isCurrent ? "#FFFFFF" : "var(--text-mute)",
+                          }}
+                          title={`Show ${lvl} level topics for tomorrow`}
+                        >
+                          {lvl}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <p className="text-xs mb-4 leading-relaxed" style={{ color: "var(--text-dim)" }}>
+                  Matched to your <strong>{activeDifficulty}</strong> level and interests. Pick one to have waiting tomorrow:
+                </p>
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {tomorrowCandidates.map((cand: Topic) => {
+                    const scheduledEntry = (scheduledTopics ?? []).find(
+                      (s) => s.topic.id === cand.id
+                    );
+                    const isSelected =
+                      Boolean(scheduledEntry) ||
+                      queuedTomorrowTopic?.topic.id === cand.id;
+                    const candColor = CATEGORY_COLORS[cand.category] || "var(--olive)";
+                    return (
+                      <div
+                        key={cand.id}
+                        className="rounded-xl p-3.5 border flex flex-col justify-between gap-3 transition-all"
+                        style={{
+                          borderColor: isSelected ? "var(--olive)" : "var(--border-dim)",
+                          background: isSelected ? "rgba(68, 78, 44, 0.08)" : "var(--bg-panel)",
+                        }}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <span
+                              className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md"
+                              style={{
+                                backgroundColor: `${candColor}15`,
+                                color: candColor,
+                                border: `1px solid ${candColor}30`,
+                              }}
+                            >
+                              {cand.category}
+                            </span>
+                            <span className="text-[10px] font-mono text-[var(--text-mute)]">
+                              {DIFFICULTY_LABELS[cand.difficulty as Difficulty]?.label ?? cand.difficulty}
+                            </span>
+                          </div>
+                          <p className="font-serif font-bold text-xs sm:text-sm leading-snug" style={{ color: "var(--text)" }}>
+                            {cand.text}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (scheduledEntry) {
+                              removeScheduledTopic(scheduledEntry.date);
+                            } else if (isSelected) {
+                              setQueuedTomorrowTopic(null);
+                            } else {
+                              queueTopicNextAvailableDay(cand);
+                            }
+                          }}
+                          className={cn(
+                            "w-full py-2 px-3 rounded-lg text-xs font-mono font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer",
+                            isSelected
+                              ? "bg-[var(--olive)] text-white"
+                              : "border border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--olive)] text-[var(--text)]"
+                          )}
+                        >
+                          {isSelected ? (
+                            <>
+                              <Check size={13} />
+                              <span>Scheduled ({(scheduledTopics ?? []).length}/7)</span>
+                            </>
+                          ) : (
+                            <>
+                              <Target size={13} className="text-[var(--terra)]" />
+                              <span>Lock in for Tomorrow</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-3 pt-3 border-t flex items-center justify-between text-xs flex-wrap gap-2" style={{ borderColor: "var(--border-dim)" }}>
+                  <span className="text-[11px] font-mono text-[var(--text-mute)]">
+                    {(scheduledTopics ?? []).length}/7 days planned
+                  </span>
+                  <a
+                    href="/classroom?tab=schedule"
+                    className="text-xs font-mono font-semibold text-[var(--olive)] hover:underline"
+                  >
+                    Manage 7-Day Schedule →
+                  </a>
+                </div>
+              </div>
+            )}
+
+            {/* Single Calm Calendar Reminder Card */}
+            <CalendarReminderCard variant="editorial" source="sprint" />
+
+            {/* Final Done CTA */}
+            <div className="pt-1 flex justify-center">
+              <button
+                type="button"
+                onClick={onNext}
+                className="btn-terra h-12 px-8 w-full sm:w-auto font-mono text-xs font-semibold cursor-pointer"
+              >
+                {classroomCode ? "Return to Classroom" : "Done · Back to Dashboard"}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Practice Reminder Soft-Ask Modal (fires only when eligible) */}
       <ReminderOptInCard
         userId={profile.id || "local-scholar"}
         streak={streak}
         categories={settings.favoriteCategories?.length ? settings.favoriteCategories : settings.enabledCategories}
       />
 
-      {/* ── Daily Calendar Reminder & Install as App ── */}
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.45 }}
-        className="w-full space-y-3"
-      >
-        <CalendarReminderCard variant="editorial" source="sprint" />
-        <InstallAppCard variant="card" source="sprint" />
-      </motion.div>
-
-      {/* ── Queue Tomorrow's Topic (Next-Day Return Commitment Hook) ── */}
-      {tomorrowCandidates.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.48 }}
-          className="w-full rounded-2xl p-5 border surface-raised text-left"
-          style={{
-            borderColor: queuedTomorrowTopic ? "var(--olive)" : "var(--border)",
-            background: "var(--bg-card)",
-          }}
-        >
-          <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <Calendar size={15} className="text-[var(--olive)]" />
-              <span className="font-serif font-bold text-sm sm:text-base" style={{ color: "var(--text)" }}>
-                Queue Tomorrow&apos;s Topic
-              </span>
-              <span className="tag tag-olive text-[10px] font-mono">
-                {DIFFICULTY_LABELS[activeDifficulty]?.icon ?? "I"} {activeDifficulty} Level
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {(["Novice", "Scholar", "Expert"] as Difficulty[]).map((lvl) => {
-                const isCurrent = activeDifficulty === lvl;
-                return (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => updateSettings({ difficultyMode: lvl })}
-                    className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border transition-colors cursor-pointer"
-                    style={{
-                      borderColor: isCurrent ? "var(--terra)" : "var(--border-dim)",
-                      backgroundColor: isCurrent ? "var(--terra)" : "var(--bg-panel)",
-                      color: isCurrent ? "#FFFFFF" : "var(--text-mute)",
-                    }}
-                    title={`Show ${lvl} level topics for tomorrow`}
-                  >
-                    {lvl}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <p className="text-xs mb-4 leading-relaxed" style={{ color: "var(--text-dim)" }}>
-            Matched to your <strong>{activeDifficulty}</strong> level and selected categories. Choose one to have waiting on your dashboard tomorrow:
-          </p>
-
-          <div className="grid sm:grid-cols-2 gap-3">
-            {tomorrowCandidates.map((cand: Topic) => {
-              const scheduledEntry = (scheduledTopics ?? []).find(
-                (s) => s.topic.id === cand.id
-              );
-              const isSelected =
-                Boolean(scheduledEntry) ||
-                queuedTomorrowTopic?.topic.id === cand.id;
-              const candColor = CATEGORY_COLORS[cand.category] || "var(--olive)";
-              return (
-                <div
-                  key={cand.id}
-                  className="rounded-xl p-3.5 border flex flex-col justify-between gap-3 transition-all"
-                  style={{
-                    borderColor: isSelected ? "var(--olive)" : "var(--border-dim)",
-                    background: isSelected ? "rgba(68, 78, 44, 0.08)" : "var(--bg-panel)",
-                  }}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span
-                        className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md"
-                        style={{
-                          backgroundColor: `${candColor}15`,
-                          color: candColor,
-                          border: `1px solid ${candColor}30`,
-                        }}
-                      >
-                        {cand.category}
-                      </span>
-                      <span className="text-[10px] font-mono text-[var(--text-mute)]">
-                        {cand.difficulty}
-                      </span>
-                    </div>
-                    <p className="font-serif font-bold text-xs sm:text-sm leading-snug" style={{ color: "var(--text)" }}>
-                      {cand.text}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (scheduledEntry) {
-                        removeScheduledTopic(scheduledEntry.date);
-                      } else if (isSelected) {
-                        setQueuedTomorrowTopic(null);
-                      } else {
-                        queueTopicNextAvailableDay(cand);
-                      }
-                    }}
-                    className={cn(
-                      "w-full py-2 px-3 rounded-lg text-xs font-mono font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer",
-                      isSelected
-                        ? "bg-[var(--olive)] text-white"
-                        : "border border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--olive)] text-[var(--text)]"
-                    )}
-                  >
-                    {isSelected ? (
-                      <>
-                        <Check size={13} />
-                        <span>Scheduled ({(scheduledTopics ?? []).length}/7)</span>
-                      </>
-                    ) : (
-                      <>
-                        <Target size={13} className="text-[var(--terra)]" />
-                        <span>Lock in for Tomorrow</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-3 pt-3 border-t flex items-center justify-between text-xs flex-wrap gap-2" style={{ borderColor: "var(--border-dim)" }}>
-            <span className="text-[11px] font-mono text-[var(--text-mute)]">
-              Up to 7 days of topics can be planned ahead ({(scheduledTopics ?? []).length}/7 scheduled)
-            </span>
-            <a
-              href="/classroom?tab=schedule"
-              className="text-xs font-mono font-semibold text-[var(--olive)] hover:underline"
-            >
-              Manage 7-Day Schedule in Classroom →
-            </a>
-          </div>
-        </motion.div>
-      )}
-
-      {/* Classroom Publish Status / Retry Banner */}
-      {classroomCode && classroomSubmitStatus === "publishing" && (
-        <div
-          className="w-full max-w-2xl mb-5 rounded-2xl border px-4 py-3 text-left flex items-center gap-2.5 text-xs font-mono"
-          style={{ background: "var(--bg-panel)", borderColor: "var(--border)", color: "var(--text-dim)" }}
-        >
-          <span className="w-2 h-2 rounded-full bg-[var(--olive)] animate-pulse shrink-0" />
-          <span>Publishing your take to the Classroom...</span>
-        </div>
-      )}
-
-      {classroomCode && classroomSubmitError && (
-        <div
-          className="w-full max-w-2xl mb-5 rounded-2xl border-[1.5px] p-4 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          style={{ background: "var(--red-bg)", borderColor: "var(--red)" }}
-        >
-          <div>
-            <div className="text-xs font-bold mb-0.5" style={{ color: "var(--red)" }}>
-              Saved to your Recordings, but couldn&apos;t publish to the Classroom yet
-            </div>
-            <p className="text-xs" style={{ color: "var(--text-dim)" }}>
-              {classroomSubmitError}
-            </p>
-          </div>
-          {onRetryClassroomSubmit && (
-            <button
-              type="button"
-              disabled={retryingClassroomSubmit}
-              onClick={onRetryClassroomSubmit}
-              className="btn-terra px-4 py-2 rounded-xl text-xs font-mono font-bold shrink-0 cursor-pointer disabled:opacity-60"
-            >
-              {retryingClassroomSubmit ? "Publishing..." : "Retry Publish"}
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Post-Session Friend Nudge (when friends in this Classroom have notifications on) */}
-      {activeClassroom && nudgeableFriends.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25, duration: 0.35 }}
-          className="w-full max-w-2xl mb-6 rounded-2xl border-[1.5px] p-5 text-left surface"
-          style={{ borderColor: "var(--olive)" }}
-        >
-          <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-[var(--olive)] mb-1">
-            <Bell size={12} />
-            <span>Your Take Is Live · Nudge Your Circle</span>
-          </div>
-          <p className="text-xs sm:text-sm mb-3.5" style={{ color: "var(--text-dim)" }}>
-            Send a gentle push nudge so your friends in{" "}
-            <span className="font-semibold" style={{ color: "var(--text)" }}>
-              {activeClassroom.title}
-            </span>{" "}
-            record their take on Topic {classroomSlot || 1}.
-          </p>
-
-          <div className="space-y-2">
-            {nudgeableFriends.map((friend) => {
-              const nudgeKey = `${cleanClassroomCode}:${friend.userId}`;
-              const lastNudged = nudgedAtByKey[nudgeKey] || 0;
-              const recentlyNudged = Date.now() - lastNudged < 6 * 3600 * 1000;
-              const isSending = nudgingUserId === friend.userId;
-              const feedback = nudgeFeedbackByUser[friend.userId];
-
-              return (
-                <div
-                  key={friend.userId}
-                  className="rounded-xl px-3.5 py-2.5 border flex items-center justify-between gap-3 flex-wrap"
-                  style={{
-                    background: "var(--bg-panel)",
-                    borderColor: recentlyNudged ? "var(--olive)" : "var(--border-dim)",
-                  }}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <UserAvatar avatar={friend.avatar} size="sm" />
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold truncate" style={{ color: "var(--text)" }}>
-                        {friend.username}
-                      </div>
-                      <div className="text-[11px]" style={{ color: "var(--text-mute)" }}>
-                        {feedback || `Waiting on Topic ${classroomSlot || 1}`}
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={isSending || recentlyNudged}
-                    onClick={() => handleNudgeFriend(friend.userId)}
-                    className={cn(
-                      "px-3.5 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer disabled:cursor-default",
-                      recentlyNudged
-                        ? "bg-[var(--olive)]/12 text-[var(--olive)] border border-[var(--olive)]/30"
-                        : "btn-terra active:scale-[0.98]"
-                    )}
-                  >
-                    {recentlyNudged ? (
-                      <>
-                        <Check size={12} />
-                        <span>Nudged</span>
-                      </>
-                    ) : (
-                      <>
-                        <Bell size={12} />
-                        <span>{isSending ? "Sending..." : "Nudge"}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </motion.div>
-      )}
-
-      <button
-        onClick={onNext}
-        className="btn-terra h-14 px-8"
-      >
-        {classroomCode ? "Return to Classroom & Hear Friends" : "Back to Dashboard"}{" "}
-        <ChevronRight size={16} />
-      </button>
-    </motion.div>
+      <ShareNoteModal
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        note={sharePayload}
+      />
+    </div>
   );
 }
 
@@ -2036,6 +1843,8 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   const router = useRouter();
   const {
     profile,
+    settings,
+    updateSettings,
     activeSession,
     updateActiveSessionStage,
     updateActiveSessionSpeakingSec,
@@ -2105,9 +1914,12 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         }
       : null);
 
-  const STAGES = ["research", "speaking", "reflection", "complete"] as const;
+  const skipReflectionFlow = Boolean(settings.alwaysSkipReflection);
+  const stageLabels = skipReflectionFlow
+    ? ["Research", "Speak", "Done"]
+    : ["Research", "Speak", "Reflect", "Done"];
   const stageIndex = completionData
-    ? 3
+    ? stageLabels.length - 1
     : currentSession?.stage === "research" ? 0
     : currentSession?.stage === "speaking" ? 1
     : 2;
@@ -2131,15 +1943,31 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   function handleSpeakDone(secs: number, blob: Blob | null) {
     setSpeakingSeconds(secs);
     setRecordedBlob(blob);
+    if (settings.alwaysSkipReflection) {
+      void handleReflectionDone(
+        {
+          reflection: { interesting: "", hardest: "", different: "" },
+          ratings: { confidence: 4, understanding: 4, communication: 4 },
+        },
+        { speakingSeconds: secs, recordedBlob: blob }
+      );
+      return;
+    }
     updateActiveSessionStage("reflection");
   }
 
-  async function handleReflectionDone(data: {
-    reflection: { interesting: string; hardest: string; different: string };
-    ratings: { confidence: number; understanding: number; communication: number };
-  }) {
+  async function handleReflectionDone(
+    data: {
+      reflection: { interesting: string; hardest: string; different: string };
+      ratings: { confidence: number; understanding: number; communication: number };
+    },
+    overrides?: { speakingSeconds?: number; recordedBlob?: Blob | null }
+  ) {
     if (!activeSession || isCompletingRef.current) return;
     isCompletingRef.current = true;
+
+    const finalSpeakingSeconds = overrides?.speakingSeconds ?? speakingSeconds;
+    const finalRecordedBlob = overrides && "recordedBlob" in overrides ? overrides.recordedBlob : recordedBlob;
 
     // Capture session snapshot & Classroom ref BEFORE completeSession clears activeSession
     const sessionSnapshot = { ...activeSession };
@@ -2147,9 +1975,9 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
     setCompletedSession(sessionSnapshot);
 
     let audioBase64 = undefined;
-    if (recordedBlob) {
+    if (finalRecordedBlob) {
       try {
-        audioBase64 = await blobToBase64(recordedBlob);
+        audioBase64 = await blobToBase64(finalRecordedBlob);
       } catch (err) {
         console.error("Audio conversion to base64 failed", err);
       }
@@ -2157,7 +1985,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
 
     const result = completeSession({
       notes: sessionSnapshot.notes,
-      speakingSeconds,
+      speakingSeconds: finalSpeakingSeconds,
       reflection: data.reflection,
       ratings: data.ratings,
       audioBase64,
@@ -2189,7 +2017,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
         topicId: sessionSnapshot.topic.id,
         topicText: sessionSnapshot.topic.text,
         category: sessionSnapshot.topic.category,
-        durationSeconds: speakingSeconds,
+        durationSeconds: finalSpeakingSeconds,
         audioData: audioBase64,
         notes: sessionSnapshot.notes,
       };
@@ -2261,7 +2089,13 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
     }
   }
 
-  const stageLabels = ["Research", "Speak", "Reflect", "Done"];
+  function handleAlwaysSkipReflection(data: {
+    reflection: { interesting: string; hardest: string; different: string };
+    ratings: { confidence: number; understanding: number; communication: number };
+  }) {
+    updateSettings({ alwaysSkipReflection: true });
+    void handleReflectionDone(data);
+  }
 
   return (
     <div className="min-h-screen p-4 sm:p-8 max-w-5xl mx-auto">
@@ -2348,6 +2182,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
               session={currentSession}
               speakingSeconds={speakingSeconds}
               onComplete={handleReflectionDone}
+              onAlwaysSkip={handleAlwaysSkipReflection}
               onAbandon={handleAbandon}
             />
           </motion.div>

@@ -952,3 +952,23 @@
      - Added an idempotent deduplication migration + `CREATE UNIQUE INDEX user_profiles_email_unique_idx ON public.user_profiles (lower(email))` so Postgres enforces 1 email = 1 profile permanently.
 - **"Building in Public" Content Takeaway**:
   > *"Supabase's `auth.signUp()` intentionally hides duplicate emails by returning a fake user with `identities: []`. If you don't check `user.identities.length === 0` AND put a `UNIQUE (lower(email))` index on your profiles table, users installing your app on their phone will silently split into two accounts."*
+
+
+---
+
+## Streamlined Two-Step Post-Session Flow & "Always Skip Reflection"
+
+- **Date / Phase**: 03 Dec 2026 — Phase 2, Post-Session UX & Cognitive Load Reduction
+- **The Problem / Context**:
+  User feedback flagged that the post-session completion screen felt cluttered and overwhelming: 11–12 stacked cards competed with equal visual weight (inline Note Preview with 5 share buttons, separate Copy Text Card, Constellation banner, Recall Check, Achievements, 3-Day Habit Momentum, Push Reminder, Calendar Reminder, Install App, and Queue Tomorrow's Topic), burying `Back to Dashboard` two screen heights down. Meanwhile, the Reflection step had two identical skip buttons (`Skip >` and `Skip Reflection >`) with no way to opt out permanently.
+- **User Insight & Guiding Philosophy**:
+  Keep the curated post-session actions, but respect the user's mental energy right after speaking. Separate **celebration & proof** from **tomorrow's planning** so each screen has one clear focus and an immediate exit above the fold—and let users who prefer a faster cadence permanently skip Reflection without friction.
+- **Architectural & Product Landing**:
+  1. **Persistent "Always skip reflection" (`store/useAppStore.ts`, `app/session/[id]/page.tsx`, `app/profile/page.tsx`)**:
+     - Added `settings.alwaysSkipReflection` (default `false`), surfaced as `Always skip reflection` at the bottom of `StageReflection` (keeping top-right `Skip` for one-time skips) and as a toggle in **Profile → Session preferences**.
+     - When enabled, `handleSpeakDone` passes speaking duration and audio blob directly into `handleReflectionDone` and updates the progress header to `Research → Speak → Done`.
+  2. **Two-Step `StageComplete` Flow (`app/session/[id]/page.tsx`)**:
+     - **Step 1 (Session Summary)**: Compact hero + `+XP` / `Day Streak` tiles, unified inline chips for unlocked achievements and Constellation link, the 3-Question Recall Check card, a single-row `Share Note` (opening `ShareNoteModal`) + `Save Topic` utility bar, and immediately visible `Plan Tomorrow` / `Back to Dashboard` CTAs.
+     - **Step 2 (Set Up Tomorrow)**: Slim 1-row 3-Day Habit Momentum strip, `Queue Tomorrow's Topic` with difficulty switcher, and a single `CalendarReminderCard` (removing duplicate inline share blocks and the redundant `InstallAppCard` from the sprint completion stack).
+- **"Building in Public" Content Takeaway**:
+  > *"Retention features die when you stack 10 of them on one completion screen. Splitting 'celebrate today' from 'plan tomorrow' into two calm steps—and letting power users toggle 'Always skip reflection'—kept every curated action while cutting post-session cognitive load in half."*

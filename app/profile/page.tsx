@@ -491,6 +491,38 @@ export default function ProfilePage() {
             </div>
           </motion.div>
 
+          {/* Session Preferences */}
+          <motion.div variants={cardVariants} className="rounded-2xl p-5 surface">
+            <div className="text-label mb-3">Session preferences</div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold" style={{ color: "var(--text)" }}>
+                  Always skip reflection
+                </div>
+                <p className="text-[11px] leading-snug mt-0.5" style={{ color: "var(--text-mute)" }}>
+                  Go straight from speaking to session completion.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(settings.alwaysSkipReflection)}
+                onClick={() => updateSettings({ alwaysSkipReflection: !settings.alwaysSkipReflection })}
+                className={cn(
+                  "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer",
+                  settings.alwaysSkipReflection ? "bg-[var(--olive)]" : "bg-[var(--border)]"
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform",
+                    settings.alwaysSkipReflection ? "translate-x-6" : "translate-x-1"
+                  )}
+                />
+              </button>
+            </div>
+          </motion.div>
+
           {/* Practice & League Reminders */}
           <motion.div variants={cardVariants}>
             <ReminderSettingsCard
