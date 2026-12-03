@@ -815,10 +815,20 @@ export default function LeagueArenaClient({
 
   useEffect(() => {
     if (phase === "playing" || bonusPrompt || bonusCountdown) return;
+    // Never fire the bonus prompt when an in-flight drop is about to resume
+    if (typeof window !== "undefined") {
+      try {
+        if (localStorage.getItem(`fey_league_in_flight_${league.code}`)) return;
+      } catch {}
+    }
+    const baseCount = league.questionsPerDay || 5;
     for (const [day, sc] of myScoresByDay.entries()) {
       const total = getQuestionsForLeagueDay(league, day).length;
       const answered = (sc.questionResults || []).length || sc.totalQuestions || 0;
       const pending = total - answered;
+      // Only treat as a host-added bonus round when the drop actually grew beyond
+      // its base question count AND the player already completed the base drop.
+      if (total <= baseCount || answered < baseCount) continue;
       const key = `${day}:${total}`;
       if (pending > 0 && !seenBonusKeys.current.has(key)) {
         seenBonusKeys.current.add(key);
@@ -1832,9 +1842,11 @@ export default function LeagueArenaClient({
                   const isDone = !!score;
                   const isHostLocked = isPacedByHostOrSchedule && dayNum > unlockedUpToDay;
                   const dayQuestions = getQuestionsForLeagueDay(league, dayNum);
-                  const totalDayQuestions = dayQuestions.length || league.questionsPerDay || 5;
+                  const baseDayCount = league.questionsPerDay || 5;
+                  const totalDayQuestions = dayQuestions.length || baseDayCount;
                   const answeredCount = score?.questionResults?.length || (isDone ? (score.totalQuestions || totalDayQuestions) : 0);
-                  const hasBonusQuestions = isDone && totalDayQuestions > answeredCount;
+                  const isInProgressCheckpoint = isDone && answeredCount < baseDayCount && totalDayQuestions > answeredCount;
+                  const hasBonusQuestions = isDone && totalDayQuestions > baseDayCount && answeredCount >= baseDayCount && totalDayQuestions > answeredCount;
                   const bonusCount = totalDayQuestions - answeredCount;
 
                   const isNext = !isDone && !isHostLocked && (dayNum === 1 || myScoresByDay.has(dayNum - 1));
@@ -1844,7 +1856,9 @@ export default function LeagueArenaClient({
                       key={dayNum}
                       className={cn(
                         "p-4 rounded-2xl border transition-all flex flex-col justify-between min-h-[160px]",
-                        hasBonusQuestions
+                        isInProgressCheckpoint
+                          ? "border-[var(--terra)]/60 bg-[var(--terra)]/5 shadow-xs ring-1 ring-[var(--terra)]/20"
+                          : hasBonusQuestions
                           ? "border-amber-500/60 bg-amber-500/5 shadow-xs ring-1 ring-amber-500/25"
                           : isDone
                           ? "border-[var(--olive)]/35 bg-[var(--olive)]/5"
@@ -1858,7 +1872,11 @@ export default function LeagueArenaClient({
                           <span className="font-space font-bold text-sm text-[var(--text)]">
                             Drop {dayNum}
                           </span>
-                          {hasBonusQuestions ? (
+                          {isInProgressCheckpoint ? (
+                            <span className="text-[10px] font-mono font-bold text-[var(--terra)] bg-[var(--terra)]/15 px-2 py-0.5 rounded-full border border-[var(--terra)]/30">
+                              In Progress ({answeredCount}/{totalDayQuestions})
+                            </span>
+                          ) : hasBonusQuestions ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
                               <Zap size={11} className="text-amber-500" /> +{bonusCount} Bonus Qs
                             </span>
@@ -1889,7 +1907,22 @@ export default function LeagueArenaClient({
                       </div>
 
                       <div className="pt-3">
-                        {hasBonusQuestions ? (
+                        {isInProgressCheckpoint ? (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[var(--bg-input)] border border-[var(--border-dim)] text-[11px] font-mono">
+                              <span className="text-[var(--text-dim)]">Answered: <strong>{answeredCount}/{totalDayQuestions}</strong></span>
+                              <span className="font-bold text-[var(--olive)]">{score.score} correct</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => startBonusRound(dayNum)}
+                              className="w-full btn-terra py-2 rounded-xl text-xs font-bold cursor-pointer hover:opacity-95 shadow-xs text-center flex items-center justify-center gap-1.5"
+                            >
+                              <span>Resume Drop {dayNum}</span>
+                              <ArrowRight size={13} />
+                            </button>
+                          </div>
+                        ) : hasBonusQuestions ? (
                           <div className="space-y-2">
                             <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[var(--bg-input)] border border-[var(--border-dim)] text-[11px] font-mono">
                               <span className="text-[var(--text-dim)]">Current: <strong>{score.score}/{answeredCount}</strong></span>

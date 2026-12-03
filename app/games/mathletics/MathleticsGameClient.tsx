@@ -319,6 +319,37 @@ export default function MathleticsGameClient({
           setTimeLeft(Math.max(1, remaining));
           setIsTimerActive(true);
           setGameState("playing");
+        } else if (orderedQs.length > 0 && savedAnswers.length >= orderedQs.length) {
+          // Last question was already answered before reload: show the summary/scores screen
+          const hydrated = savedAnswers
+            .map((a) => {
+              const q = qMap.get(a.questionId);
+              return q
+                ? {
+                    question: q,
+                    selected: a.selected,
+                    isCorrect: a.isCorrect,
+                    timeSpentSeconds: a.timeSpentSeconds,
+                    bonusPoints: a.bonusPoints,
+                  }
+                : null;
+            })
+            .filter(Boolean) as Array<{
+            question: MathleticsQuestion;
+            selected: number;
+            isCorrect: boolean;
+            timeSpentSeconds: number;
+            bonusPoints: number;
+          }>;
+          const restoredAgility = hydrated.reduce(
+            (sum, a) => sum + (a.isCorrect ? 100 + (a.bonusPoints || 0) : 0),
+            0
+          );
+          setQuestions(orderedQs);
+          setUserAnswers(hydrated);
+          setAgilityScore(restoredAgility);
+          setIsTimerActive(false);
+          setGameState("summary");
         }
       }
     } catch {}
