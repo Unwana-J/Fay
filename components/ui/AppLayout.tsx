@@ -96,15 +96,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
         {/* Main content — no left margin on mobile, strictly constrained */}
         <main className="flex-1 min-h-dvh flex flex-col md:ml-60 w-full max-w-full min-w-0 overflow-x-clip">
-          {/* Mobile top bar with hamburger */}
-          <div
-            className="md:hidden sticky top-0 z-20 flex items-center justify-between px-4 min-h-14 pt-[env(safe-area-inset-top)] border-b backdrop-blur-md bg-[var(--bg-base)]/90"
+          {/* Mobile top bar — fixed edge-to-edge so status bar/notch zone is always covered */}
+          <header
+            className="md:hidden fixed top-0 inset-x-0 z-30 pt-[env(safe-area-inset-top)] border-b backdrop-blur-lg bg-[var(--bg-base)]/95"
             style={{ borderColor: "var(--border-dim)" }}
           >
+            <div className="flex items-center justify-between px-4 h-14">
             <div className="flex items-center">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="p-2 rounded-lg hover:bg-[var(--bg-input)] active:scale-95 transition-transform"
+                className="p-2 -ml-1 rounded-lg hover:bg-[var(--bg-input)] active:scale-95 transition-transform"
                 aria-label="Open navigation"
               >
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -113,7 +114,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   <line x1="2" y1="13.5" x2="16" y2="13.5" />
                 </svg>
               </button>
-              <span className="ml-3 font-serif font-bold text-base" style={{ color: "var(--text)" }}>Fey</span>
+              <span className="ml-2.5 font-serif font-bold text-base" style={{ color: "var(--text)" }}>Fey</span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -152,9 +153,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <ShieldAlert size={14} />
               </button>
             </div>
-          </div>
+            </div>
+          </header>
 
-          <div className="flex-1 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+          <div className="flex-1 pt-[calc(3.5rem+env(safe-area-inset-top,0px))] pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pt-0 md:pb-0">
             {children}
           </div>
         </main>

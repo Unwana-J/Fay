@@ -105,7 +105,7 @@ export default function LandingPageView({
 }) {
   return (
     <div
-      className="min-h-svh w-full overflow-x-hidden"
+      className="min-h-svh w-full overflow-x-clip"
       style={{ background: "var(--bg-base)", color: "var(--text)" }}
     >
       <JsonLd data={faqJsonLd()} />

@@ -3545,7 +3545,7 @@ export default function ConstellationPage() {
   }, [selectedItem, displayBodies, activeDataset]);
 
   return (
-    <div className="h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom,0px))] md:h-dvh flex flex-col overflow-hidden">
+    <div className="h-[calc(100dvh-7.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] md:h-dvh flex flex-col overflow-hidden">
       <style
         dangerouslySetInnerHTML={{
           __html: `
