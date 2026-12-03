@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { MotionConfig } from "framer-motion";
 import Sidebar from "@/components/ui/Sidebar";
 import MobileBottomNav from "@/components/ui/MobileBottomNav";
 import AuthGate from "@/components/auth/AuthGate";
@@ -44,7 +45,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // Vatar / Lagos Life embedded games: complete isolation from AuthGate, sidebars, and widgets
   const isVatar = pathname?.startsWith("/vatar");
   if (isVatar) {
-    return <main className="min-h-screen flex flex-col w-full">{children}</main>;
+    return (
+      <MotionConfig reducedMotion="user">
+        <main className="min-h-dvh flex flex-col w-full">{children}</main>
+      </MotionConfig>
+    );
   }
 
   // Standalone routes (public shared notes, public landing page, root landing for un-onboarded visitors & admin portal)
@@ -53,49 +58,53 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (isStandalone) {
     return (
-      <AuthGate>
-        <main className="min-h-screen flex flex-col w-full">
-          {children}
-        </main>
-        <FloatingFeedbackWidget />
-        <CelestialAscensionOverlay />
-      </AuthGate>
+      <MotionConfig reducedMotion="user">
+        <AuthGate>
+          <main className="min-h-dvh flex flex-col w-full">
+            {children}
+          </main>
+          <FloatingFeedbackWidget />
+          <CelestialAscensionOverlay />
+        </AuthGate>
+      </MotionConfig>
     );
   }
 
   return (
-    <AuthGate>
-      <div className="flex min-h-screen w-full max-w-full overflow-x-hidden">
-        {/* Mobile overlay backdrop */}
-        {sidebarOpen && (
+    <MotionConfig reducedMotion="user">
+      <AuthGate>
+        <div className="flex min-h-dvh w-full max-w-full overflow-x-clip">
+          {/* Mobile overlay backdrop — smooth opacity fade in sync with drawer */}
           <div
-            className="fixed inset-0 z-30 bg-black/40 md:hidden"
+            aria-hidden={!sidebarOpen}
+            className={`fixed inset-0 z-30 bg-black/40 md:hidden transition-opacity duration-200 ease-out ${
+              sidebarOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+            }`}
             onClick={() => setSidebarOpen(false)}
           />
-        )}
 
-        {/* Sidebar — hidden on mobile unless open */}
-        <div
-          className={`
-            fixed inset-y-0 left-0 z-40 transform transition-transform duration-300 ease-in-out
-            md:translate-x-0
-            ${sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
-          `}
-        >
-          <Sidebar onClose={() => setSidebarOpen(false)} />
-        </div>
+          {/* Sidebar — hidden on mobile unless open (iOS-like drawer curve) */}
+          <div
+            className={`
+              fixed inset-y-0 left-0 z-40 transform transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]
+              md:translate-x-0
+              ${sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+            `}
+          >
+            <Sidebar onClose={() => setSidebarOpen(false)} />
+          </div>
 
         {/* Main content — no left margin on mobile, strictly constrained */}
-        <main className="flex-1 min-h-screen flex flex-col md:ml-60 w-full max-w-full min-w-0 overflow-x-hidden">
+        <main className="flex-1 min-h-dvh flex flex-col md:ml-60 w-full max-w-full min-w-0 overflow-x-clip">
           {/* Mobile top bar with hamburger */}
           <div
-            className="md:hidden sticky top-0 z-20 flex items-center justify-between px-4 h-14 border-b backdrop-blur-md bg-[var(--bg-base)]/90"
+            className="md:hidden sticky top-0 z-20 flex items-center justify-between px-4 min-h-14 pt-[env(safe-area-inset-top)] border-b backdrop-blur-md bg-[var(--bg-base)]/90"
             style={{ borderColor: "var(--border-dim)" }}
           >
             <div className="flex items-center">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="p-2 rounded-lg hover:bg-[var(--bg-input)] transition-colors"
+                className="p-2 rounded-lg hover:bg-[var(--bg-input)] active:scale-95 transition-transform"
                 aria-label="Open navigation"
               >
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -111,7 +120,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <Link
                 href="/constellation"
                 data-constellation-nav="mobile"
-                className={`px-2.5 py-1 rounded-full text-xs font-mono font-semibold border transition-all flex items-center gap-1.5 ${
+                className={`px-2.5 py-1 rounded-full text-xs font-mono font-semibold border transition-colors active:scale-95 flex items-center gap-1.5 ${
                   mobileConstellationPulse
                     ? "border-[var(--gold)] bg-[var(--gold-bg)] text-[var(--gold)] ring-2 ring-[var(--gold)]/30"
                     : "border-[var(--border-dim)] hover:bg-[var(--bg-input)] text-[var(--text-dim)]"
@@ -128,7 +137,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               </Link>
               <button
                 onClick={() => openFeedbackPrompt("mobile_top")}
-                className="px-2.5 py-1 rounded-full text-xs font-mono font-medium border border-[var(--border-dim)] hover:bg-[var(--bg-input)] transition-colors text-[var(--gold)] flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-full text-xs font-mono font-medium border border-[var(--border-dim)] hover:bg-[var(--bg-input)] active:scale-95 transition-colors text-[var(--gold)] flex items-center gap-1 cursor-pointer"
                 title="You dey feel am?"
               >
                 <Sparkles size={12} className="text-amber-500" />
@@ -136,7 +145,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               </button>
               <button
                 onClick={() => openSafetyModal()}
-                className="p-1.5 rounded-full border border-[var(--border-dim)] hover:bg-[var(--bg-input)] transition-colors text-[var(--terra)] cursor-pointer"
+                className="p-1.5 rounded-full border border-[var(--border-dim)] hover:bg-[var(--bg-input)] active:scale-95 transition-colors text-[var(--terra)] cursor-pointer"
                 title="Safety & Incident Desk"
                 aria-label="Safety Desk"
               >
@@ -145,14 +154,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex-1 pb-16 md:pb-0">
+          <div className="flex-1 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0">
             {children}
           </div>
         </main>
-        <MobileBottomNav />
-        <FloatingFeedbackWidget />
-        <CelestialAscensionOverlay />
-      </div>
-    </AuthGate>
+          <MobileBottomNav />
+          <FloatingFeedbackWidget />
+          <CelestialAscensionOverlay />
+        </div>
+      </AuthGate>
+    </MotionConfig>
   );
 }

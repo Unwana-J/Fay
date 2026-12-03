@@ -55,7 +55,7 @@ export default function MobileBottomNav() {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-col items-center justify-center h-full py-1 rounded-xl transition-all active:scale-95 touch-manipulation relative",
+                "flex flex-col items-center justify-center h-full py-1 rounded-xl transition-[color,transform] duration-150 active:scale-95 touch-manipulation relative",
                 isActive
                   ? "text-[var(--terra)] font-bold"
                   : "text-[var(--text-dim)] hover:text-[var(--text)]"

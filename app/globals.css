@@ -59,10 +59,21 @@
   --font-serif: var(--font-serif);
   --font-space: var(--font-space);
   --font-inter: var(--font-inter);
+
+  /* ── Motion Tokens (Emil Kowalski / Bookish Editorial Craft) ── */
+  --ease-out:    cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 /* ── Reset & Base ── */
 *, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
 
 html, body {
   background: var(--bg-base);
@@ -71,19 +82,34 @@ html, body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100vw;
   position: relative;
+  overscroll-behavior-x: none;
+}
+
+/* ── Mobile-Native Touch & Input Baseline ── */
+button, a, [role="button"] {
+  touch-action: manipulation;
+}
+
+button, [role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  input, textarea, select {
+    font-size: max(16px, 1rem);
+  }
 }
 
 /* ── Authentic Tactile Micro-Texture Overlay (Removes flat digital vector look) ── */
 body::before {
   content: "";
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
+  inset: 0;
   pointer-events: none;
   z-index: 9999;
   opacity: 0.024;
@@ -174,7 +200,7 @@ body::before {
    ═══════════════════════════════════════════════════════════════════ */
 
 @layer components {
-  /* Primary CTA — burgundy, solid commanding anchor block */
+  /* Primary CTA — burgundy, solid commanding anchor block (compositor-only press) */
   .btn-terra {
     display: inline-flex;
     align-items: center;
@@ -187,16 +213,15 @@ body::before {
     font-size: 14px;
     letter-spacing: 0.01em;
     border: none;
-    border-bottom: 3px solid var(--terra-dk);
+    box-shadow: 0 3px 0 0 var(--terra-dk);
     border-radius: 10px;
     cursor: pointer;
     user-select: none;
-    transition: transform 75ms ease, border-bottom-width 75ms ease, background 150ms;
+    transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out), background-color 150ms ease;
   }
-  .btn-terra:hover { background: #8C2135; }
   .btn-terra:active {
     transform: translateY(2px);
-    border-bottom-width: 1px;
+    box-shadow: 0 1px 0 0 var(--terra-dk);
   }
   .btn-terra:disabled {
     opacity: 0.4;
@@ -218,12 +243,11 @@ body::before {
     border: 1.5px solid var(--olive);
     border-radius: 10px;
     cursor: pointer;
-    transition: background 150ms, color 150ms, border-color 150ms;
+    transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background 150ms, color 150ms, border-color 150ms;
   }
-  .btn-olive:hover {
-    background: rgba(92,106,54,0.05);
-    color: var(--olive-text);
-    border-color: var(--olive-br);
+  .btn-olive:active {
+    transform: scale(0.97);
+    background: rgba(92,106,54,0.08);
   }
 
   /* Ghost */
@@ -240,12 +264,25 @@ body::before {
     border: 1px solid var(--border);
     border-radius: 8px;
     cursor: pointer;
-    transition: background 150ms, color 150ms, border-color 150ms;
+    transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background 150ms, color 150ms, border-color 150ms;
   }
-  .btn-ghost:hover {
+  .btn-ghost:active {
+    transform: scale(0.97);
     background: var(--bg-base);
-    color: var(--text);
-    border-color: var(--olive);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn-terra:hover { background: #8C2135; }
+    .btn-olive:hover {
+      background: rgba(92,106,54,0.05);
+      color: var(--olive-text);
+      border-color: var(--olive-br);
+    }
+    .btn-ghost:hover {
+      background: var(--bg-base);
+      color: var(--text);
+      border-color: var(--olive);
+    }
   }
 }
 
@@ -260,22 +297,24 @@ body::before {
   padding: 9px 12px;
   border-radius: 8px;
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 600;
   color: var(--text-dim);
   border-left: 2px solid transparent;
-  transition: all 150ms;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
   cursor: pointer;
 }
-.nav-item:hover {
-  color: var(--text);
-  background: rgba(68,78,44,0.04);
-  border-left-color: var(--olive-dim);
+@media (hover: hover) and (pointer: fine) {
+  .nav-item:hover {
+    color: var(--text);
+    background: rgba(68,78,44,0.04);
+    border-left-color: var(--olive-dim);
+  }
 }
 .nav-item.active {
   color: var(--terra);
   background: rgba(122,28,46,0.05);
   border-left-color: var(--terra);
-  font-weight: 650;
+  font-weight: 700;
 }
 .nav-item.active svg {
   color: var(--terra);
@@ -368,8 +407,13 @@ body::before {
   animation: pulse-ring 2s ease-out infinite;
 }
 
+@keyframes xp-float {
+  0% { opacity: 0; transform: translateY(4px) scale(0.95); }
+  15% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-28px) scale(1); }
+}
 .xp-float {
-  animation: xp-float 1.4s ease-out forwards;
+  animation: xp-float 1.1s var(--ease-out) forwards;
   pointer-events: none;
   position: absolute;
   font-family: 'IBM Plex Mono', monospace;
@@ -379,7 +423,11 @@ body::before {
   z-index: 50;
 }
 
-.flame-pulse { animation: flame-pulse 1.8s ease-in-out infinite; }
+@keyframes flame-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+.flame-pulse { animation: flame-pulse 1.8s var(--ease-in-out) infinite; }
 
 /* ═══════════════════════════════════════════════════════════════════
    TAG / BADGE PILLS
@@ -511,7 +559,10 @@ body::before {
    MISC UTILITIES
    ═══════════════════════════════════════════════════════════════════ */
 
-.font-mono { font-family: 'IBM Plex Mono', monospace; }
+.font-mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
 
 .divider {
   height: 1px;
@@ -536,9 +587,32 @@ body::before {
 
 @media (prefers-reduced-motion: no-preference) {
   .f-faq-accordion details::details-content {
-    transition: block-size 0.24s cubic-bezier(0.16, 1, 0.3, 1),
-      content-visibility 0.24s cubic-bezier(0.16, 1, 0.3, 1),
-      display 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: block-size 0.24s var(--ease-out),
+      content-visibility 0.24s var(--ease-out),
+      display 0.24s var(--ease-out);
     transition-behavior: allow-discrete;
+  }
+}
+
+/* Global Reduced Motion — drop position/loop movement, keep gentle opacity feedback */
+@media (prefers-reduced-motion: reduce) {
+  html, body {
+    scroll-behavior: auto;
+  }
+  .float,
+  .flame-pulse,
+  .shimmer,
+  .wave-bar,
+  .pulse-ring::after {
+    animation: none !important;
+  }
+  .xp-float {
+    animation-duration: 0.2s;
+    transform: none;
+  }
+  .btn-terra:active,
+  .btn-olive:active,
+  .btn-ghost:active {
+    transform: none;
   }
 }

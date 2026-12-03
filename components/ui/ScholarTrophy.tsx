@@ -31,7 +31,7 @@ export default function ScholarTrophy({
           duration: 3.5,
           ease: "easeInOut",
         }}
-        className="absolute w-44 h-44 rounded-full blur-2xl -z-10 pointer-events-none"
+        className="absolute w-44 h-44 rounded-full blur-lg -z-10 pointer-events-none"
         style={{
           background: `radial-gradient(circle, ${winnerColor}50 0%, #F59E0B35 50%, transparent 70%)`,
         }}

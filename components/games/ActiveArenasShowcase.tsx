@@ -214,7 +214,7 @@ export default function ActiveArenasShowcase({
               <button
                 type="button"
                 onClick={() => setShowActionModal(true)}
-                className="btn-terra px-3 py-1.5 rounded-xl font-space font-bold text-xs flex items-center gap-1 shadow-xs cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all whitespace-nowrap"
+                className="btn-terra !px-3 !py-1.5 !rounded-xl font-space font-bold !text-xs flex items-center gap-1 whitespace-nowrap"
                 title="Create League, Challenge, or Solo"
               >
                 <Plus size={13} strokeWidth={2.5} />
@@ -255,7 +255,7 @@ export default function ActiveArenasShowcase({
               <div
                 key={league.code}
                 onClick={() => handleLeagueClick(league.code)}
-                className="p-3.5 sm:p-4 rounded-2xl border surface flex items-center justify-between gap-3 cursor-pointer hover:scale-[1.01] hover:shadow-sm transition-all relative group"
+                className="p-3.5 sm:p-4 rounded-2xl border surface flex items-center justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
                 style={{ borderColor: "rgba(122, 28, 46, 0.3)" }}
               >
                 <div className="min-w-0 flex-1">
@@ -290,7 +290,7 @@ export default function ActiveArenasShowcase({
                 <div
                   key={league.code}
                   onClick={() => handleLeagueClick(league.code)}
-                  className="p-4 rounded-2xl border surface flex flex-col justify-between gap-3 cursor-pointer hover:scale-[1.01] hover:shadow-sm transition-all relative group"
+                  className="p-4 rounded-2xl border surface flex flex-col justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
                   style={{ borderColor: "var(--border-dim)" }}
                 >
                   <div>
@@ -402,7 +402,7 @@ export default function ActiveArenasShowcase({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div
             onClick={() => onTabChange ? onTabChange("league") : router.push("/games/trivia?tab=league")}
-            className="p-4 sm:p-5 rounded-2xl border surface transition-all hover:scale-[1.01] hover:shadow-sm cursor-pointer group flex flex-col justify-between"
+            className="p-4 sm:p-5 rounded-2xl border surface transition-[border-color,box-shadow,transform] duration-150 hover:border-[var(--terra)]/40 hover:shadow-sm active:scale-[0.99] cursor-pointer group flex flex-col justify-between"
             style={{ borderColor: "var(--border-dim)" }}
           >
             <div className="space-y-1.5">
@@ -429,7 +429,7 @@ export default function ActiveArenasShowcase({
 
           <div
             onClick={() => onTabChange ? onTabChange("challenge") : router.push("/games/trivia?tab=challenge")}
-            className="p-4 sm:p-5 rounded-2xl border surface transition-all hover:scale-[1.01] hover:shadow-sm cursor-pointer group flex flex-col justify-between"
+            className="p-4 sm:p-5 rounded-2xl border surface transition-[border-color,box-shadow,transform] duration-150 hover:border-[var(--olive)]/40 hover:shadow-sm active:scale-[0.99] cursor-pointer group flex flex-col justify-between"
             style={{ borderColor: "var(--border-dim)" }}
           >
             <div className="space-y-1.5">

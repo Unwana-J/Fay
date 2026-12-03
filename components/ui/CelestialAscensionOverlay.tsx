@@ -176,8 +176,8 @@ export default function CelestialAscensionOverlay() {
             initial={{
               x: flight.startX - 32,
               y: flight.startY - 32,
-              scale: 0,
-              rotate: -30,
+              scale: 0.85,
+              rotate: -18,
               opacity: 0,
             }}
             animate={{
@@ -283,7 +283,7 @@ export default function CelestialAscensionOverlay() {
               initial={{
                 x: flight.startX - 5,
                 y: flight.startY - 5,
-                scale: 0,
+                scale: 0.6,
                 opacity: 0,
               }}
               animate={{

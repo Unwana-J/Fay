@@ -438,7 +438,7 @@ export default function TriviaChallengeLounge({
 
           <button
             onClick={() => setView("create")}
-            className="px-4 py-2.5 rounded-xl btn-terra font-space font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm hover:scale-[1.01] active:scale-[0.99] transition-all whitespace-nowrap self-start sm:self-auto shrink-0"
+            className="btn-terra !px-4 !py-2.5 !rounded-xl font-space font-bold !text-xs flex items-center justify-center gap-1.5 whitespace-nowrap self-start sm:self-auto shrink-0"
           >
             <Swords size={13} />
             <span>+ Create Challenge</span>
@@ -576,7 +576,7 @@ export default function TriviaChallengeLounge({
                             onSelectChallenge(c);
                             onPlayChallenge(c);
                           }}
-                          className="px-4 py-2.5 rounded-xl btn-terra font-space font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm hover:scale-[1.01] active:scale-[0.99] transition-all text-center whitespace-nowrap"
+                          className="btn-terra !px-4 !py-2.5 !rounded-xl font-space font-bold !text-xs flex items-center justify-center gap-1.5 text-center whitespace-nowrap"
                         >
                           <span>{attempt ? "Replay Challenge" : "Play Challenge"}</span>
                         </button>

@@ -169,18 +169,20 @@ function WeeklyBars({ sessions }: { sessions: Array<{ date: string }> }) {
   return (
     <div className="flex items-end gap-1.5 h-10">
       {days.map((d, i) => (
-        <div key={i} className="flex-1 flex flex-col items-center gap-1">
-          <motion.div
-            initial={{ height: 0 }}
-            animate={{ height: `${(d.count / max) * 100}%` }}
-            transition={{ delay: i * 0.04, type: "spring", stiffness: 180, damping: 12 }}
-            className="w-full rounded-t-[3px] min-h-[2px]"
-            style={{
-              background: d.count > 0
-                ? "var(--terra)"
-                : "rgba(68,78,44,0.06)",
-            }}
-          />
+        <div key={i} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+          <div className="w-full flex-1 flex items-end">
+            <motion.div
+              initial={{ scaleY: 0 }}
+              animate={{ scaleY: Math.max(0.08, d.count / max) }}
+              transition={{ delay: i * 0.03, duration: 0.26, ease: [0.23, 1, 0.32, 1] }}
+              className="w-full h-full rounded-t-[3px] origin-bottom"
+              style={{
+                background: d.count > 0
+                  ? "var(--terra)"
+                  : "rgba(68,78,44,0.06)",
+              }}
+            />
+          </div>
           <span className="text-[9px] font-mono" style={{ color: "var(--text-mute)" }}>{d.label}</span>
         </div>
       ))}
@@ -213,20 +215,22 @@ const cardVariants = {
 };
 
 const tabContentVariants = {
-  hidden: { opacity: 0, y: 8 },
+  hidden: { opacity: 0, y: 6 },
   visible: {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.2,
-      staggerChildren: 0.04,
+      duration: 0.18,
+      ease: [0.23, 1, 0.32, 1] as [number, number, number, number],
+      staggerChildren: 0.035,
     }
   },
   exit: {
     opacity: 0,
-    y: -6,
+    y: -4,
     transition: {
-      duration: 0.12,
+      duration: 0.1,
+      ease: [0.23, 1, 0.32, 1] as [number, number, number, number],
     }
   }
 };
@@ -540,21 +544,17 @@ export default function Dashboard() {
       category: suggestedTopic.category,
       difficulty: suggestedTopic.difficulty,
     });
+    setSkippedToday((prev) => [...prev, suggestedTopic.id]);
+    setSpinOffset((prev) => prev + 1);
     setSpinning(true);
-    setTimeout(() => {
-      setSkippedToday((prev) => [...prev, suggestedTopic.id]);
-      setSpinOffset((prev) => prev + 1);
-      setSpinning(false);
-    }, 500);
+    setTimeout(() => setSpinning(false), 220);
   }
 
   function handleSelectFocus(category: string | null) {
     setFocusCategory(category);
-    setSpinning(true);
     setSpinOffset((prev) => prev + 1);
-    setTimeout(() => {
-      setSpinning(false);
-    }, 500);
+    setSpinning(true);
+    setTimeout(() => setSpinning(false), 220);
   }
 
   const dailyQuote = DAILY_QUOTES[todayIndex % DAILY_QUOTES.length];
@@ -568,221 +568,183 @@ export default function Dashboard() {
   const activeParlorCount = (enablePodium ? 1 : 0) + (enableArticulate ? 1 : 0) + (enableTrivia ? 1 : 0) + (enableMathletics ? 1 : 0);
 
   function renderParlorCards() {
+    const parlorGames = [
+      {
+        id: "podium",
+        title: "The Podium",
+        description: "Spin a hot take, jot your angle, and present an AI-built 5-slide deck with friends.",
+        mainEmoji: "🎤",
+        bgEmoji1: "✨",
+        bgEmoji2: "📊",
+        href: "/podium",
+        color: "var(--gold)",
+        accentBg: "rgba(166, 124, 30, 0.12)",
+        badge: "Party Slides",
+        ctaLeft: "Present Deck",
+        ctaRight: "Start",
+        enabled: enablePodium,
+      },
+      {
+        id: "articulate",
+        title: "Online Articulate",
+        description: "Fast-paced team word-describing game with live voice recognition and AI referee.",
+        mainEmoji: "🎭",
+        bgEmoji1: "⏳",
+        bgEmoji2: "💬",
+        href: "/play",
+        color: "var(--terra)",
+        accentBg: "rgba(122, 28, 46, 0.12)",
+        badge: "Multiplayer",
+        ctaLeft: "House Party",
+        ctaRight: "Play Room",
+        enabled: enableArticulate,
+      },
+      {
+        id: "trivia",
+        title: "Naija Trivia",
+        description: "Timed quizzes across Nigerian history, culture, politics, and general knowledge.",
+        mainEmoji: "🇳🇬",
+        bgEmoji1: "🧠",
+        bgEmoji2: "🥁",
+        href: "/games/trivia",
+        color: "var(--olive)",
+        accentBg: "rgba(68, 78, 44, 0.12)",
+        badge: "Trivia Arcade",
+        ctaLeft: "Speed Quiz",
+        ctaRight: "Challenge",
+        enabled: enableTrivia,
+      },
+      {
+        id: "mathletics",
+        title: "Quant",
+        description: "25-second rapid mental calculation, algebra, and geometry speed duels.",
+        mainEmoji: "📐",
+        bgEmoji1: "⚡",
+        bgEmoji2: "🎲",
+        href: "/games/mathletics",
+        color: "rgb(45, 106, 79)",
+        accentBg: "rgba(45, 106, 79, 0.12)",
+        badge: "Speed Run",
+        ctaLeft: "Speed Arena",
+        ctaRight: "Duel",
+        enabled: enableMathletics,
+      },
+    ].filter((g) => g.enabled);
+
     return (
       <div className={cn(
-        "grid gap-3.5",
-        activeParlorCount >= 4
-          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
-          : activeParlorCount === 3
-          ? "grid-cols-1 md:grid-cols-3"
-          : activeParlorCount === 2
-          ? "grid-cols-1 md:grid-cols-2"
-          : "grid-cols-1"
+        "grid gap-4",
+        parlorGames.length >= 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"
       )}>
-        {/* Card 1: The Podium */}
-        {enablePodium && (
-          <Link href="/podium" className="group">
+        {parlorGames.map((game) => (
+          <Link key={game.id} href={game.href} className="group block">
             <motion.div
-              whileHover={{ y: -3 }}
+              whileHover="hover"
               whileTap={{ scale: 0.985 }}
-              transition={{ type: "spring", stiffness: 420, damping: 26 }}
-              className="p-4 rounded-2xl border-[1.5px] h-full flex flex-col justify-between transition-all cursor-pointer relative overflow-hidden bg-[var(--bg-card)] hover:border-[var(--gold)]"
-              style={{
-                borderColor: "var(--border)",
-              }}
+              className="p-5 sm:p-6 rounded-2xl border-[1.5px] h-full flex flex-col justify-between transition-[border-color,transform] duration-150 cursor-pointer relative overflow-hidden bg-[var(--bg-card)] hover:-translate-y-0.5 select-none"
+              style={{ borderColor: "var(--border)" }}
             >
-              <div className="absolute -right-3 -bottom-3 text-[var(--gold)] opacity-5 select-none group-hover:scale-110 transition-transform pointer-events-none">
-                <Presentation size={72} strokeWidth={1} />
-              </div>
-              <div>
-                <div className="flex items-center justify-between mb-2.5">
-                  <div
-                    className="w-9 h-9 rounded-xl flex items-center justify-center text-lg border-[1.5px]"
-                    style={{ background: "rgba(166, 124, 30, 0.12)", borderColor: "var(--gold)" }}
-                  >
-                    <Presentation size={18} className="text-[var(--gold)]" />
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md text-white bg-[var(--gold)]">
-                    Party Slides
-                  </span>
-                </div>
-                <h4 className="font-serif font-bold text-sm mb-1 group-hover:text-[var(--gold)] transition-colors" style={{ color: "var(--text)" }}>
-                  The Podium
-                </h4>
-                <p className="text-[11px] leading-relaxed mb-3" style={{ color: "var(--text-dim)" }}>
-                  Spin a spicy topic, jot your angle & let Fay-re build your slide deck.
-                </p>
-              </div>
-              <div className="pt-2 border-t flex items-center justify-between text-xs font-semibold text-[var(--gold)]" style={{ borderColor: "var(--border-dim)" }}>
-                <span>Present Deck</span>
-                <span className="flex items-center gap-0.5 group-hover:translate-x-1 transition-transform">
-                  Start <ChevronRight size={12} />
-                </span>
-              </div>
-            </motion.div>
-          </Link>
-        )}
+              {/* Playful Emoji Illustration Area (matching /games hub) */}
+              <div className="absolute right-0 top-0 bottom-0 w-1/2 overflow-hidden rounded-r-2xl pointer-events-none">
+                <div
+                  className="absolute -right-10 -top-10 w-48 h-48 rounded-full blur-xl opacity-15 transition-opacity duration-200 group-hover:opacity-30"
+                  style={{ backgroundColor: game.color }}
+                />
 
-        {/* Card 2: Online Articulate */}
-        {enableArticulate && (
-          <Link href="/play" className="group">
-            <motion.div
-              whileHover={{ y: -3 }}
-              whileTap={{ scale: 0.985 }}
-              transition={{ type: "spring", stiffness: 420, damping: 26 }}
-              className="p-4 rounded-2xl border-[1.5px] h-full flex flex-col justify-between transition-all cursor-pointer relative overflow-hidden bg-[var(--bg-card)] hover:border-[var(--terra)]"
-              style={{
-                borderColor: "var(--border)",
-              }}
-            >
-              <div className="absolute -right-3 -bottom-3 text-[var(--terra)] opacity-5 select-none group-hover:scale-110 transition-transform pointer-events-none">
-                <MessageSquareQuote size={72} strokeWidth={1} />
-              </div>
-              <div>
-                <div className="flex items-center justify-between mb-2.5">
-                  <div
-                    className="w-9 h-9 rounded-xl flex items-center justify-center text-lg border-[1.5px]"
-                    style={{ background: "rgba(122, 28, 46, 0.12)", borderColor: "var(--terra)" }}
-                  >
-                    <MessageSquareQuote size={18} className="text-[var(--terra)]" />
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md text-white bg-[var(--terra)]">
-                    Multiplayer
-                  </span>
-                </div>
-                <h4 className="font-serif font-bold text-sm mb-1 group-hover:text-[var(--terra)] transition-colors" style={{ color: "var(--text)" }}>
-                  Online Articulate
-                </h4>
-                <p className="text-[11px] leading-relaxed mb-3" style={{ color: "var(--text-dim)" }}>
-                  Fast-paced word describing game with speech recognition & AI referee.
-                </p>
-              </div>
-              <div className="pt-2 border-t flex items-center justify-between text-xs font-semibold text-[var(--terra)]" style={{ borderColor: "var(--border-dim)" }}>
-                <span>House Party</span>
-                <span className="flex items-center gap-0.5 group-hover:translate-x-1 transition-transform">
-                  Play Room <ChevronRight size={12} />
-                </span>
-              </div>
-            </motion.div>
-          </Link>
-        )}
+                <motion.div
+                  className="absolute right-4 sm:right-5 top-10 sm:top-12 text-5xl sm:text-6xl drop-shadow-xl z-10"
+                  variants={{
+                    hover: { scale: 1.15, rotate: [0, -8, 8, -4, 4, 0], transition: { duration: 0.55 } },
+                  }}
+                >
+                  {game.mainEmoji}
+                </motion.div>
 
-        {/* Card 3: Naija Trivia */}
-        {enableTrivia && (
-          <Link href="/games/trivia" className="group">
-            <motion.div
-              whileHover={{ y: -3 }}
-              whileTap={{ scale: 0.985 }}
-              transition={{ type: "spring", stiffness: 420, damping: 26 }}
-              className="p-4 rounded-2xl border-[1.5px] h-full flex flex-col justify-between transition-all cursor-pointer relative overflow-hidden bg-[var(--bg-card)] hover:border-[var(--olive)]"
-              style={{
-                borderColor: "var(--border)",
-              }}
-            >
-              <div className="absolute -right-3 -bottom-3 text-[var(--olive)] opacity-5 select-none group-hover:scale-110 transition-transform pointer-events-none">
-                <Trophy size={72} strokeWidth={1} />
-              </div>
-              <div>
-                <div className="flex items-center justify-between mb-2.5">
-                  <div
-                    className="w-9 h-9 rounded-xl flex items-center justify-center text-lg border-[1.5px]"
-                    style={{ background: "rgba(68, 78, 44, 0.12)", borderColor: "var(--olive)" }}
-                  >
-                    <Trophy size={18} className="text-[var(--olive)]" />
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md text-white bg-[var(--olive)]">
-                    Trivia Arcade
-                  </span>
-                </div>
-                <h4 className="font-serif font-bold text-sm mb-1 group-hover:text-[var(--olive)] transition-colors" style={{ color: "var(--text)" }}>
-                  Naija Trivia
-                </h4>
-                <p className="text-[11px] leading-relaxed mb-3" style={{ color: "var(--text-dim)" }}>
-                  Test your mastery of Nigerian history, culture & general knowledge.
-                </p>
-              </div>
-              <div className="pt-2 border-t flex items-center justify-between text-xs font-semibold text-[var(--olive)]" style={{ borderColor: "var(--border-dim)" }}>
-                <span>Speed Quiz</span>
-                <span className="flex items-center gap-0.5 group-hover:translate-x-1 transition-transform">
-                  Challenge <ChevronRight size={12} />
-                </span>
-              </div>
-            </motion.div>
-          </Link>
-        )}
+                <motion.div
+                  className="absolute right-16 sm:right-24 top-3 sm:top-4 text-2xl sm:text-3xl opacity-50 drop-shadow-md blur-[0.5px]"
+                  animate={{ y: [0, -8, 0], rotate: [0, 5, 0] }}
+                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                >
+                  {game.bgEmoji1}
+                </motion.div>
 
-        {/* Card 4: Quant */}
-        {enableMathletics && (
-          <Link href="/games/mathletics" className="group">
-            <motion.div
-              whileHover={{ y: -3 }}
-              whileTap={{ scale: 0.985 }}
-              transition={{ type: "spring", stiffness: 420, damping: 26 }}
-              className="p-4 rounded-2xl border-[1.5px] h-full flex flex-col justify-between transition-all cursor-pointer relative overflow-hidden bg-[var(--bg-card)] hover:border-emerald-700"
-              style={{
-                borderColor: "var(--border)",
-              }}
-            >
-              <div className="absolute -right-3 -bottom-3 text-emerald-700 opacity-5 select-none group-hover:scale-110 transition-transform pointer-events-none">
-                <Calculator size={72} strokeWidth={1} />
+                <motion.div
+                  className="absolute -right-1 top-24 sm:top-28 text-3xl sm:text-4xl opacity-60 drop-shadow-md blur-[0.5px]"
+                  animate={{ y: [0, 8, 0], rotate: [0, -10, 0] }}
+                  transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+                >
+                  {game.bgEmoji2}
+                </motion.div>
               </div>
-              <div>
-                <div className="flex items-center justify-between mb-2.5">
+
+              {/* Card Header & Copy */}
+              <div className="relative z-10 max-w-[68%]">
+                <div className="flex items-center gap-2.5 mb-3.5">
                   <div
-                    className="w-9 h-9 rounded-xl flex items-center justify-center text-lg border-[1.5px]"
-                    style={{ background: "rgba(45, 106, 79, 0.12)", borderColor: "rgb(45, 106, 79)" }}
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-xl border-[1.5px] shrink-0"
+                    style={{ background: game.accentBg, borderColor: game.color }}
                   >
-                    <Calculator size={18} className="text-emerald-700" />
+                    {game.mainEmoji}
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md text-white bg-emerald-700">
-                    Speed Run
+                  <span
+                    className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md text-white"
+                    style={{ backgroundColor: game.color }}
+                  >
+                    {game.badge}
                   </span>
                 </div>
-                <h4 className="font-serif font-bold text-sm mb-1 group-hover:text-emerald-700 transition-colors" style={{ color: "var(--text)" }}>
-                  Quant
+                <h4 className="font-serif font-bold text-lg mb-1.5 transition-colors" style={{ color: "var(--text)" }}>
+                  {game.title}
                 </h4>
-                <p className="text-[11px] leading-relaxed mb-3" style={{ color: "var(--text-dim)" }}>
-                  25s rapid mental calculation, algebra, and geometry speed duels.
+                <p className="text-xs sm:text-sm leading-relaxed mb-5" style={{ color: "var(--text-dim)" }}>
+                  {game.description}
                 </p>
               </div>
-              <div className="pt-2 border-t flex items-center justify-between text-xs font-semibold text-emerald-700" style={{ borderColor: "var(--border-dim)" }}>
-                <span>Speed Arena</span>
-                <span className="flex items-center gap-0.5 group-hover:translate-x-1 transition-transform">
-                  Duel <ChevronRight size={12} />
+
+              {/* Footer CTA */}
+              <div
+                className="relative z-10 pt-3 border-t flex items-center justify-between text-xs font-semibold"
+                style={{ borderColor: "var(--border-dim)", color: game.color }}
+              >
+                <span>{game.ctaLeft}</span>
+                <span className="flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                  {game.ctaRight} <ChevronRight size={13} />
                 </span>
               </div>
             </motion.div>
           </Link>
-        )}
+        ))}
       </div>
     );
   }
+
+  const totalParlorRounds = triviaHistory.length + mathleticsHistory.length + articulateHistory.length;
 
   return (
     <motion.div
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="min-h-screen p-4 sm:p-8 max-w-5xl mx-auto"
+      className="min-h-dvh p-4 sm:p-8 max-w-5xl mx-auto"
     >
-      {/* ── Editorial Folio Header (Unified Typographic Lockup — Responsive Mobile First) ── */}
-      <motion.div variants={cardVariants} className="mb-6 sm:mb-7">
-        <div className="flex flex-col gap-3 sm:gap-4">
+      {/* ── Editorial Folio Header ── */}
+      <motion.div variants={cardVariants} className="mb-5">
+        <div className="flex flex-col gap-2.5 sm:gap-3">
           {/* Top metadata line: Date on left, Scholar status on right */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <p className="text-xs font-medium text-[var(--text-dim)] tracking-tight">
               {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
             </p>
 
-            {/* Compact Scholar Status Pill Lockup (Clickable -> Opens Streak Calendar Modal) */}
+            {/* Compact Scholar Status Pill Lockup (Mobile-only — desktop Sidebar already shows profile & streak) */}
             <button
               type="button"
               onClick={() => setShowStreakModal(true)}
               title="View Streak Calendar & Scholar's Seals"
               aria-label="View streak details and calendar"
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--olive)] hover:bg-[var(--bg-panel)] transition-all cursor-pointer active:scale-[0.98] group select-none text-left"
+              className="md:hidden inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--olive)] hover:bg-[var(--bg-panel)] transition-[border-color,background-color,transform] duration-150 cursor-pointer active:scale-[0.98] group select-none text-left"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--olive)] group-hover:scale-125 transition-transform" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--olive)]" />
               <div className="text-xs font-medium">
                 <span className="font-semibold text-[var(--text)]">{profile.username}</span>
                 <span className="text-[var(--text-mute)] mx-1">·</span>
@@ -790,7 +752,7 @@ export default function Dashboard() {
               </div>
               <span className="text-[var(--border)] font-bold">·</span>
               <span className="inline-flex items-center gap-1 font-bold text-xs text-[var(--terra)]">
-                <Flame size={12} className="text-[var(--terra)] fill-[var(--terra)] shrink-0 transition-transform group-hover:scale-110" />
+                <Flame size={12} className="text-[var(--terra)] fill-[var(--terra)] shrink-0" />
                 <span>{streak.current}d</span>
                 {(streak.shields ?? 0) > 0 && (
                   <span className="inline-flex items-center gap-0.5 text-[var(--olive)]" title={`${streak.shields} Scholar's Seal active`}>
@@ -802,25 +764,24 @@ export default function Dashboard() {
             </button>
           </div>
 
-          {/* Lead Headline & Literary Epigraph */}
+          {/* Lead Headline & Compact Epigraph */}
           <div>
             <h1
               className="font-serif font-bold leading-tight tracking-tight text-[var(--text)]"
               style={{
-                fontSize: "clamp(1.85rem, 4vw, 2.75rem)",
+                fontSize: "clamp(1.65rem, 3.6vw, 2.4rem)",
                 fontFamily: "var(--font-serif), 'Lora', Georgia, serif",
               }}
             >
               {streakMessage(streak.current, todayIndex)}
             </h1>
-            
-            {/* Literary Epigraph */}
+
             <p
-              className="mt-2 text-sm sm:text-base italic max-w-2xl leading-relaxed text-[var(--text-dim)]"
+              className="mt-1.5 text-xs sm:text-sm italic max-w-2xl leading-relaxed text-[var(--text-dim)]"
               style={{ fontFamily: "var(--font-serif), 'Lora', Georgia, serif" }}
             >
               &ldquo;{dailyQuote.quote}&rdquo;{" "}
-              <span className="not-italic font-sans text-xs font-bold text-[var(--text-mute)]">
+              <span className="not-italic font-sans text-[11px] font-semibold text-[var(--text-mute)]">
                 — {dailyQuote.author}
               </span>
             </p>
@@ -828,124 +789,114 @@ export default function Dashboard() {
         </div>
       </motion.div>
 
-      {/* ── Day 0 Welcome Orientation Banner (Bespoke Scholar Induction) ── */}
-      {sessions.length === 0 && (
-        <motion.div
-          variants={cardVariants}
-          className="rounded-2xl p-5 sm:p-6 mb-6 border-[1.5px] bg-[var(--bg-card)] relative overflow-hidden"
-          style={{
-            borderColor: "var(--border)",
-          }}
-        >
-          <div className="flex items-start gap-4 relative z-10">
-            <div
-              className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border-[1.5px] mt-0.5"
-              style={{
-                background: "var(--bg-panel)",
-                borderColor: "var(--border)",
-                color: "var(--terra)",
-              }}
-            >
-              <FeyLogo size={22} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1 text-xs font-semibold text-[var(--olive)]">
-                <span>Scholar Induction</span>
-                <span className="text-[var(--border)] font-bold">·</span>
-                <span className="font-medium text-[var(--text-dim)]">First Vocal Sprint</span>
-              </div>
-              <h2
-                className="font-serif font-bold text-xl sm:text-2xl mb-1.5 tracking-tight text-[var(--text)]"
-                style={{ fontFamily: "var(--font-serif), 'Lora', Georgia, serif" }}
-              >
-                Welcome, {profile.username || "Scholar"}!
-              </h2>
-              <p className="text-xs sm:text-sm leading-relaxed max-w-2xl text-[var(--text-dim)]">
-                Fey is designed to prove true understanding through voice. Select today&apos;s topic below, sketch your key points in 15 minutes, and articulate them simply under 90 seconds.
-              </p>
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      {/* ── Dashboard Tab Bar (Crisp Solid Border Segmented Control) ── */}
-      <motion.div variants={cardVariants} className="mb-6">
+      {/* ── Bold Editorial Mode Switcher (Compact Tactile Segmented Pill + Hairline Anchor) ── */}
+      <motion.div
+        variants={cardVariants}
+        className="mb-6 pb-4 border-b flex items-center justify-between gap-3 flex-wrap"
+        style={{ borderColor: "var(--border-dim)" }}
+      >
         <div
-          className="relative flex p-1.5 rounded-2xl border-[1.5px] bg-[var(--bg-input)]/60 gap-2"
+          role="tablist"
+          aria-label="Dashboard mode"
+          className="inline-flex w-full sm:w-auto items-center p-1 rounded-xl border-[1.5px] bg-[var(--bg-panel)] gap-1"
           style={{ borderColor: "var(--border)" }}
         >
-          {/* Tab 1: Daily Practice & Study */}
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "practice"}
             onClick={() => setActiveTab("practice")}
             className={cn(
-              "relative flex-1 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer select-none z-10",
+              "relative flex-1 sm:flex-initial px-4 sm:px-5 py-2 rounded-[9px] text-sm sm:text-[15px] tracking-tight transition-colors flex items-center justify-center gap-2 cursor-pointer select-none active:scale-[0.98]",
               activeTab === "practice"
-                ? "text-[var(--text)] font-bold"
-                : "text-[var(--text-mute)] hover:text-[var(--text)]"
+                ? "text-[var(--text)] font-extrabold"
+                : "text-[var(--text-dim)] font-bold hover:text-[var(--text)]"
             )}
           >
             {activeTab === "practice" && (
-              <motion.div
+              <motion.span
                 layoutId="active-dashboard-tab"
-                className="absolute inset-0 rounded-xl border-[1.5px]"
-                style={{
-                  background: "var(--bg-card)",
-                  borderColor: "var(--border)",
-                }}
-                transition={{ type: "spring", stiffness: 480, damping: 36 }}
+                className="absolute inset-0 rounded-[9px] bg-[var(--bg-card)] border shadow-[0_1px_2px_rgba(22,25,13,0.08)]"
+                style={{ borderColor: "var(--border)" }}
+                transition={{ type: "spring", stiffness: 460, damping: 34 }}
               />
             )}
-            <span className="relative z-10 flex items-center gap-1.5 sm:gap-2">
+            <span className="relative z-10 flex items-center gap-2">
               <BookOpen
                 size={16}
+                strokeWidth={activeTab === "practice" ? 2.4 : 2}
                 className={cn(
-                  "transition-transform duration-200 shrink-0",
-                  activeTab === "practice" ? "text-[var(--terra)] scale-110" : "opacity-60"
+                  "shrink-0 transition-colors",
+                  activeTab === "practice" ? "text-[var(--terra)]" : "text-[var(--text-dim)]"
                 )}
               />
-              <span>Daily Practice<span className="hidden sm:inline"> & Study</span></span>
+              <span>Daily Practice</span>
             </span>
           </button>
 
-          {/* Tab 2: The Parlor & Games */}
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "parlor"}
             onClick={() => setActiveTab("parlor")}
             className={cn(
-              "relative flex-1 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer select-none z-10",
+              "relative flex-1 sm:flex-initial px-4 sm:px-5 py-2 rounded-[9px] text-sm sm:text-[15px] tracking-tight transition-colors flex items-center justify-center gap-2 cursor-pointer select-none active:scale-[0.98]",
               activeTab === "parlor"
-                ? "text-[var(--text)] font-bold"
-                : "text-[var(--text-mute)] hover:text-[var(--text)]"
+                ? "text-[var(--text)] font-extrabold"
+                : "text-[var(--text-dim)] font-bold hover:text-[var(--text)]"
             )}
           >
             {activeTab === "parlor" && (
-              <motion.div
+              <motion.span
                 layoutId="active-dashboard-tab"
-                className="absolute inset-0 rounded-xl border-[1.5px]"
-                style={{
-                  background: "var(--bg-card)",
-                  borderColor: "var(--border)",
-                }}
-                transition={{ type: "spring", stiffness: 480, damping: 36 }}
+                className="absolute inset-0 rounded-[9px] bg-[var(--bg-card)] border shadow-[0_1px_2px_rgba(22,25,13,0.08)]"
+                style={{ borderColor: "var(--border)" }}
+                transition={{ type: "spring", stiffness: 460, damping: 34 }}
               />
             )}
-            <span className="relative z-10 flex items-center gap-1.5 sm:gap-2">
+            <span className="relative z-10 flex items-center gap-2">
               <Gamepad2
                 size={16}
+                strokeWidth={activeTab === "parlor" ? 2.4 : 2}
                 className={cn(
-                  "transition-transform duration-200 shrink-0",
-                  activeTab === "parlor" ? "text-[var(--gold)] scale-110" : "opacity-60"
+                  "shrink-0 transition-colors",
+                  activeTab === "parlor" ? "text-[var(--gold)]" : "text-[var(--text-dim)]"
                 )}
               />
-              <span>The Parlor<span className="hidden sm:inline"> & Games</span></span>
+              <span>The Parlor</span>
+              <span
+                className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded-md leading-none"
+                style={{
+                  background: activeTab === "parlor" ? "var(--gold)" : "var(--bg-input)",
+                  color: activeTab === "parlor" ? "#FFFFFF" : "var(--text-dim)",
+                }}
+              >
+                {activeParlorCount}
+              </span>
             </span>
           </button>
+        </div>
+
+        {/* Contextual right-side utility */}
+        <div className="hidden sm:flex items-center">
+          {activeTab === "parlor" ? (
+            <Link
+              href="/games"
+              className="text-xs font-mono font-bold flex items-center gap-1 text-[var(--gold)] hover:underline"
+            >
+              <span>Full Games Hub</span>
+              <ChevronRight size={13} />
+            </Link>
+          ) : (
+            <span className="text-xs font-mono font-medium text-[var(--text-mute)]">
+              15m Research · 90s Voice
+            </span>
+          )}
         </div>
       </motion.div>
 
       {/* ── Animated Tab Content Transition ── */}
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="popLayout">
         {activeTab === "parlor" ? (
           <motion.div
             key="parlor-tab-content"
@@ -955,38 +906,51 @@ export default function Dashboard() {
             exit="exit"
             className="space-y-6"
           >
-          <div
-            className="surface rounded-2xl p-6 border relative overflow-hidden"
-            style={{ borderColor: "var(--border-dim)" }}
-          >
-            <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center border border-[var(--border)] bg-[var(--bg-input)]/50 shrink-0">
-                  <Gamepad2 size={18} className="text-[var(--gold)]" />
+            {/* Clean non-nested 2x2 Parlor Game Grid */}
+            {renderParlorCards()}
+
+            {/* Parlor Activity Ledger (Real stats from user's game history) */}
+            <div
+              className="surface rounded-2xl p-4 sm:p-5 border-[1.5px]"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <div className="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Trophy size={15} className="text-[var(--gold)]" />
+                  <span className="font-serif font-bold text-sm sm:text-base text-[var(--text)]">
+                    Your Parlor Stats
+                  </span>
                 </div>
-                <div>
-                  <h3 className="font-serif font-bold text-lg sm:text-xl" style={{ color: "var(--text)" }}>
-                    The Scholar&apos;s Parlor
-                  </h3>
-                  <p className="text-xs sm:text-sm" style={{ color: "var(--text-dim)" }}>
-                    Party slide presentations, multiplayer word games, speed arithmetic, and cultural trivia.
-                  </p>
-                </div>
+                <Link
+                  href="/games"
+                  className="text-xs font-mono font-semibold text-[var(--olive)] hover:underline inline-flex items-center gap-1"
+                >
+                  <span>Explore All Games</span>
+                  <ChevronRight size={12} />
+                </Link>
               </div>
 
-              <Link
-                href="/games"
-                className="text-xs font-mono font-bold flex items-center gap-1 text-[var(--gold)] hover:underline"
-              >
-                <span>Full Games Hub ({activeParlorCount})</span>
-                <ChevronRight size={13} />
-              </Link>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)]">
+                  <div className="text-[11px] font-medium text-[var(--text-mute)] mb-1">Total Rounds</div>
+                  <div className="font-mono text-xl font-bold text-[var(--text)]">{totalParlorRounds}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)]">
+                  <div className="text-[11px] font-medium text-[var(--text-mute)] mb-1">Naija Trivia</div>
+                  <div className="font-mono text-xl font-bold text-[var(--olive)]">{triviaHistory.length}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)]">
+                  <div className="text-[11px] font-medium text-[var(--text-mute)] mb-1">Quant Duels</div>
+                  <div className="font-mono text-xl font-bold text-emerald-700">{mathleticsHistory.length}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)]">
+                  <div className="text-[11px] font-medium text-[var(--text-mute)] mb-1">Articulate</div>
+                  <div className="font-mono text-xl font-bold text-[var(--terra)]">{articulateHistory.length}</div>
+                </div>
+              </div>
             </div>
-
-            {renderParlorCards()}
-          </div>
-        </motion.div>
-      ) : (
+          </motion.div>
+        ) : (
         <motion.div
           key="practice-tab-content"
           variants={tabContentVariants}
@@ -994,6 +958,32 @@ export default function Dashboard() {
           animate="visible"
           exit="exit"
         >
+          {/* ── Day 0 Welcome Orientation Banner (Only inside Study tab for new scholars) ── */}
+          {sessions.length === 0 && (
+            <div
+              className="rounded-2xl p-4 sm:p-5 mb-5 border-[1.5px] bg-[var(--bg-card)] flex items-start gap-3.5"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border-[1.5px] mt-0.5"
+                style={{
+                  background: "var(--bg-panel)",
+                  borderColor: "var(--border)",
+                  color: "var(--terra)",
+                }}
+              >
+                <FeyLogo size={20} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-semibold text-[var(--olive)] mb-0.5">
+                  Welcome, {profile.username || "Scholar"} · First Vocal Sprint
+                </div>
+                <p className="text-xs sm:text-sm leading-relaxed text-[var(--text-dim)]">
+                  Pick today&apos;s topic below, sketch your key points in 15 minutes, and explain them simply in your own voice under 90 seconds.
+                </p>
+              </div>
+            </div>
+          )}
           {/* ── Top-of-Dashboard 7-Day Schedule Strip (Above the Hero Card!) ── */}
           {!activeSession && nextQueuedItem && !isScheduledForToday && (
             <motion.div
@@ -1103,21 +1093,8 @@ export default function Dashboard() {
         ) : (
           /* Suggested topic */
           <div>
-            {/* Active Workspace Structural Header */}
-            <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b" style={{ borderColor: "var(--border-dim)" }}>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[var(--terra)]" />
-                <span className="text-xs font-bold tracking-wider uppercase text-[var(--terra)] font-mono">
-                  Active Articulation Workspace
-                </span>
-              </div>
-              <div className="text-xs font-medium text-[var(--text-mute)] hidden sm:block">
-                15m Research · 90s Vocal Articulation
-              </div>
-            </div>
-
-            {/* Metadata and Unified Focus Trigger */}
-            <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+            {/* Unified Metadata + Focus + Difficulty Control Row */}
+            <div className="flex items-center justify-between gap-2.5 mb-5 pb-3.5 border-b flex-wrap" style={{ borderColor: "var(--border-dim)" }}>
               <div className="flex items-center gap-2 flex-wrap">
                 <span
                   className="tag font-bold font-mono text-xs px-2.5 py-1 inline-flex items-center gap-1.5"
@@ -1130,35 +1107,29 @@ export default function Dashboard() {
                   <CategoryIcon category={heroCat} size={13} />
                   <span>{heroCat}</span>
                 </span>
-                <span className="tag tag-olive font-mono text-xs px-2.5 py-1">
-                  {DIFFICULTY_LABELS[suggestedTopic.difficulty as Difficulty]?.icon ?? "I"}{" "}
-                  {suggestedTopic.difficulty}
-                </span>
                 <span className="tag tag-gold font-mono text-xs px-2.5 py-1">
                   +{DIFFICULTY_XP[suggestedTopic.difficulty as Difficulty] ?? 150} XP
                   {DIFFICULTY_BONUS_XP[suggestedTopic.difficulty as Difficulty] > 0 && (
                     <span className="ml-1 opacity-70">
-                      (+{DIFFICULTY_BONUS_XP[suggestedTopic.difficulty as Difficulty]} bonus)
+                      (+{DIFFICULTY_BONUS_XP[suggestedTopic.difficulty as Difficulty]})
                     </span>
                   )}
                 </span>
-              </div>
 
-              {/* Single, purposeful Focus selector pill */}
-              <div className="flex items-center gap-1.5">
+                {/* Single purposeful Focus selector pill */}
                 <button
                   type="button"
                   onClick={() => setShowFocusModal(true)}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-mono transition-all surface hover:border-[var(--olive-br)] hover:bg-[var(--bg-input)]/50 cursor-pointer border"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono transition-[border-color,background-color] duration-150 surface hover:border-[var(--olive-br)] hover:bg-[var(--bg-input)]/50 cursor-pointer border"
                   style={{
                     borderColor: focusCategory ? catColor : "var(--border)",
                     backgroundColor: focusCategory ? `${catColor}12` : undefined,
                   }}
                   title="Select or focus specific categories"
                 >
-                  <FeyLogo size={14} spinning={spinning} />
+                  <FeyLogo size={13} spinning={spinning} />
                   <span style={{ color: focusCategory ? catColor : "var(--text)" }}>
-                    {focusCategory ? `Focus: ${focusCategory}` : "All Disciplines"}
+                    {focusCategory ? focusCategory : "All Disciplines"}
                   </span>
                   <span className="text-[10px] opacity-60">▾</span>
                 </button>
@@ -1167,12 +1138,41 @@ export default function Dashboard() {
                   <button
                     type="button"
                     onClick={() => handleSelectFocus(null)}
-                    className="text-xs font-mono text-[var(--text-mute)] hover:text-[var(--terra)] transition-colors px-1"
+                    className="text-xs font-mono text-[var(--text-mute)] hover:text-[var(--terra)] transition-colors px-1 cursor-pointer"
                     title="Reset focus to all categories"
                   >
                     ✕
                   </button>
                 )}
+              </div>
+
+              {/* Compact inline Difficulty Mode Toggle */}
+              <div
+                className="inline-flex items-center p-0.5 rounded-lg border bg-[var(--bg-base)]"
+                style={{ borderColor: "var(--border-dim)" }}
+                role="group"
+                aria-label="Topic difficulty"
+              >
+                {(["Novice", "Scholar", "Expert"] as Difficulty[]).map((mode) => {
+                  const isActive = difficultyMode === mode;
+                  const meta = DIFFICULTY_LABELS[mode];
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => updateSettings({ difficultyMode: mode })}
+                      title={meta.description}
+                      className={cn(
+                        "px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer",
+                        isActive
+                          ? "bg-[var(--terra)] text-white"
+                          : "text-[var(--text-dim)] hover:text-[var(--text)]"
+                      )}
+                    >
+                      {meta.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1255,49 +1255,15 @@ export default function Dashboard() {
                 </div>
               )}
 
-            {/* ── Difficulty Mode Toggle ── */}
-            <div className="flex items-center gap-1.5 mb-4">
-              {(["Novice", "Scholar", "Expert"] as Difficulty[]).map((mode) => {
-                const isActive = difficultyMode === mode;
-                const meta = DIFFICULTY_LABELS[mode];
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => updateSettings({ difficultyMode: mode })}
-                    title={meta.description}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all border"
-                    style={{
-                      borderColor: isActive ? "var(--terra)" : "var(--border)",
-                      backgroundColor: isActive ? "var(--terra)" : "var(--bg-card)",
-                      color: isActive ? "#FFFFFF" : "var(--text-dim)",
-                    }}
-                  >
-                    <span>{meta.icon}</span>
-                    <span>{meta.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* The Question in classic editorial typography with subtle Fey spin state */}
-            {spinning ? (
-              <div className="py-6 my-2 flex items-center gap-3">
-                <div className="relative w-8 h-8 flex items-center justify-center shrink-0">
-                  <FeyLogo size={24} spinning={true} />
-                </div>
-                <div>
-                  <span className="font-mono text-xs uppercase tracking-widest text-[var(--gold)] font-bold animate-pulse block">
-                    Consulting Scholarship...
-                  </span>
-                  <span className="text-xs text-[var(--text-mute)] font-serif italic">
-                    Selecting your daily articulation challenge
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <p
-                className="font-serif font-bold mb-3 tracking-tight text-[var(--text)] transition-all duration-300"
+            {/* The Question in classic editorial typography with instant keyed swap */}
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.p
+                key={suggestedTopic.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                className="font-serif font-bold mb-3 tracking-tight text-[var(--text)]"
                 style={{
                   fontSize: "clamp(1.5rem, 3.2vw, 2.25rem)",
                   lineHeight: 1.25,
@@ -1306,8 +1272,8 @@ export default function Dashboard() {
                 }}
               >
                 {suggestedTopic.text}
-              </p>
-            )}
+              </motion.p>
+            </AnimatePresence>
 
             {/* Feynman challenge prompt */}
             <p
@@ -1628,7 +1594,7 @@ export default function Dashboard() {
           <div className="flex items-center gap-2">
             <ScrollText size={16} className="text-[var(--olive)]" />
             <span className="font-serif font-bold text-sm sm:text-base text-[var(--text)]">
-              Daily Vows & Quests
+              Daily Quests
             </span>
             <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--bg-input)] text-[var(--text-dim)] border border-[var(--border-dim)]">
               Resets at midnight
@@ -1685,16 +1651,21 @@ export default function Dashboard() {
                   </span>
 
                   {isClaimed ? (
-                    <span className="text-xs font-bold text-[var(--olive-br)] flex items-center gap-1">
+                    <motion.span
+                      initial={{ opacity: 0, scale: 0.9, y: 3 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                      className="text-xs font-bold text-[var(--olive-br)] flex items-center gap-1"
+                    >
                       ✓ Claimed
-                    </span>
+                    </motion.span>
                   ) : isDone ? (
                     <button
                       type="button"
                       onClick={() => {
                         claimQuestXP(quest.id, quest.rewardXP);
                       }}
-                      className="px-2.5 py-1 rounded-md text-xs font-bold text-white transition-all shadow-none hover:opacity-90 cursor-pointer"
+                      className="px-2.5 py-1 rounded-md text-xs font-bold text-white transition-[opacity,transform] duration-150 shadow-none hover:opacity-90 active:scale-95 cursor-pointer"
                       style={{ background: "var(--gold)" }}
                     >
                       Claim +{quest.rewardXP} XP
@@ -1709,59 +1680,59 @@ export default function Dashboard() {
         </div>
       </motion.div>
 
-      {/* ── Consolidated Scholar Ledger ── */}
+      {/* ── Consolidated Study Stats ── */}
       <motion.div
         variants={cardVariants}
-        className="surface rounded-2xl p-4 md:p-5 mb-6 border-[1.5px]"
+        className="surface rounded-2xl p-4 sm:p-5 mb-6 border-[1.5px]"
         style={{ borderColor: "var(--border)" }}
       >
-        <div className="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-[var(--border)]">
-          <div className="px-4 py-2 text-left">
-            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1.5">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)] text-left">
+            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1">
               Completed Sprints
             </span>
             <span className="font-mono text-2xl font-bold" style={{ color: "var(--text)" }}>
               {sessions.length}
             </span>
-            <span className="text-xs text-[var(--text-mute)] block mt-0.5">
+            <span className="text-[11px] text-[var(--text-mute)] block mt-0.5">
               sessions recorded
             </span>
           </div>
 
-          <div className="px-4 py-2 text-left">
-            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1.5">
-              Deep Research
+          <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)] text-left">
+            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1">
+              Research Time
             </span>
             <span className="font-mono text-2xl font-bold" style={{ color: "var(--text)" }}>
               {totalResearchMin >= 60
                 ? `${Math.floor(totalResearchMin / 60)}h ${totalResearchMin % 60}m`
                 : `${totalResearchMin}m`}
             </span>
-            <span className="text-xs text-[var(--text-mute)] block mt-0.5">
-              reading & notes
+            <span className="text-[11px] text-[var(--text-mute)] block mt-0.5">
+              reading &amp; notes
             </span>
           </div>
 
-          <div className="px-4 py-2 text-left">
-            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1.5">
-              Vocal Synthesis
+          <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)] text-left">
+            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1">
+              Speaking Time
             </span>
             <span className="font-mono text-2xl font-bold" style={{ color: "var(--text)" }}>
               {Math.round(totalSpeakSec / 60)}m
             </span>
-            <span className="text-xs text-[var(--text-mute)] block mt-0.5">
+            <span className="text-[11px] text-[var(--text-mute)] block mt-0.5">
               spoken articulation
             </span>
           </div>
 
-          <div className="px-4 py-2 text-left">
-            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1.5">
-              Scholarly XP
+          <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)] text-left">
+            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1">
+              Total XP
             </span>
             <span className="font-mono text-2xl font-bold" style={{ color: "var(--gold)" }}>
               {profile.xp.toLocaleString()}
             </span>
-            <span className="text-xs text-[var(--text-mute)] block mt-0.5">
+            <span className="text-[11px] text-[var(--text-mute)] block mt-0.5">
               {level.title}
             </span>
           </div>
@@ -1779,7 +1750,7 @@ export default function Dashboard() {
             <Compass size={24} className="text-[var(--olive)] opacity-70" />
           </div>
           <h4 className="font-serif font-bold text-base mb-1" style={{ color: "var(--text)" }}>
-            Your Consistency Ledger & Heatmap
+            Your Activity Streak
           </h4>
           <p className="text-xs max-w-md mx-auto leading-relaxed" style={{ color: "var(--text-dim)" }}>
             Complete your first 90-second voice sprint above to activate your daily habit streak, light up your Constellation graph, and record your vocal progress.
@@ -1795,7 +1766,7 @@ export default function Dashboard() {
           >
             <div className="flex items-center justify-between mb-4">
               <span className="font-serif font-semibold text-sm" style={{ color: "var(--text)" }}>
-                Scholarly Consistency
+                Your Activity
               </span>
               <span className="text-xs font-mono font-medium" style={{ color: "var(--text-mute)" }}>
                 {activityDates.size} active {activityDates.size === 1 ? "day" : "days"}
@@ -1840,11 +1811,11 @@ export default function Dashboard() {
               </div>
               <div className="h-1.5 rounded-full overflow-hidden border border-[var(--border-dim)]" style={{ background: "var(--bg-input)" }}>
                 <motion.div
-                  className="h-full rounded-full"
+                  className="h-full w-full rounded-full origin-left"
                   style={{ background: "var(--gold)" }}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${progress}%` }}
-                  transition={{ type: "spring", stiffness: 100, damping: 15 }}
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: Math.max(0, Math.min(1, progress / 100)) }}
+                  transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
                 />
               </div>
               <div className="text-xs font-mono font-semibold mt-1.5" style={{ color: "var(--text-dim)" }}>{level.title}</div>
@@ -1943,7 +1914,7 @@ export default function Dashboard() {
         >
           <div className="flex items-center justify-between mb-4">
             <span className="font-serif font-semibold text-sm" style={{ color: "var(--text)" }}>
-              Scholarly Milestones
+              Achievements
             </span>
             <span className="text-xs font-mono font-medium" style={{ color: "var(--text-mute)" }}>
               {profile.unlockedAchievements.length}/{ACHIEVEMENTS.length}
@@ -2005,7 +1976,10 @@ export default function Dashboard() {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveTab("parlor")}
+                onClick={() => {
+                  setActiveTab("parlor");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
                 className="btn-terra !text-xs !py-2 !px-3.5 flex items-center gap-1 cursor-pointer font-mono"
               >
                 <span>Enter The Parlor</span>

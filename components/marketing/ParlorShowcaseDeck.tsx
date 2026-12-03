@@ -344,7 +344,7 @@ export default function ParlorShowcaseDeck() {
 
       {/* ── The Slideshow Card with Real In-App Preview ── */}
       <div
-        className="relative overflow-hidden w-full min-w-0"
+        className="relative overflow-hidden w-full min-w-0 touch-pan-y"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >

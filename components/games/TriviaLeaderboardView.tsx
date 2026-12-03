@@ -237,7 +237,7 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
                     className="text-[10px] px-2.5 py-0.5 rounded-full font-mono font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer flex items-center gap-1"
                     title="Link free account to track your daily streak & ranking across devices"
                   >
-                    <Flame size={11} className="text-amber-500 animate-pulse" /> Track Streak →
+                    <Flame size={11} className="text-amber-500" /> Track Streak →
                   </button>
                 )}
               </div>
@@ -253,7 +253,7 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
               <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-mute)] block">
                 Trivia XP
               </span>
-              <span className="font-space font-extrabold text-lg text-[#008751] flex items-center gap-1">
+              <span className="font-space font-extrabold tabular-nums text-lg text-[#008751] flex items-center gap-1">
                 <Zap size={14} className="text-emerald-600 dark:text-emerald-400" />
                 <span>{userEntry.triviaXP}</span>
               </span>
@@ -262,7 +262,7 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
               <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-mute)] block">
                 Total Games
               </span>
-              <span className="font-space font-extrabold text-lg" style={{ color: "var(--text)" }}>
+              <span className="font-space font-extrabold tabular-nums text-lg" style={{ color: "var(--text)" }}>
                 {userEntry.gamesPlayed}
               </span>
             </div>
@@ -271,7 +271,7 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-mute)] block">
                   League Drops
                 </span>
-                <span className="font-space font-extrabold text-lg text-[var(--terra)] flex items-center gap-1">
+                <span className="font-space font-extrabold tabular-nums text-lg text-[var(--terra)] flex items-center gap-1">
                   <Trophy size={14} />
                   <span>{userEntry.leagueDrops}</span>
                 </span>
@@ -281,7 +281,7 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
               <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-mute)] block">
                 High Run
               </span>
-              <span className="font-space font-extrabold text-lg text-[var(--gold)]">
+              <span className="font-space font-extrabold tabular-nums text-lg text-[var(--gold)]">
                 {userEntry.bestPct > 0 ? `${userEntry.bestPct}%` : "—"}
               </span>
             </div>

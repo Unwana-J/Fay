@@ -23,6 +23,8 @@ export default function GamesHub() {
       bgEmoji2: "💬",
       href: "/play",
       color: "var(--terra)",
+      accentBg: "rgba(122, 28, 46, 0.12)",
+      accentBorder: "rgba(122, 28, 46, 0.28)",
       tags: ["Multiplayer", "Word Game", "Party"],
       isNew: false,
       enabled: (features?.enableOnlineArticulate ?? true) || (features?.enablePassThePhone ?? true),
@@ -36,6 +38,8 @@ export default function GamesHub() {
       bgEmoji2: "🥁",
       href: "/games/trivia",
       color: "var(--olive)",
+      accentBg: "rgba(68, 78, 44, 0.12)",
+      accentBorder: "rgba(68, 78, 44, 0.28)",
       tags: ["Trivia", "Culture", "Knowledge"],
       isNew: true,
       enabled: features?.enableTrivia ?? true,
@@ -49,6 +53,8 @@ export default function GamesHub() {
       bgEmoji2: "📊",
       href: "/podium",
       color: "var(--gold)",
+      accentBg: "rgba(166, 124, 30, 0.12)",
+      accentBorder: "rgba(166, 124, 30, 0.28)",
       tags: ["Party", "Presentation", "Hot Takes"],
       isNew: true,
       enabled: features?.enablePodium ?? true,
@@ -61,7 +67,9 @@ export default function GamesHub() {
       bgEmoji1: "⚡",
       bgEmoji2: "🎲",
       href: "/games/mathletics",
-      color: "var(--olive)",
+      color: "rgb(45, 106, 79)",
+      accentBg: "rgba(45, 106, 79, 0.12)",
+      accentBorder: "rgba(45, 106, 79, 0.28)",
       tags: ["Mental Math", "Logic", "Speed Duel"],
       isNew: true,
       enabled: features?.enableMathletics ?? true,
@@ -70,9 +78,9 @@ export default function GamesHub() {
   const games = allGames.filter((g) => g.enabled);
 
   return (
-    <div className="min-h-screen p-4 sm:p-8 max-w-5xl mx-auto">
+    <div className="min-h-dvh p-4 sm:p-8 max-w-5xl mx-auto">
       <div className="mb-8">
-        <h1 className="font-space text-4xl font-bold mb-2" style={{ color: "var(--text)" }}>Games &amp; Arenas</h1>
+        <h1 className="font-serif text-3xl sm:text-4xl font-bold mb-2 tracking-tight" style={{ color: "var(--text)" }}>Games &amp; Arenas</h1>
         <p style={{ color: "var(--text-dim)" }}>Take a break, challenge friends, or compete in daily tournament drops.</p>
       </div>
 
@@ -90,31 +98,31 @@ export default function GamesHub() {
         {games.map((game, i) => (
           <Link key={game.id} href={game.href}>
             <motion.div
-              initial={{ opacity: 0, y: 15 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1 }}
+              transition={{ delay: i * 0.04, duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
               whileHover="hover"
-              whileTap={{ scale: 0.98 }}
-              className="relative h-full rounded-[1.75rem] sm:rounded-[2rem] p-5 sm:p-8 flex flex-col surface border transition-shadow hover:shadow-lg cursor-pointer overflow-hidden group touch-manipulation select-none active:scale-[0.98]"
+              whileTap={{ scale: 0.985 }}
+              className="relative h-full rounded-[1.75rem] sm:rounded-[2rem] p-5 sm:p-8 flex flex-col surface border transition-[box-shadow,border-color] duration-150 hover:shadow-lg cursor-pointer overflow-hidden group touch-manipulation select-none"
             >
               {/* Illustration Area */}
               <div className="absolute right-0 top-0 bottom-0 w-1/2 overflow-hidden rounded-r-[1.75rem] sm:rounded-r-[2rem] pointer-events-none">
                 <div 
-                  className="absolute -right-12 -top-12 w-64 h-64 rounded-full blur-3xl opacity-15 transition-opacity group-hover:opacity-30" 
+                  className="absolute -right-12 -top-12 w-64 h-64 rounded-full blur-xl opacity-15 transition-opacity duration-200 group-hover:opacity-30" 
                   style={{ backgroundColor: game.color }} 
                 />
                 
                 <motion.div 
                   className="absolute right-4 sm:right-6 top-12 sm:top-16 text-6xl sm:text-7xl drop-shadow-2xl z-10"
                   variants={{
-                    hover: { scale: 1.15, rotate: [0, -8, 8, -4, 4, 0], transition: { duration: 0.6 } }
+                    hover: { scale: 1.15, rotate: [0, -8, 8, -4, 4, 0], transition: { duration: 0.55 } }
                   }}
                 >
                   {game.mainEmoji}
                 </motion.div>
                 
                 <motion.div 
-                  className="absolute right-20 sm:right-28 top-4 sm:top-6 text-3xl sm:text-4xl opacity-50 drop-shadow-md blur-[1px]"
+                  className="absolute right-20 sm:right-28 top-4 sm:top-6 text-3xl sm:text-4xl opacity-50 drop-shadow-md blur-[0.5px]"
                   animate={{ y: [0, -10, 0], rotate: [0, 5, 0] }}
                   transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
                 >
@@ -134,7 +142,7 @@ export default function GamesHub() {
               <div className="flex justify-between items-start mb-6 sm:mb-12 relative z-10">
                 <div 
                   className="w-10 h-10 rounded-2xl flex items-center justify-center shadow-sm text-xl border"
-                  style={{ backgroundColor: `${game.color}15`, color: game.color, borderColor: `${game.color}30` }}
+                  style={{ backgroundColor: game.accentBg, color: game.color, borderColor: game.accentBorder }}
                 >
                   {game.mainEmoji}
                 </div>
@@ -147,7 +155,7 @@ export default function GamesHub() {
 
               {/* Text Content */}
               <div className="flex-1 relative z-10 w-[70%] sm:w-[65%]">
-                <h2 className="font-space text-2xl sm:text-3xl font-extrabold mb-2 sm:mb-3 tracking-tight" style={{ color: "var(--text)" }}>
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold mb-2 sm:mb-3 tracking-tight" style={{ color: "var(--text)" }}>
                   {game.title}
                 </h2>
                 <p className="text-xs sm:text-sm leading-relaxed mb-6 sm:mb-8" style={{ color: "var(--text-dim)" }}>
@@ -162,13 +170,13 @@ export default function GamesHub() {
                     <span 
                       key={tag} 
                       className="text-[10px] font-bold tracking-wide uppercase px-2.5 py-1.5 rounded-lg border"
-                      style={{ backgroundColor: "var(--bg)", borderColor: "var(--border-dim)", color: "var(--text-mute)" }}
+                      style={{ backgroundColor: "var(--bg-base)", borderColor: "var(--border-dim)", color: "var(--text-dim)" }}
                     >
                       {tag}
                     </span>
                   ))}
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[var(--text)] text-[var(--bg)] flex items-center justify-center shadow-md group-hover:scale-110 transition-transform shrink-0">
+                <div className="w-10 h-10 rounded-full bg-[var(--text)] text-[var(--bg-card)] flex items-center justify-center shadow-md group-hover:scale-105 transition-transform shrink-0">
                   <ChevronRight size={16} strokeWidth={3} />
                 </div>
               </div>

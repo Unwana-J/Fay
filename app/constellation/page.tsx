@@ -1107,7 +1107,7 @@ function SolarCoreNode({
       {/* Engraved Astrolabe Compass Dial Ring */}
       <svg
         viewBox="0 0 128 128"
-        className="absolute inset-0 w-full h-full pointer-events-none transition-transform duration-700 group-hover:rotate-12"
+        className="absolute inset-0 w-full h-full pointer-events-none transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:rotate-12"
       >
         {/* Outer fine brass ring */}
         <circle
@@ -1183,7 +1183,7 @@ function SolarCoreNode({
       </div>
 
       {/* Hover Tooltip */}
-      <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2.5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-30">
+      <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2.5 origin-top opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-30">
         <div
           className="rounded-xl px-3.5 py-2 text-center whitespace-nowrap surface-raised shadow-md"
           style={{ color: "var(--text)" }}
@@ -1223,7 +1223,7 @@ function SunBodyNode({
       {/* Engraved Fine-Line Sunburst Etching */}
       <svg
         viewBox="0 0 100 100"
-        className="absolute inset-0 w-full h-full pointer-events-none transition-transform duration-500 group-hover:rotate-45"
+        className="absolute inset-0 w-full h-full pointer-events-none transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:rotate-45"
       >
         <circle
           cx="50"
@@ -1258,7 +1258,7 @@ function SunBodyNode({
       {/* Crisp Editorial Sun Medallion */}
       <div
         className={cn(
-          "relative z-10 rounded-full flex flex-col items-center justify-center transition-all duration-200 group-hover:scale-108",
+          "relative z-10 rounded-full flex flex-col items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-108",
           isSelected && "ring-3 ring-[var(--terra)] ring-offset-2 ring-offset-[var(--bg-base)]"
         )}
         style={{
@@ -1306,7 +1306,7 @@ function SunBodyNode({
       )}
 
       {/* Rich Hover / Tap Tooltip */}
-      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-40">
+      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 origin-bottom opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-40">
         <div
           className="rounded-xl px-3 py-2 text-xs w-56 surface-raised shadow-md"
           style={{ color: "var(--text)" }}
@@ -1361,7 +1361,7 @@ function MoonBodyNode({
       {/* High-Contrast Engraved Lunar Medallion */}
       <div
         className={cn(
-          "relative z-10 rounded-full flex flex-col items-center justify-center transition-all duration-200 group-hover:scale-108 overflow-hidden",
+          "relative z-10 rounded-full flex flex-col items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-108 overflow-hidden",
           isSelected && "ring-3 ring-[var(--olive)] ring-offset-2 ring-offset-[var(--bg-base)]"
         )}
         style={{
@@ -1414,7 +1414,7 @@ function MoonBodyNode({
       )}
 
       {/* Hover Card */}
-      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-40">
+      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 origin-bottom opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-40">
         <div
           className="rounded-xl px-3 py-2 text-xs w-56 surface-raised shadow-md"
           style={{ color: "var(--text)" }}
@@ -1542,7 +1542,7 @@ function StarBodyNode({
       )}
 
       {/* Hover Card */}
-      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-40">
+      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 origin-bottom opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-40">
         <div
           className="rounded-xl px-3 py-2 text-xs w-56 surface-raised shadow-md"
           style={{ color: "var(--text)" }}
@@ -3545,7 +3545,7 @@ export default function ConstellationPage() {
   }, [selectedItem, displayBodies, activeDataset]);
 
   return (
-    <div className="h-[calc(100dvh-3.5rem)] md:h-screen flex flex-col overflow-hidden">
+    <div className="h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom,0px))] md:h-dvh flex flex-col overflow-hidden">
       <style
         dangerouslySetInnerHTML={{
           __html: `
@@ -3555,6 +3555,13 @@ export default function ConstellationPage() {
         @keyframes spinSlow {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .react-flow__edge-path,
+          [style*="edgePulse"],
+          [style*="spinSlow"] {
+            animation: none !important;
+          }
         }
       `,
         }}
@@ -3601,7 +3608,7 @@ export default function ConstellationPage() {
             <button
               type="button"
               onClick={handleSimulateOrbitAnimation}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-space font-bold flex items-center gap-1.5 border transition-all cursor-pointer bg-[var(--bg-card)] text-[var(--gold)] border-[var(--gold)]/50 hover:border-[var(--gold)] shadow-2xs"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-space font-bold flex items-center gap-1.5 border transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer bg-[var(--bg-card)] text-[var(--gold)] border-[var(--gold)]/50 hover:border-[var(--gold)] shadow-2xs"
               title="See the animation that plays when you finish a game or speaking session"
             >
               <Compass size={13} />
@@ -3616,7 +3623,7 @@ export default function ConstellationPage() {
                 setManualPreviewToggle(!isPreviewMode);
               }}
               className={cn(
-                "px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-space font-bold flex items-center gap-1.5 border transition-all cursor-pointer",
+                "px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-space font-bold flex items-center gap-1.5 border transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer",
                 isPreviewMode
                   ? "bg-[var(--olive)] text-[#FDFCFA] border-[var(--olive)]"
                   : "bg-[var(--bg-card)] text-[var(--text)] border-[var(--border)] hover:border-[var(--olive)]"
@@ -3698,7 +3705,7 @@ export default function ConstellationPage() {
                 type="button"
                 onClick={() => setFilterKind(tab.id)}
                 className={cn(
-                  "px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-space font-bold flex items-center gap-1.5 border transition-all cursor-pointer shrink-0",
+                  "px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-space font-bold flex items-center gap-1.5 border transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer shrink-0",
                   active
                     ? "bg-[var(--bg-card)] border-[var(--olive)] text-[var(--text)] ring-1 ring-[var(--olive)] shadow-2xs"
                     : "bg-[var(--bg-card)]/80 border-[var(--border-dim)] text-[var(--text-dim)] hover:text-[var(--text)]"
@@ -3724,7 +3731,7 @@ export default function ConstellationPage() {
                 setIsGroupedView((v) => !v);
               }}
               className={cn(
-                "px-2.5 py-1 rounded-xl text-[11px] font-space font-bold border transition-all flex items-center gap-1.5 cursor-pointer shrink-0",
+                "px-2.5 py-1 rounded-xl text-[11px] font-space font-bold border transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.97] flex items-center gap-1.5 cursor-pointer shrink-0",
                 isGroupedView
                   ? "bg-[var(--olive)]/12 border-[var(--olive)] text-[var(--olive-text)]"
                   : "bg-[var(--bg-card)] border-[var(--border-dim)] text-[var(--text-dim)] hover:text-[var(--text)]"

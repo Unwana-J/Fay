@@ -572,8 +572,11 @@ export default function NoteContent({
 
         {/* ── Floating Highlight-to-Tweet / Quote Tooltip (Substack/Medium Style) ── */}
         {selectionPosition && selectedText && (
-          <div
-            className="fixed z-50 transform -translate-x-1/2 -translate-y-full flex items-center gap-1.5 p-1.5 rounded-xl shadow-2xl border backdrop-blur-md transition-all animate-in fade-in zoom-in-95"
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
+            className="fixed z-50 -translate-x-1/2 -translate-y-full origin-bottom flex items-center gap-1.5 p-1.5 rounded-xl shadow-2xl border backdrop-blur-md"
             style={{
               left: `${selectionPosition.x}px`,
               top: `${selectionPosition.y}px`,
@@ -584,7 +587,7 @@ export default function NoteContent({
           >
             <button
               onClick={handleShareSelectedQuoteTwitter}
-              className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-opacity"
+              className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer hover:opacity-90 active:scale-95 transition-[opacity,transform] duration-150"
               style={{ background: "#000", color: "#fff" }}
               title="Post this quote to X"
             >
@@ -592,22 +595,22 @@ export default function NoteContent({
             </button>
             <button
               onClick={handleShareSelectedQuoteWhatsApp}
-              className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-opacity"
+              className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer hover:opacity-90 active:scale-95 transition-[opacity,transform] duration-150"
               style={{ background: "#25D366", color: "#fff" }}
               title="Share this quote to WhatsApp"
             >
-              <span>💬 WhatsApp</span>
+              <span>WhatsApp</span>
             </button>
             <button
               onClick={handleCopySelectedQuote}
-              className="px-2.5 py-1 rounded-lg text-xs font-mono border hover:bg-black/5 flex items-center gap-1 cursor-pointer transition-colors"
+              className="px-2.5 py-1 rounded-lg text-xs font-mono border hover:bg-black/5 active:scale-95 flex items-center gap-1 cursor-pointer transition-[background-color,transform] duration-150"
               style={{ borderColor: "var(--border-dim)", color: "var(--text)" }}
               title="Copy quote snippet"
             >
               {copiedQuote ? <Check size={11} className="text-[var(--olive)]" /> : null}
               <span>{copiedQuote ? "Copied!" : "Copy"}</span>
             </button>
-          </div>
+          </motion.div>
         )}
 
         {/* ── High-Converting Viral Onboarding CTA Banner ── */}

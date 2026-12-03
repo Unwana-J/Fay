@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { X, Check, Compass, Sparkles, Layers, ArrowRight } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { CATEGORY_COLORS, CATEGORY_ICONS, TOPIC_BANK } from "@/lib/topics";
+import { SPRING_MODAL } from "@/lib/motion";
 import FeyLogo from "@/components/ui/FeyLogo";
 import CategoryIcon from "@/components/ui/CategoryIcon";
 
@@ -23,8 +24,6 @@ export default function FocusCategoryModal({
 }: FocusCategoryModalProps) {
   const router = useRouter();
   const { settings, customTopics } = useAppStore();
-
-  if (!isOpen) return null;
 
   const allTopics = [...TOPIC_BANK, ...customTopics];
 
@@ -53,21 +52,26 @@ export default function FocusCategoryModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 surface-modal backdrop-blur-md overflow-y-auto overscroll-contain">
+      {isOpen && (
+      <motion.div
+        key="focus-category-modal"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.15 }}
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 surface-modal backdrop-blur-md overflow-y-auto overscroll-contain"
+      >
         {/* Backdrop click */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+        <div
           onClick={onClose}
           className="absolute inset-0 bg-black/40"
         />
 
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
+          initial={{ opacity: 0, scale: 0.95, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          transition={{ type: "spring", stiffness: 320, damping: 26 }}
+          exit={{ opacity: 0, scale: 0.96, y: 8 }}
+          transition={SPRING_MODAL}
           className="w-full max-w-2xl rounded-2xl p-5 sm:p-7 surface-raised shadow-2xl relative border my-auto max-h-[calc(100dvh-1.5rem)] overflow-y-auto z-10"
           style={{ borderColor: "var(--border)", background: "var(--bg-card)" }}
         >
@@ -283,7 +287,8 @@ export default function FocusCategoryModal({
             </div>
           </div>
         </motion.div>
-      </div>
+      </motion.div>
+      )}
     </AnimatePresence>
   );
 }

@@ -58,7 +58,7 @@ export default function TriviaHistoryView({ onPlayDeck, onNewGame }: TriviaHisto
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-mute)] block mb-1">
             Games Played
           </span>
-          <div className="font-space font-extrabold text-2xl" style={{ color: "var(--text)" }}>
+          <div className="font-space font-extrabold tabular-nums text-2xl" style={{ color: "var(--text)" }}>
             {totalGames}
           </div>
         </div>
@@ -66,7 +66,7 @@ export default function TriviaHistoryView({ onPlayDeck, onNewGame }: TriviaHisto
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-mute)] block mb-1">
             Best Accuracy
           </span>
-          <div className="font-space font-extrabold text-2xl text-[var(--gold)]">
+          <div className="font-space font-extrabold tabular-nums text-2xl text-[var(--gold)]">
             {totalGames > 0 ? `${bestPct}%` : "—"}
           </div>
         </div>
@@ -74,7 +74,7 @@ export default function TriviaHistoryView({ onPlayDeck, onNewGame }: TriviaHisto
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-mute)] block mb-1">
             Questions Explored
           </span>
-          <div className="font-space font-extrabold text-2xl" style={{ color: "var(--olive)" }}>
+          <div className="font-space font-extrabold tabular-nums text-2xl" style={{ color: "var(--olive)" }}>
             {totalQuestions}
           </div>
         </div>
@@ -82,7 +82,7 @@ export default function TriviaHistoryView({ onPlayDeck, onNewGame }: TriviaHisto
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-mute)] block mb-1">
             Trivia XP Won
           </span>
-          <div className="font-space font-extrabold text-2xl text-[#008751] flex items-center gap-1">
+          <div className="font-space font-extrabold tabular-nums text-2xl text-[#008751] flex items-center gap-1">
             <Zap size={18} /> {totalXP}
           </div>
         </div>

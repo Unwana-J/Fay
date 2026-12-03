@@ -105,7 +105,7 @@ export default function LandingPageView({
 }) {
   return (
     <div
-      className="min-h-screen w-full overflow-x-hidden"
+      className="min-h-svh w-full overflow-x-hidden"
       style={{ background: "var(--bg-base)", color: "var(--text)" }}
     >
       <JsonLd data={faqJsonLd()} />
@@ -113,7 +113,7 @@ export default function LandingPageView({
 
       {/* ── Top Bar ── */}
       <nav
-        className="sticky top-0 z-30 backdrop-blur-md border-b"
+        className="sticky top-0 z-30 backdrop-blur-md border-b pt-[env(safe-area-inset-top)]"
         style={{ background: "rgba(244,239,230,0.92)", borderColor: "var(--border-dim)" }}
         aria-label="Main"
       >

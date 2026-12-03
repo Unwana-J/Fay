@@ -41,15 +41,16 @@ export default function FloatingFeedbackWidget() {
     <>
       {/* ── High-Visibility Floating Scholar Pill (Desktop Bottom-Right; Mobile uses Top Header Bar) ── */}
       <div className="hidden md:block fixed bottom-5 right-5 z-40 select-none">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="popLayout">
           {hasSubmittedRecently ? (
             /* User already submitted within 30 days: Feedback trigger leaves the screen, only discreet Safety pill remains */
             <motion.div
               key="safety-only"
-              initial={{ opacity: 0, scale: 0.9, y: 10 }}
+              initial={{ opacity: 0, scale: 0.94, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 10 }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-[0_4px_20px_rgba(30,34,17,0.14)] hover:shadow-[0_6px_24px_rgba(30,34,17,0.18)] transition-all backdrop-blur-md cursor-pointer group"
+              exit={{ opacity: 0, scale: 0.94, y: 4 }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+              className="origin-bottom-right flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-[0_4px_20px_rgba(30,34,17,0.14)] hover:shadow-[0_6px_24px_rgba(30,34,17,0.18)] transition-shadow backdrop-blur-md cursor-pointer group"
               style={{
                 background: "#FAF7F2",
                 borderColor: "rgba(68, 78, 44, 0.22)",
@@ -63,10 +64,11 @@ export default function FloatingFeedbackWidget() {
           ) : !minimized ? (
             <motion.div
               key="feedback-full"
-              initial={{ opacity: 0, scale: 0.9, y: 10 }}
+              initial={{ opacity: 0, scale: 0.94, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 10 }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-full border shadow-[0_4px_24px_rgba(30,34,17,0.16)] transition-all hover:shadow-[0_6px_28px_rgba(30,34,17,0.22)] backdrop-blur-md"
+              exit={{ opacity: 0, scale: 0.94, y: 4 }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+              className="origin-bottom-right flex items-center gap-1.5 px-3 py-2 rounded-full border shadow-[0_4px_24px_rgba(30,34,17,0.16)] transition-shadow hover:shadow-[0_6px_28px_rgba(30,34,17,0.22)] backdrop-blur-md"
               style={{
                 background: "#FAF7F2", // Bright warm cream surface for unmistakable contrast
                 borderColor: "rgba(68, 78, 44, 0.22)",
@@ -119,12 +121,13 @@ export default function FloatingFeedbackWidget() {
             /* Minimized Icon Trigger (High Contrast & Visible) */
             <motion.button
               key="feedback-minimized"
-              initial={{ opacity: 0, scale: 0.8 }}
+              initial={{ opacity: 0, scale: 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
+              exit={{ opacity: 0, scale: 0.92 }}
+              transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
               type="button"
               onClick={() => setMinimized(false)}
-              className="flex items-center gap-2 px-3 py-2 rounded-full border shadow-[0_4px_20px_rgba(0,0,0,0.14)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              className="origin-bottom-right flex items-center gap-2 px-3 py-2 rounded-full border shadow-[0_4px_20px_rgba(0,0,0,0.14)] hover:scale-105 active:scale-95 transition-transform cursor-pointer"
               style={{
                 background: "#FAF7F2",
                 borderColor: "rgba(68, 78, 44, 0.25)",
@@ -140,19 +143,29 @@ export default function FloatingFeedbackWidget() {
       </div>
 
       {/* ── "You dey feel am?" Modal ── */}
-      <FeedbackModal
-        isOpen={isFeedbackPromptOpen}
-        onClose={closeFeedbackPrompt}
-        triggerActivity={feedbackTriggerActivity}
-      />
+      <AnimatePresence>
+        {isFeedbackPromptOpen && (
+          <FeedbackModal
+            key="feedback-modal"
+            isOpen={isFeedbackPromptOpen}
+            onClose={closeFeedbackPrompt}
+            triggerActivity={feedbackTriggerActivity}
+          />
+        )}
+      </AnimatePresence>
 
       {/* ── Safety Incident Report Modal ── */}
-      <SafetyReportModal
-        isOpen={isSafetyModalOpen}
-        onClose={closeSafetyModal}
-        initialRoomId={safetyModalContext?.roomId}
-        initialTargetUser={safetyModalContext?.targetUser}
-      />
+      <AnimatePresence>
+        {isSafetyModalOpen && (
+          <SafetyReportModal
+            key="safety-modal"
+            isOpen={isSafetyModalOpen}
+            onClose={closeSafetyModal}
+            initialRoomId={safetyModalContext?.roomId}
+            initialTargetUser={safetyModalContext?.targetUser}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

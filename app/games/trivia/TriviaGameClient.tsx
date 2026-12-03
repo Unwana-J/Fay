@@ -200,9 +200,9 @@ function SetupScreen({
   const currentTotalCount = filteredPool.length;
 
   return (
-    <div className="min-h-screen px-3 py-4 sm:p-8 max-w-2xl mx-auto flex flex-col justify-center">
+    <div className="min-h-dvh px-3 py-4 sm:p-8 max-w-2xl mx-auto flex flex-col justify-center">
       {/* Top Bar: Back Link & Action Header */}
-      <div className="flex items-center justify-between gap-2 mb-6">
+      <div className="flex items-center justify-between gap-2 mb-5">
         <Link
           href="/games"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)] hover:text-[var(--text)] transition-colors py-1.5 whitespace-nowrap shrink-0 group active:scale-95"
@@ -218,7 +218,7 @@ function SetupScreen({
             <button
               type="button"
               onClick={openClaimAccountPrompt}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-xl border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold font-space transition-all cursor-pointer whitespace-nowrap shadow-2xs active:scale-95 shrink-0"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-xl border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold font-space transition-[background-color,transform] duration-150 cursor-pointer whitespace-nowrap shadow-2xs active:scale-95 shrink-0"
               title="Link a free account to track your daily streak & ranking across devices"
             >
               <Flame size={13} className="text-amber-500 shrink-0" />
@@ -231,7 +231,7 @@ function SetupScreen({
             <button
               type="button"
               onClick={onOpenGuide}
-              className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-xl border border-[var(--border-dim)] bg-[var(--bg-card)] hover:bg-[var(--bg-panel)] text-[var(--text)] text-xs font-bold font-space transition-all cursor-pointer whitespace-nowrap shadow-2xs active:scale-95 shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-xl border border-[var(--border-dim)] bg-[var(--bg-card)] hover:bg-[var(--bg-panel)] text-[var(--text)] text-xs font-bold font-space transition-[background-color,transform] duration-150 cursor-pointer whitespace-nowrap shadow-2xs active:scale-95 shrink-0"
               title="How to Play Naija Trivia"
               aria-label="How to Play Naija Trivia"
             >
@@ -244,7 +244,7 @@ function SetupScreen({
           <button
             type="button"
             onClick={() => setShowNewGameModal(true)}
-            className="btn-terra inline-flex items-center gap-1.5 h-8 px-3 rounded-xl text-xs font-bold font-space transition-all cursor-pointer whitespace-nowrap shadow-xs hover:scale-[1.02] active:scale-95 shrink-0"
+            className="btn-terra !h-8 !py-0 !px-3 !rounded-xl !text-xs font-bold font-space whitespace-nowrap shrink-0"
             title="Create League, Challenge, or Solo Quiz"
           >
             <Plus size={13} strokeWidth={2.5} className="shrink-0" />
@@ -254,10 +254,10 @@ function SetupScreen({
       </div>
 
       {/* Hero Header */}
-      <div className="text-center mb-6">
-        <div className="text-5xl mb-2">🇳🇬</div>
+      <div className="text-center mb-5">
+        <div className="text-4xl sm:text-5xl mb-1.5">🇳🇬</div>
         <h1
-          className="font-space text-3xl sm:text-4xl font-extrabold tracking-tight mb-1"
+          className="font-serif text-3xl sm:text-4xl font-bold tracking-tight mb-1"
           style={{ color: "var(--text)" }}
         >
           Naija Trivia
@@ -269,20 +269,20 @@ function SetupScreen({
 
       {/* Navigation Tab Bar */}
       <div
-        className="grid gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-2xl bg-[var(--bg-input)] border mb-6 relative"
-        style={{ borderColor: "var(--border-dim)", gridTemplateColumns: `repeat(${visibleTabCount}, minmax(0, 1fr))` }}
+        className="grid gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-2xl bg-[var(--bg-panel)] border mb-5 relative"
+        style={{ borderColor: "var(--border)", gridTemplateColumns: `repeat(${visibleTabCount}, minmax(0, 1fr))` }}
       >
         <button
           onClick={() => onTabChange("solo")}
           className={cn(
             "relative py-2 sm:py-2.5 px-1 sm:px-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer truncate touch-manipulation select-none active:scale-[0.98] z-10",
-            activeTab === "solo" ? "text-[var(--text)]" : "text-[var(--text-mute)] hover:text-[var(--text)]"
+            activeTab === "solo" ? "text-[var(--text)] font-extrabold" : "text-[var(--text-dim)] hover:text-[var(--text)]"
           )}
         >
           {activeTab === "solo" && (
             <motion.div
               layoutId="activeTriviaTabPill"
-              transition={{ type: "spring", stiffness: 450, damping: 32 }}
+              transition={{ type: "spring", stiffness: 460, damping: 34 }}
               className="absolute inset-0 rounded-xl bg-[var(--bg-card)] shadow-xs border border-[var(--border-dim)] z-[-1]"
             />
           )}
@@ -296,13 +296,13 @@ function SetupScreen({
           onClick={() => onTabChange("league")}
           className={cn(
             "relative py-2 sm:py-2.5 px-1 sm:px-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer truncate touch-manipulation select-none active:scale-[0.98] z-10",
-            activeTab === "league" ? "text-[var(--text)]" : "text-[var(--text-mute)] hover:text-[var(--text)]"
+            activeTab === "league" ? "text-[var(--text)] font-extrabold" : "text-[var(--text-dim)] hover:text-[var(--text)]"
           )}
         >
           {activeTab === "league" && (
             <motion.div
               layoutId="activeTriviaTabPill"
-              transition={{ type: "spring", stiffness: 450, damping: 32 }}
+              transition={{ type: "spring", stiffness: 460, damping: 34 }}
               className="absolute inset-0 rounded-xl bg-[var(--bg-card)] shadow-xs border border-[var(--border-dim)] z-[-1]"
             />
           )}
@@ -316,13 +316,13 @@ function SetupScreen({
           onClick={() => onTabChange("challenge")}
           className={cn(
             "relative py-2 sm:py-2.5 px-1 sm:px-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer truncate touch-manipulation select-none active:scale-[0.98] z-10",
-            activeTab === "challenge" ? "text-[var(--text)]" : "text-[var(--text-mute)] hover:text-[var(--text)]"
+            activeTab === "challenge" ? "text-[var(--text)] font-extrabold" : "text-[var(--text-dim)] hover:text-[var(--text)]"
           )}
         >
           {activeTab === "challenge" && (
             <motion.div
               layoutId="activeTriviaTabPill"
-              transition={{ type: "spring", stiffness: 450, damping: 32 }}
+              transition={{ type: "spring", stiffness: 460, damping: 34 }}
               className="absolute inset-0 rounded-xl bg-[var(--bg-card)] shadow-xs border border-[var(--border-dim)] z-[-1]"
             />
           )}
@@ -340,13 +340,13 @@ function SetupScreen({
           onClick={() => onTabChange("leaderboard")}
           className={cn(
             "relative py-2 sm:py-2.5 px-1 sm:px-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer truncate touch-manipulation select-none active:scale-[0.98] z-10",
-            activeTab === "leaderboard" ? "text-[var(--text)]" : "text-[var(--text-mute)] hover:text-[var(--text)]"
+            activeTab === "leaderboard" ? "text-[var(--text)] font-extrabold" : "text-[var(--text-dim)] hover:text-[var(--text)]"
           )}
         >
           {activeTab === "leaderboard" && (
             <motion.div
               layoutId="activeTriviaTabPill"
-              transition={{ type: "spring", stiffness: 450, damping: 32 }}
+              transition={{ type: "spring", stiffness: 460, damping: 34 }}
               className="absolute inset-0 rounded-xl bg-[var(--bg-card)] shadow-xs border border-[var(--border-dim)] z-[-1]"
             />
           )}
@@ -360,13 +360,13 @@ function SetupScreen({
           onClick={() => onTabChange("history")}
           className={cn(
             "relative py-2 sm:py-2.5 px-1 sm:px-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer truncate touch-manipulation select-none active:scale-[0.98] z-10",
-            activeTab === "history" ? "text-[var(--text)]" : "text-[var(--text-mute)] hover:text-[var(--text)]"
+            activeTab === "history" ? "text-[var(--text)] font-extrabold" : "text-[var(--text-dim)] hover:text-[var(--text)]"
           )}
         >
           {activeTab === "history" && (
             <motion.div
               layoutId="activeTriviaTabPill"
-              transition={{ type: "spring", stiffness: 450, damping: 32 }}
+              transition={{ type: "spring", stiffness: 460, damping: 34 }}
               className="absolute inset-0 rounded-xl bg-[var(--bg-card)] shadow-xs border border-[var(--border-dim)] z-[-1]"
             />
           )}
@@ -376,6 +376,15 @@ function SetupScreen({
         </button>
       </div>
 
+      {/* Animated Tab Panels */}
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
+        >
       {/* Tab: Friendship Leagues */}
       {activeTab === "league" && enableLeagues && (
         <TriviaLeagueLounge />
@@ -596,7 +605,7 @@ function SetupScreen({
             </motion.div>
           ) : (
             <>
-              {/* Active Arenas, Leagues, Challenges & Parlor Games Showcase */}
+              {/* Active Arenas, Leagues & Challenges Showcase */}
               <ActiveArenasShowcase
                 onTabChange={onTabChange}
                 onStartChallenge={onStartChallenge}
@@ -605,118 +614,119 @@ function SetupScreen({
                   setChallengeCreateMode(true);
                   onTabChange("challenge");
                 }}
-                showParlorLinks={true}
+                showParlorLinks={false}
               />
 
-              {/* Bank Progress & Deduplication Tracker */}
-              <div className="surface rounded-2xl p-4 border mb-6 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[var(--olive)]/10 text-[var(--olive)] flex items-center justify-center font-space font-bold text-sm">
-                    <Target size={18} className="text-[var(--olive)]" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold flex items-center gap-2" style={{ color: "var(--text)" }}>
-                      <span>
-                        {currentSeenCount} of {currentTotalCount} questions explored
-                      </span>
-                      {difficulty !== "random" && (
-                        <span className="capitalize text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--bg-input)] border border-[var(--border-dim)] text-[var(--text-dim)]">
-                          {difficulty} mode
+              {/* Unified Compact Solo Quiz Setup Card */}
+              <div id="solo-quiz-config" className="surface rounded-2xl p-5 sm:p-6 border space-y-5 scroll-mt-6">
+                {/* Inline Question Bank Status */}
+                <div className="flex items-center justify-between gap-3 pb-4 border-b" style={{ borderColor: "var(--border-dim)" }}>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-[var(--olive)]/10 text-[var(--olive)] flex items-center justify-center shrink-0">
+                      <Target size={15} className="text-[var(--olive)]" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold flex items-center gap-2 flex-wrap" style={{ color: "var(--text)" }}>
+                        <span className="font-mono">
+                          {currentSeenCount}/{currentTotalCount} questions explored
                         </span>
-                      )}
-                    </div>
-                    <div className="text-[11px]" style={{ color: "var(--text-mute)" }}>
-                      {currentSeenCount >= currentTotalCount
-                        ? `You have explored all ${difficulty !== "random" ? difficulty : ""} questions! Next game will cycle fresh.`
-                        : "No repeats — you will only see fresh questions until the bank is exhausted."}
+                        {difficulty !== "random" && (
+                          <span className="capitalize text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--bg-input)] border border-[var(--border-dim)] text-[var(--text-dim)]">
+                            {difficulty}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] truncate" style={{ color: "var(--text-mute)" }}>
+                        {currentSeenCount >= currentTotalCount
+                          ? "All questions seen — next round cycles fresh."
+                          : "Fresh questions only until the bank is exhausted."}
+                      </div>
                     </div>
                   </div>
+                  {currentSeenCount > 0 && (
+                    <button
+                      onClick={onResetSeen}
+                      title="Reset question history to allow all questions again"
+                      className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-lg border hover:bg-[var(--bg-input)] transition-colors shrink-0 cursor-pointer"
+                      style={{ color: "var(--text-dim)", borderColor: "var(--border-dim)" }}
+                    >
+                      Reset
+                    </button>
+                  )}
                 </div>
-                {currentSeenCount > 0 && (
-                  <button
-                    onClick={onResetSeen}
-                    title="Reset question history to allow all questions again"
-                    className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-lg border hover:bg-[var(--bg-input)] transition-colors shrink-0 cursor-pointer"
-                    style={{ color: "var(--text-mute)", borderColor: "var(--border-dim)" }}
-                  >
-                    Reset History
-                  </button>
-                )}
-              </div>
 
-              <div className="space-y-6">
-                {/* Duration Selector */}
-                <div id="solo-quiz-config" className="surface rounded-2xl p-5 border scroll-mt-6">
+                {/* 1. Duration Selector */}
+                <div>
                   <p
-                    className="text-xs font-bold uppercase tracking-wider mb-3"
+                    className="text-[11px] font-bold uppercase tracking-wider mb-2.5 flex items-center gap-1.5"
                     style={{ color: "var(--text-mute)" }}
                   >
-                    <Clock size={10} className="inline mr-1.5" /> Game Duration
+                    <Clock size={11} /> Game Duration
                   </p>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-3 gap-2.5">
                     {DURATION_OPTIONS.map((opt) => (
                       <button
                         key={opt.minutes}
                         type="button"
                         onClick={() => setDuration(opt)}
                         className={cn(
-                          "rounded-xl p-4 text-center border-2 transition-all cursor-pointer",
+                          "rounded-xl p-3 text-center border-2 transition-[border-color,background-color,transform] duration-150 active:scale-[0.98] cursor-pointer",
                           duration.minutes === opt.minutes
-                            ? "border-[var(--terra)] bg-[var(--terra-bg)] shadow-xs"
+                            ? "border-[var(--terra)] bg-[var(--terra-bg)]"
                             : "border-[var(--border-dim)] hover:border-[var(--border)]"
                         )}
                       >
-                        <div className="w-10 h-10 rounded-xl mx-auto mb-2 flex items-center justify-center bg-[var(--bg-input)] border border-[var(--border-dim)] shadow-xs">
-                          <opt.icon size={20} className={opt.iconColor} strokeWidth={2.2} />
-                        </div>
-                        <div className="font-space font-bold text-sm" style={{ color: "var(--text)" }}>
-                          {opt.label}
+                        <div className="flex items-center justify-center gap-1.5 mb-0.5">
+                          <opt.icon size={15} className={opt.iconColor} strokeWidth={2.2} />
+                          <span className="font-space font-bold text-sm" style={{ color: "var(--text)" }}>
+                            {opt.label}
+                          </span>
                         </div>
                         <div
-                          className="text-[10px] font-semibold mt-1"
-                          style={{ color: "var(--text-mute)" }}
+                          className="text-[11px] font-mono font-medium"
+                          style={{ color: "var(--text-dim)" }}
                         >
-                          {opt.minutes} min · {QUESTION_COUNTS[opt.minutes]} Qs
+                          {opt.minutes}m · {QUESTION_COUNTS[opt.minutes]} Qs
                         </div>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                {/* Difficulty Mode Selector */}
-                <div className="surface rounded-2xl p-5 border">
-                  <div className="flex items-center justify-between mb-3">
+                {/* 2. Difficulty Mode Selector */}
+                <div>
+                  <div className="flex items-center justify-between mb-2.5">
                     <p
-                      className="text-xs font-bold uppercase tracking-wider"
+                      className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5"
                       style={{ color: "var(--text-mute)" }}
                     >
-                      <Zap size={10} className="inline mr-1.5" /> Difficulty Mode
+                      <Zap size={11} /> Difficulty
                     </p>
-                    <span className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider">
-                      {difficulty === "random" ? "Default · All Levels" : `Filtered: ${difficulty}`}
+                    <span className="text-[10px] font-mono font-semibold text-[var(--text-dim)] uppercase tracking-wider">
+                      {difficulty === "random" ? "All Levels" : difficulty}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {DIFFICULTY_OPTIONS.map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
                         onClick={() => setDifficulty(opt.id)}
                         className={cn(
-                          "rounded-xl p-3.5 text-center border-2 transition-all cursor-pointer",
+                          "rounded-xl p-2.5 text-center border-2 transition-[border-color,background-color,transform] duration-150 active:scale-[0.98] cursor-pointer",
                           difficulty === opt.id
-                            ? "border-[var(--gold)] bg-[var(--gold)]/10 shadow-xs"
+                            ? "border-[var(--gold)] bg-[var(--gold)]/10"
                             : "border-[var(--border-dim)] hover:border-[var(--border)]"
                         )}
                       >
-                        <div className="w-9 h-9 rounded-xl mx-auto mb-1.5 flex items-center justify-center bg-[var(--bg-input)] border border-[var(--border-dim)] shadow-xs">
-                          <opt.icon size={18} className={opt.iconColor} strokeWidth={2.2} />
-                        </div>
-                        <div className="font-space font-bold text-sm" style={{ color: "var(--text)" }}>
-                          {opt.label}
+                        <div className="flex items-center justify-center gap-1.5">
+                          <opt.icon size={14} className={opt.iconColor} strokeWidth={2.2} />
+                          <span className="font-space font-bold text-xs sm:text-sm" style={{ color: "var(--text)" }}>
+                            {opt.label}
+                          </span>
                         </div>
                         <div
-                          className="text-[10px] font-semibold mt-0.5"
+                          className="text-[10px] font-medium mt-0.5 truncate"
                           style={{ color: "var(--text-mute)" }}
                         >
                           {opt.desc}
@@ -726,32 +736,32 @@ function SetupScreen({
                   </div>
                 </div>
 
-                {/* Review Cadence Selector */}
-                <div className="surface rounded-2xl p-5 border">
+                {/* 3. When Answers Are Shown */}
+                <div>
                   <p
-                    className="text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-1.5"
+                    className="text-[11px] font-bold uppercase tracking-wider mb-2.5 flex items-center gap-1.5"
                     style={{ color: "var(--text-mute)" }}
                   >
-                    <BookOpen size={12} className="text-[var(--text-dim)]" />
+                    <BookOpen size={11} />
                     <span>When Answers Are Shown</span>
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => setMode("instant")}
                       className={cn(
-                        "rounded-xl p-4 text-left border-2 transition-all cursor-pointer",
+                        "rounded-xl p-3 text-left border-2 transition-[border-color,background-color,transform] duration-150 active:scale-[0.98] cursor-pointer",
                         mode === "instant"
-                          ? "border-[var(--olive)] bg-[var(--olive)]/5 shadow-xs"
+                          ? "border-[var(--olive)] bg-[var(--olive)]/8"
                           : "border-[var(--border-dim)] hover:border-[var(--border)]"
                       )}
                     >
-                      <div className="font-space font-bold text-sm flex items-center gap-1.5" style={{ color: "var(--text)" }}>
-                        <Zap size={15} className="text-amber-500" />
+                      <div className="font-space font-bold text-xs sm:text-sm flex items-center gap-1.5" style={{ color: "var(--text)" }}>
+                        <Zap size={14} className="text-amber-500" />
                         <span>Instant Feedback</span>
                       </div>
-                      <div className="text-xs mt-1" style={{ color: "var(--text-dim)" }}>
-                        See correct answers and explanations after every question.
+                      <div className="text-[11px] mt-0.5" style={{ color: "var(--text-dim)" }}>
+                        See answers and explanations after every question.
                       </div>
                     </button>
 
@@ -759,32 +769,36 @@ function SetupScreen({
                       type="button"
                       onClick={() => setMode("suspense")}
                       className={cn(
-                        "rounded-xl p-4 text-left border-2 transition-all cursor-pointer",
+                        "rounded-xl p-3 text-left border-2 transition-[border-color,background-color,transform] duration-150 active:scale-[0.98] cursor-pointer",
                         mode === "suspense"
-                          ? "border-[var(--olive)] bg-[var(--olive)]/5 shadow-xs"
+                          ? "border-[var(--olive)] bg-[var(--olive)]/8"
                           : "border-[var(--border-dim)] hover:border-[var(--border)]"
                       )}
                     >
-                      <div className="font-space font-bold text-sm flex items-center gap-1.5" style={{ color: "var(--text)" }}>
-                        <Clock size={15} className="text-[var(--terra)]" />
+                      <div className="font-space font-bold text-xs sm:text-sm flex items-center gap-1.5" style={{ color: "var(--text)" }}>
+                        <Clock size={14} className="text-[var(--terra)]" />
                         <span>Suspense Mode</span>
                       </div>
-                      <div className="text-xs mt-1" style={{ color: "var(--text-dim)" }}>
-                        Answer without interruptions; see all answers at the end.
+                      <div className="text-[11px] mt-0.5" style={{ color: "var(--text-dim)" }}>
+                        Answer straight through; see all answers at the end.
                       </div>
                     </button>
                   </div>
                 </div>
 
-                {/* Start Solo Button */}
-                <button
-                  onClick={() => onStartSolo(duration.minutes, mode, difficulty)}
-                  className="w-full py-4 rounded-2xl btn-terra font-space font-extrabold text-base flex items-center justify-center gap-2 cursor-pointer shadow-md hover:opacity-95 transition-opacity"
-                >
-                  <span>Start Solo Quiz</span>
-                  <ChevronRight size={18} />
-                </button>
+                {/* Primary CTA: Start Solo Quiz */}
+                <div className="pt-1">
+                  <button
+                    onClick={() => onStartSolo(duration.minutes, mode, difficulty)}
+                    className="w-full py-3.5 sm:py-4 rounded-2xl btn-terra font-space font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Start Solo Quiz</span>
+                    <ChevronRight size={17} />
+                  </button>
+                </div>
+              </div>
 
+              <div className="mt-4">
                 {/* Squad tournament callout */}
                 {enableChallenges && (
                 <div
@@ -813,6 +827,8 @@ function SetupScreen({
           )}
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
 
       {/* ── New Game Action Modal (+ Button Options: League, Challenge, Solo) ── */}
       <NewGameActionModal
@@ -868,8 +884,16 @@ function GameScreen({
       ? initialState.answers
       : Array(questions.length).fill(null)
   );
-  const [selected, setSelected] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  const [selected, setSelected] = useState<number | null>(() => {
+    const idx = initialState?.current ?? 0;
+    const val = initialState?.answers?.[idx];
+    return typeof val === "number" ? val : null;
+  });
+  const [revealed, setRevealed] = useState<boolean>(() => {
+    const idx = initialState?.current ?? 0;
+    const val = initialState?.answers?.[idx];
+    return reviewMode === "instant" && typeof val === "number";
+  });
   const [timeLeft, setTimeLeft] = useState(() => initialState?.timeLeft ?? totalSeconds);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -926,7 +950,9 @@ function GameScreen({
       const newAnswers = [...answers];
       newAnswers[current] = idx;
       setAnswers(newAnswers);
-      persistRun(newAnswers, Math.min(questions.length - 1, current + 1));
+      // Keep currentIndex on this question while reviewing its explanation in instant mode;
+      // advance() will persist the next index once the user moves on.
+      persistRun(newAnswers, reviewMode === "instant" ? current : Math.min(questions.length - 1, current + 1));
       if (reviewMode === "instant") {
         setRevealed(true);
       } else {
@@ -1006,25 +1032,25 @@ function GameScreen({
           </span>
         </div>
 
-        {/* Progress Bar */}
+        {/* Progress Bar (compositor-only scaleX) */}
         <div className="h-1.5 rounded-full overflow-hidden mb-5 sm:mb-8" style={{ background: "var(--bg-input)" }}>
           <motion.div
-            className="h-full rounded-full"
+            className="h-full w-full rounded-full origin-left"
             style={{ background: CATEGORY_COLORS[q.category] }}
-            animate={{ width: `${((current + 1) / questions.length) * 100}%` }}
-            transition={{ duration: 0.3 }}
+            animate={{ scaleX: Math.max(0, Math.min(1, (current + 1) / questions.length)) }}
+            transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
           />
         </div>
       </div>
 
       {/* Question & Options */}
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="popLayout">
         <motion.div
           key={current}
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -12 }}
-          transition={{ duration: 0.2 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
           className="sm:my-auto py-1 sm:py-4"
         >
           {/* Question Text */}
@@ -1045,7 +1071,7 @@ function GameScreen({
                 disabled={revealed || (reviewMode === "suspense" && selected !== null)}
                 onClick={() => handleSelect(idx)}
                 className={cn(
-                  "w-full text-left p-3.5 sm:p-5 rounded-2xl border-2 transition-all flex items-center gap-3.5 font-semibold text-sm cursor-pointer shadow-xs touch-manipulation select-none active:scale-[0.99]",
+                  "w-full text-left p-3.5 sm:p-5 rounded-2xl border-2 transition-[border-color,background-color,transform] duration-150 flex items-center gap-3.5 font-semibold text-sm cursor-pointer shadow-xs touch-manipulation select-none active:scale-[0.99]",
                   getOptionStyle(idx)
                 )}
                 style={{ color: "var(--text)" }}
@@ -1103,7 +1129,7 @@ function GameScreen({
             >
               <button
                 onClick={() => advance()}
-                className="w-full py-3.5 sm:py-4 rounded-2xl btn-terra font-space font-bold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-[0.98] transition-transform touch-manipulation select-none"
+                className="w-full py-3.5 sm:py-4 rounded-2xl btn-terra font-space font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>{isLast ? "Complete & View Results" : "Next Question"}</span>
                 <ChevronRight size={16} />
@@ -1254,7 +1280,7 @@ function ResultsScreen({
   const userTied = isVersus && correct === (challenger?.score || 0);
 
   return (
-    <div className="min-h-screen px-3 py-4 sm:p-8 max-w-2xl mx-auto">
+    <div className="min-h-dvh px-3 py-4 sm:p-8 max-w-2xl mx-auto">
       {/* Header */}
       <div className="text-center mb-6">
         <span className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--olive)] mb-1 block">
@@ -1633,11 +1659,11 @@ function ResultsScreen({
                   style={{ background: "var(--bg-input)" }}
                 >
                   <motion.div
-                    className="h-full rounded-full"
+                    className="h-full w-full rounded-full origin-left"
                     style={{ background: CATEGORY_COLORS[stat.category as TriviaCategory] }}
-                    initial={{ width: 0 }}
-                    animate={{ width: `${catPct}%` }}
-                    transition={{ duration: 0.8, delay: 0.2, ease: "easeOut" }}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: Math.max(0, Math.min(1, catPct / 100)) }}
+                    transition={{ duration: 0.28, delay: 0.08, ease: [0.23, 1, 0.32, 1] }}
                   />
                 </div>
               </div>
@@ -1791,6 +1817,8 @@ export default function TriviaGameClient({
   } | null>(null);
 
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [hasCheckedResume, setHasCheckedResume] = useState(false);
+  const [storeHydrated, setStoreHydrated] = useState(() => useAppStore.persist.hasHydrated());
   const [resumedGameState, setResumedGameState] = useState<{
     current: number;
     answers: (number | null)[];
@@ -1799,34 +1827,60 @@ export default function TriviaGameClient({
     startTime: number;
   } | null>(null);
 
+  useEffect(() => {
+    if (useAppStore.persist.hasHydrated()) {
+      setStoreHydrated(true);
+      return;
+    }
+    return useAppStore.persist.onFinishHydration(() => setStoreHydrated(true));
+  }, []);
+
   // Resume an in-progress Trivia round on hard refresh (never restarts Q1)
   useEffect(() => {
     const saved = loadPersistedAttempt<PersistedSoloAttempt>("fey_trivia_active_run");
-    if (!saved || !Array.isArray(saved.questionIds) || saved.questionIds.length === 0) return;
+    if (!saved || !Array.isArray(saved.questionIds) || saved.questionIds.length === 0) {
+      setHasCheckedResume(true);
+      return;
+    }
     const matched = getQuestionsByIds(saved.questionIds);
     if (matched.length !== saved.questionIds.length) {
       clearPersistedAttempt("fey_trivia_active_run");
+      setHasCheckedResume(true);
       return;
     }
     const savedAnswers = Array.isArray(saved.answers) && saved.answers.length === matched.length
       ? saved.answers
       : Array(matched.length).fill(null);
-    const nextUnanswered = savedAnswers.findIndex((a) => a === null);
     const remaining = computeWallClockRemaining(saved.startTime, saved.totalSeconds);
-    if (nextUnanswered === -1 || remaining <= 0) {
+    const targetIdx =
+      typeof saved.currentIndex === "number" && saved.currentIndex >= 0 && saved.currentIndex < matched.length
+        ? saved.currentIndex
+        : Math.max(0, savedAnswers.findIndex((a) => a === null));
+    const isTargetRevealed = (saved.reviewMode || "instant") === "instant" && typeof savedAnswers[targetIdx] === "number";
+
+    if (remaining <= 0 && !isTargetRevealed) {
+      // Timer expired while away: finalize and show the Results screen.
       clearPersistedAttempt("fey_trivia_active_run");
+      setQuestions(matched);
+      setReviewMode(saved.reviewMode || "instant");
+      setTotalSeconds(saved.totalSeconds);
+      setShowGuideModal(false);
+      setHasCheckedResume(true);
+      handleComplete(savedAnswers, 0, matched);
       return;
     }
     setQuestions(matched);
     setReviewMode(saved.reviewMode || "instant");
     setTotalSeconds(saved.totalSeconds);
     setResumedGameState({
-      current: nextUnanswered,
+      current: targetIdx,
       answers: savedAnswers,
-      timeLeft: remaining,
+      timeLeft: Math.max(1, remaining),
       roundSeed: saved.roundSeed,
       startTime: saved.startTime,
     });
+    setShowGuideModal(false);
+    setHasCheckedResume(true);
     setPhase("playing");
   }, []);
 
@@ -1837,11 +1891,13 @@ export default function TriviaGameClient({
 
   // Automatically display the How to Play guide for new users who have never played before
   useEffect(() => {
+    if (!hasCheckedResume || !storeHydrated || phase !== "setup") return;
     if (typeof window !== "undefined" && window.location.search.includes("preview=1")) return;
+    if (loadPersistedAttempt<PersistedSoloAttempt>("fey_trivia_active_run")) return;
     if (!hasSeenTriviaGuide && (!triviaHistory || triviaHistory.length === 0)) {
       setShowGuideModal(true);
     }
-  }, [hasSeenTriviaGuide, triviaHistory]);
+  }, [hasCheckedResume, storeHydrated, hasSeenTriviaGuide, triviaHistory, phase]);
 
   const handleCloseGuide = () => {
     dismissTriviaGuide();
@@ -2003,11 +2059,16 @@ export default function TriviaGameClient({
     }
   }
 
-  function handleComplete(finalAnswers: (number | null)[], timeLeft: number) {
+  function handleComplete(
+    finalAnswers: (number | null)[],
+    timeLeft: number,
+    overrideQuestions?: TriviaQuestion[]
+  ) {
     clearPersistedAttempt("fey_trivia_active_run");
     setResumedGameState(null);
-    const correct = finalAnswers.filter((a, i) => a !== null && isAnswerAccepted(questions[i], a)).length;
-    const total = questions.length;
+    const activeQuestions = overrideQuestions && overrideQuestions.length > 0 ? overrideQuestions : questions;
+    const correct = finalAnswers.filter((a, i) => a !== null && activeQuestions[i] && isAnswerAccepted(activeQuestions[i], a)).length;
+    const total = activeQuestions.length || 1;
     const pct = Math.round((correct / total) * 100);
 
     // Handle 1-Shot Redemption Round completion (capped score recovery, no leaderboard overwrite)
@@ -2072,7 +2133,7 @@ export default function TriviaGameClient({
     }
 
     const byCategory = Object.entries(
-      questions.reduce<Record<string, { correct: number; total: number }>>((acc, q, i) => {
+      activeQuestions.reduce<Record<string, { correct: number; total: number }>>((acc, q, i) => {
         if (!acc[q.category]) acc[q.category] = { correct: 0, total: 0 };
         acc[q.category].total++;
         if (finalAnswers[i] !== null && isAnswerAccepted(q, finalAnswers[i] as number)) acc[q.category].correct++;
@@ -2084,7 +2145,7 @@ export default function TriviaGameClient({
       total: stat.total,
     }));
 
-    const remark = getTriviaPerformanceRemark(pct, questions.map((q) => q.id).join(""));
+    const remark = getTriviaPerformanceRemark(pct, activeQuestions.map((q) => q.id).join(""));
     const gradeLabel = remark.gradeTitle;
 
     const cleanTriviaPlayerName =
@@ -2119,7 +2180,7 @@ export default function TriviaGameClient({
       gradeLabel,
       xpEarned: totalXP,
       durationMinutes: Math.max(1, Math.round(totalSeconds / 60)),
-      questionIds: questions.map((q) => q.id),
+      questionIds: activeQuestions.map((q) => q.id),
       categoryBreakdown: byCategory,
       reviewMode,
       difficultyMode: currentDifficulty,
@@ -2148,7 +2209,7 @@ export default function TriviaGameClient({
         challengeId: shouldSubmitChallengeScore
           ? activeChallenge!.id
           : (challenger?.questionIds?.join(",") || undefined),
-        questionIds: questions.map((q) => q.id),
+        questionIds: activeQuestions.map((q) => q.id),
         deviceId: profile?.id,
         durationSeconds: Math.max(5, totalSeconds - timeLeft),
       }),

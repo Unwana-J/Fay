@@ -30,10 +30,15 @@ const NAV_ITEMS = [
 const WEEKDAY_HEADERS = ["S", "M", "T", "W", "T", "F", "S"];
 
 // ─── Gamified Count-Up score count animation ─────────────────────────────────
-function CountUp({ end, duration = 1000 }: { end: number; duration?: number }) {
+function CountUp({ end, duration = 600 }: { end: number; duration?: number }) {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setCount(end);
+      return;
+    }
+    let rafId = 0;
     let startTimestamp: number | null = null;
     const step = (timestamp: number) => {
       if (!startTimestamp) startTimestamp = timestamp;
@@ -41,10 +46,11 @@ function CountUp({ end, duration = 1000 }: { end: number; duration?: number }) {
       const easeProgress = progress * (2 - progress);
       setCount(Math.floor(easeProgress * end));
       if (progress < 1) {
-        window.requestAnimationFrame(step);
+        rafId = window.requestAnimationFrame(step);
       }
     };
-    window.requestAnimationFrame(step);
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
   }, [end, duration]);
 
   return <>{count}</>;
@@ -164,7 +170,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
 
   return (
     <>
-      <aside className="h-screen w-60 surface-panel flex flex-col">
+      <aside className="h-dvh w-60 surface-panel flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
 
         {/* ── Wordmark ── */}
         <div className="px-5 pt-6 pb-4 flex items-center justify-between" style={{ borderBottom: "1px solid var(--border-dim)" }}>
@@ -196,7 +202,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
         </div>
 
         {/* ── Navigation ── */}
-        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
+        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto overscroll-contain">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(href);
             const isConstellation = href === "/constellation";
@@ -204,11 +210,10 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
               <Link key={href} href={href} onClick={onClose}>
                 <motion.div
                   data-constellation-nav={isConstellation ? "desktop" : undefined}
-                  whileHover={{ x: 3 }}
                   whileTap={{ scale: 0.98 }}
                   animate={
                     isConstellation && constellationPulse
-                      ? { scale: [1, 1.06, 1], transition: { duration: 0.55 } }
+                      ? { scale: [1, 1.06, 1], transition: { duration: 0.45 } }
                       : undefined
                   }
                   className={cn(
@@ -264,14 +269,14 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
           <button
             type="button"
             onClick={() => setShowStreakModal(true)}
-            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors hover:bg-[var(--bg-input)]/70 border border-[var(--border-dim)] cursor-pointer text-left"
+            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-[background-color,transform] duration-150 hover:bg-[var(--bg-input)]/70 active:scale-[0.98] border border-[var(--border-dim)] cursor-pointer text-left"
             style={{
               background: streak.current > 0 ? "rgba(122, 28, 46, 0.08)" : "var(--bg-input)/30",
             }}
           >
             <div className="flex items-center gap-1.5">
               {streak.current > 0 ? (
-                <Flame size={15} className="text-amber-500 fill-amber-500/80 animate-pulse shrink-0" />
+                <Flame size={15} className="text-amber-500 fill-amber-500/80 shrink-0" />
               ) : (
                 <Flame size={15} className="text-[var(--text-mute)] opacity-50 shrink-0" />
               )}
@@ -309,17 +314,17 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
             </span>
           </div>
 
-          {/* XP bar */}
+          {/* XP bar (compositor-only scaleX) */}
           <div
             className="h-1.5 rounded-full overflow-hidden"
             style={{ background: "var(--bg-input)" }}
           >
             <motion.div
-              className="h-full rounded-full"
+              className="h-full w-full rounded-full origin-left"
               style={{ background: "var(--gold)" }}
-              initial={{ width: 0 }}
-              animate={{ width: `${progress}%` }}
-              transition={{ duration: 1, ease: "easeOut" }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: Math.max(0, Math.min(1, progress / 100)) }}
+              transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
             />
           </div>
         </div>
