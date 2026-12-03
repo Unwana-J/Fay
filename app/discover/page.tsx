@@ -397,10 +397,10 @@ function DiscoverPageContent() {
                     key={m}
                     onClick={() => updateSettings({ researchMin: m })}
                     className={cn(
-                      "px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border",
+                      "px-2.5 py-1.5 rounded-lg text-xs transition-all border",
                       settings.researchMin === m
-                        ? "border-olive bg-white/5"
-                        : "border-transparent"
+                        ? "border-olive bg-[var(--olive)]/10 font-bold"
+                        : "border-transparent font-medium"
                     )}
                     style={{
                       color: settings.researchMin === m ? "var(--text)" : "var(--text-dim)",
@@ -422,10 +422,10 @@ function DiscoverPageContent() {
                     key={d}
                     onClick={() => setFilterDiff(d)}
                     className={cn(
-                      "px-2.5 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all border",
+                      "px-2.5 py-1.5 rounded-lg text-xs capitalize transition-all border",
                       filterDiff === d
-                        ? "border-olive bg-white/5"
-                        : "border-transparent"
+                        ? "border-olive bg-[var(--olive)]/10 font-bold"
+                        : "border-transparent font-medium"
                     )}
                     style={{
                       color: filterDiff === d ? "var(--text)" : "var(--text-dim)",
@@ -467,10 +467,21 @@ function DiscoverPageContent() {
                 const enabled = settings.enabledCategories.includes(cat);
                 const isFav = settings.favoriteCategories.includes(cat);
                 return (
-                  <div key={cat} className="flex items-center justify-between p-1.5 rounded-lg hover:bg-[var(--bg-input)] transition-all">
+                  <div
+                    key={cat}
+                    className={cn(
+                      "flex items-center justify-between px-2 py-1.5 rounded-lg transition-all",
+                      enabled
+                        ? "bg-[var(--olive)]/[0.06] hover:bg-[var(--olive)]/[0.11]"
+                        : "hover:bg-[var(--bg-input)]"
+                    )}
+                  >
                     <button
                       onClick={() => toggleCategory(cat)}
-                      className="flex items-center gap-2 text-xs font-medium text-left flex-1"
+                      className={cn(
+                        "flex items-center gap-2 text-xs text-left flex-1 cursor-pointer",
+                        enabled ? "font-bold" : "font-normal opacity-60"
+                      )}
                       style={{
                         color: enabled ? "var(--text)" : "var(--text-mute)",
                         textDecoration: enabled ? "none" : "line-through",
