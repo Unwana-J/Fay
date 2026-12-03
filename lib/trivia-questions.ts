@@ -480,7 +480,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p008", question: "What does 'Omo' mean in Yoruba slang?",
-    options: ["Child / person / wow (expression)", "Goodbye", "Thank you", "Elder"],
+    options: ["Child / person / wow", "Goodbye", "Thank you", "Elder"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "'Omo' literally means 'child' in Yoruba but is widely used as a slang exclamation or to refer to someone."
   },
@@ -612,7 +612,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p030", question: "The legendary Nigerian highlife musician Victor Uwaifo wrote a famous song inspired by seeing what in the sea?",
-    options: ["A whale", "A mermaid (Mammy Water)", "A shark", "A dolphin"],
+    options: ["A whale", "A mermaid", "A shark", "A dolphin"],
     answer: 1, category: "Pop Culture", difficulty: "hard",
     explanation: "Victor Uwaifo's famous 1965 song 'Joromi' was inspired by an encounter with a mermaid ('Mammy Water')."
   },
@@ -714,7 +714,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p047", question: "What is the name of the sauce/stew that is often referred to as the base of many Nigerian soups?",
-    options: ["Tomato base", "Pepper soup", "Stew base (tomato, pepper, onion blend)", "Ogiri paste"],
+    options: ["Tomato base", "Pepper soup", "Stew base", "Ogiri paste"],
     answer: 2, category: "Pop Culture", difficulty: "easy",
     explanation: "A blended tomato, pepper, and onion stew base is the foundation of many Nigerian soups and stews."
   },
@@ -756,7 +756,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p054", question: "The Nigerian Twitter/social media community is widely known as?",
-    options: ["Naija Twitter", "Nigeria Online", "Nigerian Twitter (Naija Twt)", "Naija Tok"],
+    options: ["Naija Twitter", "Nigeria Online", "Nigerian Twitter", "Naija Tok"],
     answer: 2, category: "Pop Culture", difficulty: "easy",
     explanation: "The Nigerian online community, especially on Twitter/X, is colloquially known as 'Nigerian Twitter' or 'Naija Twitter.'"
   },
@@ -822,7 +822,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p065", question: "The #EndSARS protest movement of 2020 was against which institution?",
-    options: ["The Nigerian Army", "Special Anti-Robbery Squad (SARS) police unit", "The judiciary", "The EFCC"],
+    options: ["The Nigerian Army", "Special Anti-Robbery Squad police unit", "The judiciary", "The EFCC"],
     answer: 1, category: "Pop Culture", difficulty: "easy",
     explanation: "#EndSARS was a massive youth-led protest movement demanding the dissolution of the Special Anti-Robbery Squad (SARS) of the Nigerian Police."
   },
@@ -962,7 +962,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g018", question: "What is the name of Nigeria's main stock exchange?",
-    options: ["Nigerian Stock Exchange (NSE)", "Lagos Stock Exchange", "Exchange Central Nigeria", "Naira Trading Floor"],
+    options: ["Nigerian Stock Exchange", "Lagos Stock Exchange", "Exchange Central Nigeria", "Naira Trading Floor"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "The Nigerian Exchange Group (NGX), formerly the Nigerian Stock Exchange (NSE), is the primary stock exchange."
   },
@@ -974,7 +974,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g020", question: "Nigeria's central bank is called what?",
-    options: ["Nigerian Federal Bank", "Central Bank of Nigeria (CBN)", "Bank of Nigeria", "National Reserve Bank"],
+    options: ["Nigerian Federal Bank", "Central Bank of Nigeria", "Bank of Nigeria", "National Reserve Bank"],
     answer: 1, category: "General Knowledge", difficulty: "easy",
     explanation: "The Central Bank of Nigeria (CBN) is the apex monetary institution of Nigeria."
   },
@@ -1058,7 +1058,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g034", question: "Lagos Island is connected to the mainland by which famous bridge?",
-    options: ["Carter Bridge", "Third Mainland Bridge", "Eko Bridge", "All of the above (several bridges)"],
+    options: ["Carter Bridge", "Third Mainland Bridge", "Eko Bridge", "All of the above"],
     answer: 3, category: "General Knowledge", difficulty: "medium",
     explanation: "Lagos Island is connected to the mainland by the Carter Bridge, Eko Bridge, and the Third Mainland Bridge (the longest)."
   },
@@ -1088,7 +1088,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g039", question: "What does 'Jand' mean in Nigerian slang?",
-    options: ["London / abroad (UK)", "Party", "Food", "Money"],
+    options: ["London / abroad", "Party", "Food", "Money"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "'Jand' is Nigerian slang for London or the United Kingdom, sometimes used for 'abroad' generally."
   },
@@ -1136,7 +1136,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g047", question: "The Eko Atlantic City project is an ambitious real estate development built on reclaimed land from which body of water?",
-    options: ["Lagos Lagoon", "The Atlantic Ocean (Bar Beach)", "The Bight of Benin", "A former swamp"],
+    options: ["Lagos Lagoon", "The Atlantic Ocean", "The Bight of Benin", "A former swamp"],
     answer: 1, category: "General Knowledge", difficulty: "hard",
     explanation: "Eko Atlantic City is built on land reclaimed from the Atlantic Ocean, where Bar Beach used to be in Victoria Island."
   },
@@ -1334,7 +1334,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h090", question: "General Johnson Aguiyi-Ironsi introduced which controversial decree unifying Nigeria's civil service?",
-    options: ["Decree 34 (Unification Decree)", "Decree 4", "Decree 2", "Decree 8"],
+    options: ["Decree 34", "Decree 4", "Decree 2", "Decree 8"],
     answer: 0, category: "History", difficulty: "medium",
     explanation: "Decree No. 34 of May 1966 abolished the federal system in favour of a unitary administration, sparking northern riots."
   },
@@ -1388,7 +1388,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h099", question: "What defensive architecture is Queen Amina famous for pioneering across Hausaland?",
-    options: ["Deep moats with drawbridges", "Earthen defensive city walls (Ganuwa)", "Stone watchtowers", "River palisades"],
+    options: ["Deep moats with drawbridges", "Earthen defensive city walls", "Stone watchtowers", "River palisades"],
     answer: 1, category: "History", difficulty: "medium",
     explanation: "Queen Amina had earthen walls built around her camps and conquered cities, known as Ganuwar Amina."
   },
@@ -1400,7 +1400,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h101", question: "The Arochukwu Confederacy dominated trade and judicial arbitration in southeastern Nigeria through which oracle?",
-    options: ["Ibini Ukpabi (Long Juju)", "Osun Oracle", "Agbala Oracle", "Amadioha Shrine"],
+    options: ["Ibini Ukpabi", "Osun Oracle", "Agbala Oracle", "Amadioha Shrine"],
     answer: 0, category: "History", difficulty: "hard",
     explanation: "The Aro expanded their influence through the famed Ibini Ukpabi oracle, which the British destroyed in the 1901\u20131902 expedition."
   },
@@ -1442,7 +1442,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h108", question: "Dr. Taslim Olawale Elias later became President of which global judicial body?",
-    options: ["International Criminal Court", "International Court of Justice (The Hague)", "Commonwealth Court of Justice", "African Court on Human Rights"],
+    options: ["International Criminal Court", "International Court of Justice", "Commonwealth Court of Justice", "African Court on Human Rights"],
     answer: 1, category: "History", difficulty: "hard",
     explanation: "Taslim Elias served as President of the International Court of Justice from 1982 to 1985."
   },
@@ -1580,7 +1580,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h131", question: "General Oladipo Diya served in what position under the Abacha military regime?",
-    options: ["Chief of Army Staff", "Chief of General Staff (de facto Vice President)", "Minister of Defence", "Inspector General of Police"],
+    options: ["Chief of Army Staff", "Chief of General Staff", "Minister of Defence", "Inspector General of Police"],
     answer: 1, category: "History", difficulty: "hard",
     explanation: "Lieutenant General Oladipo Diya was Chief of General Staff and Abacha's deputy until he was arrested for treason in 1997."
   },
@@ -1682,7 +1682,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h148", question: "The Treaty of Cession of Lagos was signed in August 1861 by which Oba of Lagos?",
-    options: ["Oba Kosoko", "Oba Dosunmu (Docemo)", "Oba Akitoye", "Oba Adele"],
+    options: ["Oba Kosoko", "Oba Dosunmu", "Oba Akitoye", "Oba Adele"],
     answer: 1, category: "History", difficulty: "hard",
     explanation: "Oba Dosunmu signed the treaty on August 6, 1861, under British threat, ceding Lagos to the British Crown."
   },
@@ -1760,13 +1760,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h161", question: "The National Stadium in Surulere, Lagos, was constructed to host which major continental games in 1973?",
-    options: ["All-Africa Games (2nd edition)", "African Nations Cup", "ECOWAS Games", "Commonwealth Games"],
+    options: ["All-Africa Games", "African Nations Cup", "ECOWAS Games", "Commonwealth Games"],
     answer: 0, category: "History", difficulty: "medium",
     explanation: "The Surulere National Stadium opened in 1972 to host the 2nd All-Africa Games in January 1973."
   },
   {
     id: "h162", question: "The 1973 All-Africa Games in Lagos introduced which mascot?",
-    options: ["An eagle", "A bull", "A baby elephant (Koko)", "A leopard"],
+    options: ["An eagle", "A bull", "A baby elephant", "A leopard"],
     answer: 2, category: "History", difficulty: "hard",
     explanation: "Koko the elephant calf was the beloved official mascot of the 2nd All-Africa Games in Lagos."
   },
@@ -1940,7 +1940,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p091", question: "Sir Shina Peters took Nigeria by storm in 1989 with which multi-platinum Afro-Juju album?",
-    options: ["Ace (Afro-Juju Series 1)", "Shinamania", "Experience", "Dancing Time"],
+    options: ["Ace", "Shinamania", "Experience", "Dancing Time"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "SSP's 'Ace', produced by Laolu Akins, redefined Juju music with fast-paced beats, winning artist of the year in 1990."
   },
@@ -2042,7 +2042,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p108", question: "Which 2008 compilation album by Mo' Hits All Stars is considered a golden-era Afropop masterpiece?",
-    options: ["Curriculum Vitae (CV)", "The Entertainer", "Mushin 2 Mo' Hits", "No Long Thing"],
+    options: ["Curriculum Vitae", "The Entertainer", "Mushin 2 Mo' Hits", "No Long Thing"],
     answer: 0, category: "Pop Culture", difficulty: "medium",
     explanation: "'Curriculum Vitae' featured mega-hits like 'Pere', 'Booty Call', 'Wind Am Well', and 'Move Your Body'."
   },
@@ -2090,7 +2090,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p116", question: "Banky W founded which influential record label that originally discovered and launched Wizkid?",
-    options: ["Storm Records", "Empire Mates Entertainment (EME)", "Capital Hill", "Alapomeji Records"],
+    options: ["Storm Records", "Empire Mates Entertainment", "Capital Hill", "Alapomeji Records"],
     answer: 1, category: "Pop Culture", difficulty: "easy",
     explanation: "Banky W and Tunde Demuren founded EME in 2002 in New York and brought it to Lagos in 2008."
   },
@@ -2102,7 +2102,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p118", question: "Which legendary Yoruba indigenous rapper was tragically killed in a motor accident in Lagos in April 2010?",
-    options: ["Oladapo Olaitan Olaonipekun (Dagrin)", "Olamide Adedeji", "Mohbad", "Lord of Ajasa"],
+    options: ["Oladapo Olaitan Olaonipekun", "Olamide Adedeji", "Mohbad", "Lord of Ajasa"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Dagrin (Barack O'Grin) passed away on April 22, 2010, after paving the way for mainstream street rap in Yoruba."
   },
@@ -2120,7 +2120,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p121", question: "Flavour N'abania modernized contemporary Igbo highlife with which 2010 pan-African wedding anthem?",
-    options: ["Ada Ada", "Nwa Baby (Ashawo Remix)", "Adamma", "Golibe"],
+    options: ["Ada Ada", "Nwa Baby", "Adamma", "Golibe"],
     answer: 1, category: "Pop Culture", difficulty: "easy",
     explanation: "'Nwa Baby (Ashawo Remix)' became a continent-wide dance anthem, followed by the classic wedding song 'Ada Ada'."
   },
@@ -2162,7 +2162,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p128", question: "Zlatan Ibile popularized which energetic street dance step in late 2018 alongside the phrase 'Kapaichumarimarichopaco'?",
-    options: ["Shaku Shaku", "Zanku (Legwork)", "Galala", "Suo"],
+    options: ["Shaku Shaku", "Zanku", "Galala", "Suo"],
     answer: 1, category: "Pop Culture", difficulty: "easy",
     explanation: "Zlatan introduced the 'Zanku' dance (Zlatan Abeg No Kill Us) with high-energy legwork and kicks."
   },
@@ -2180,7 +2180,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p131", question: "Tems earned an Oscar nomination in 2023 for co-writing which song for Marvel's 'Black Panther: Wakanda Forever'?",
-    options: ["Lift Me Up (sung by Rihanna)", "All the Stars", "Lead the Way", "Born Again"],
+    options: ["Lift Me Up", "All the Stars", "Lead the Way", "Born Again"],
     answer: 0, category: "Pop Culture", difficulty: "medium",
     explanation: "Tems co-wrote 'Lift Me Up' with Rihanna, Ryan Coogler, and Ludwig G\u00f6ransson, earning Academy Award and Golden Globe nominations."
   },
@@ -2558,7 +2558,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h174", question: "Which famous Queen Mother of the Benin Kingdom was honoured in the British Museum and on the FESTAC '77 emblem?",
-    options: ["Queen Amina", "Idia (Iyoba)", "Emotan", "Moremi Ajasoro"],
+    options: ["Queen Amina", "Idia", "Emotan", "Moremi Ajasoro"],
     answer: 1, category: "History", difficulty: "easy",
     explanation: "The FESTAC '77 official emblem was the 16th-century ivory pendant mask of Queen Mother Idia (mother of Oba Esigie)."
   },
@@ -2570,7 +2570,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h176", question: "Moremi Ajasoro is celebrated in Yoruba history for heroically liberating Ile-Ife from which marauding group?",
-    options: ["The Dahomey warriors", "The Igbo (Ugbo) forest raiders", "The Nupe invaders", "The Fulani cavalry"],
+    options: ["The Dahomey warriors", "The Igbo forest raiders", "The Nupe invaders", "The Fulani cavalry"],
     answer: 1, category: "History", difficulty: "easy",
     explanation: "Queen Moremi sacrificed her only son Oluorogbo to learn the secret of the masquerade raiders of the Ugbo/Igbo people."
   },
@@ -2588,13 +2588,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h179", question: "The Kingdom of Kanem-Bornu was ruled for centuries by which long-lasting dynasty?",
-    options: ["The Dan Fodio dynasty", "The Saifawa (Sayfawa) dynasty", "The Borno-Kanuri dynasty", "The Al-Kanemi dynasty"],
+    options: ["The Dan Fodio dynasty", "The Saifawa dynasty", "The Borno-Kanuri dynasty", "The Al-Kanemi dynasty"],
     answer: 1, category: "History", difficulty: "hard",
     explanation: "The Sayfawa dynasty of Kanem-Bornu is considered one of the longest-ruling dynasties in human history, spanning nearly a millennium."
   },
   {
     id: "h180", question: "Mai Idris Alooma, the greatest ruler of the Bornu Empire, reigned during which century?",
-    options: ["14th century", "16th century (1571\u20131603)", "18th century", "19th century"],
+    options: ["14th century", "16th century", "18th century", "19th century"],
     answer: 1, category: "History", difficulty: "hard",
     explanation: "Mai Idris Alooma acquired Turkish firearms and Arab camel cavalry, modernizing Bornu at the height of its imperial power."
   },
@@ -2672,7 +2672,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h193", question: "The Tiv people of the Benue Valley traditionally organized their society through which political structure?",
-    options: ["Centralized monarchical kingdom", "Decentralized, acephalous (stateless) segmentary lineage system", "Military oligarchy", "Emirate system"],
+    options: ["Centralized monarchical kingdom", "Decentralized, acephalous segmentary lineage system", "Military oligarchy", "Emirate system"],
     answer: 1, category: "History", difficulty: "medium",
     explanation: "The Tiv were traditionally a non-centralized society organized around patriarchal lineage councils without a paramount king until colonial times."
   },
@@ -2708,7 +2708,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h199", question: "The Sultan of Sokoto holds which preeminent religious title in Nigerian Islam?",
-    options: ["Grand Mufti of West Africa", "Amir al-Mu'minin (Leader of the Faithful)", "Chief Imam of Nigeria", "Supreme Caliph of the Sahel"],
+    options: ["Grand Mufti of West Africa", "Amir al-Mu'minin", "Chief Imam of Nigeria", "Supreme Caliph of the Sahel"],
     answer: 1, category: "History", difficulty: "medium",
     explanation: "The Sultan of Sokoto is recognized as Amir al-Mu'minin and the spiritual head of Nigerian Muslims."
   },
@@ -2720,7 +2720,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h201", question: "The Ekumeku Movement (1893\u20131914) was a 20-year guerrilla resistance against British colonial expansion led by which people?",
-    options: ["Anioma (Western Igbo)", "Tiv", "Nupe", "Ijaw"],
+    options: ["Anioma", "Tiv", "Nupe", "Ijaw"],
     answer: 0, category: "History", difficulty: "hard",
     explanation: "The Ekumeku secret society fought protracted guerrilla warfare against British penetration in the Asaba hinterland."
   },
@@ -2762,7 +2762,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h208", question: "The Kanem-Bornu Empire adopted Islam as its state religion during the reign of which Mai in the 11th century?",
-    options: ["Mai Hume (Hummay)", "Mai Dunama I", "Mai Idris Alooma", "Mai Ali Gaji"],
+    options: ["Mai Hume", "Mai Dunama I", "Mai Idris Alooma", "Mai Ali Gaji"],
     answer: 0, category: "History", difficulty: "hard",
     explanation: "Mai Hummay (c. 1086\u20131097) founded the Muslim Sayfawa dynasty, establishing Islam as the imperial religion."
   },
@@ -2792,7 +2792,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h213", question: "Mungo Park, the Scottish explorer, died in 1806 while trying to navigate the Niger River rapids at which location?",
-    options: ["Lokoja", "Bussa (Niger State)", "Jebba", "Kainji"],
+    options: ["Lokoja", "Bussa", "Jebba", "Kainji"],
     answer: 1, category: "History", difficulty: "medium",
     explanation: "Mungo Park's expedition was ambushed and drowned at the Bussa rapids in present-day Niger State."
   },
@@ -2816,7 +2816,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h217", question: "The ancient Kingdom of Bonny was historically governed by a council of chiefs organized into merchant houses called what?",
-    options: ["Secret guilds", "Canoe Houses (Wari)", "Chieftaincy estates", "Compound syndicates"],
+    options: ["Secret guilds", "Canoe Houses", "Chieftaincy estates", "Compound syndicates"],
     answer: 1, category: "History", difficulty: "medium",
     explanation: "Bonny's social and commercial life was organized around Canoe Houses, which fielded armed trade canoes on the delta creeks."
   },
@@ -2930,7 +2930,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h236", question: "Chief Festus Okotie-Eboh, the flamboyant Federal Minister of Finance assassinated in the 1966 coup, represented which area?",
-    options: ["Warri (Itsekiri)", "Benin", "Calabar", "Sapele"],
+    options: ["Warri", "Benin", "Calabar", "Sapele"],
     answer: 0, category: "History", difficulty: "medium",
     explanation: "Chief Okotie-Eboh, famous for his grand Itsekiri robes with long trails carried by boys, managed Nigeria's finances from 1957 to 1966."
   },
@@ -3014,7 +3014,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h250", question: "The Justice Taslim Elias-chaired Constitution Drafting Committee (CDC) appointed in 1975 to prepare the 1979 Constitution was famously dubbed what?",
-    options: ["The Council of State", "The 50 Wise Men (eventually 49 after Chief Awolowo declined)", "The Grand Jury", "The Federalist Commission"],
+    options: ["The Council of State", "The 50 Wise Men", "The Grand Jury", "The Federalist Commission"],
     answer: 1, category: "History", difficulty: "hard",
     explanation: "Chief Obafemi Awolowo declined membership, leaving the '49 Wise Men' to produce the draft American-style presidential constitution."
   },
@@ -3032,7 +3032,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h253", question: "Nigeria nationalized the assets of British Petroleum (BP) in 1979 in protest against British policy towards which country?",
-    options: ["Zimbabwe (Rhodesia)", "South Africa", "Namibia", "Angola"],
+    options: ["Zimbabwe", "South Africa", "Namibia", "Angola"],
     answer: 0, category: "History", difficulty: "hard",
     explanation: "General Obasanjo nationalized BP assets on the eve of the 1979 Commonwealth Summit to force Britain's hand on Zimbabwean independence."
   },
@@ -3074,7 +3074,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h260", question: "Professor Grace Alele-Williams made history in 1985 by becoming what?",
-    options: ["First female vice-chancellor of an African university (University of Benin)", "First female federal judge", "First female cabinet minister", "First female pilot"],
+    options: ["First female vice-chancellor of an African university", "First female federal judge", "First female cabinet minister", "First female pilot"],
     answer: 0, category: "History", difficulty: "easy",
     explanation: "Grace Alele-Williams was appointed Vice-Chancellor of the University of Benin in 1985, a historic first for Nigerian women in academia."
   },
@@ -3128,7 +3128,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h269", question: "The Nigerian National Petroleum Corporation (NNPC) was established on April 1, 1977, through the merger of the Ministry of Petroleum and what entity?",
-    options: ["Nigerian National Oil Corporation (NNOC)", "Shell-BP Nigeria", "African Petroleum", "Federal Oil Commission"],
+    options: ["Nigerian National Oil Corporation", "Shell-BP Nigeria", "African Petroleum", "Federal Oil Commission"],
     answer: 0, category: "History", difficulty: "medium",
     explanation: "NNPC was created by Decree 33 of 1977, merging the regulatory functions of the Ministry with the commercial assets of the NNOC."
   },
@@ -3164,7 +3164,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h275", question: "The master plan for Nigeria's Federal Capital City, Abuja, was designed by which American urban planning consortium in 1979?",
-    options: ["International Planning Associates (IPA)", "Skidmore, Owings & Merrill", "Bechtel Corporation", "Foster and Partners"],
+    options: ["International Planning Associates", "Skidmore, Owings & Merrill", "Bechtel Corporation", "Foster and Partners"],
     answer: 0, category: "History", difficulty: "hard",
     explanation: "IPA (a consortium comprising PRC Corporation, Wallace McHarg Roberts & Todd, and Archisystems) created the central crescent master plan for Abuja."
   },
@@ -3206,7 +3206,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h282", question: "Chief MKO Abiola declared himself President of Nigeria on June 11, 1994, in his famous 'Epetedo Declaration' in which area of Lagos?",
-    options: ["Lagos Island (Epetedo)", "Surulere", "Ikeja", "Yaba"],
+    options: ["Lagos Island", "Surulere", "Ikeja", "Yaba"],
     answer: 0, category: "History", difficulty: "medium",
     explanation: "Standing before a crowd in Epetedo, Lagos Island, Abiola proclaimed his presidential mandate, leading to his arrest by General Abacha's regime."
   },
@@ -3242,13 +3242,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h288", question: "Chief Beko Ransome-Kuti, brother of Fela Kuti, was a fearless leader of which medical and civil society organization?",
-    options: ["Campaign for Democracy (CD) and NMA", "Civil Liberties Organisation", "Constitutional Rights Project", "Amnesty Nigeria"],
+    options: ["Campaign for Democracy and NMA", "Civil Liberties Organisation", "Constitutional Rights Project", "Amnesty Nigeria"],
     answer: 0, category: "History", difficulty: "medium",
     explanation: "Dr. Beko Ransome-Kuti led both the Nigerian Medical Association and the Campaign for Democracy, enduring multiple detentions."
   },
   {
     id: "h289", question: "Chief Gani Fawehinmi founded which weekly legal reference periodical in 1985 that transformed Nigerian legal practice?",
-    options: ["Nigerian Weekly Law Reports (NWLR)", "Supreme Court Monthly", "Federal Law Chronicle", "All Nigeria Law Reports"],
+    options: ["Nigerian Weekly Law Reports", "Supreme Court Monthly", "Federal Law Chronicle", "All Nigeria Law Reports"],
     answer: 0, category: "History", difficulty: "medium",
     explanation: "The NWLR became the authoritative citation repository for lawyers and judges across Nigeria and the Commonwealth."
   },
@@ -3290,7 +3290,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h296", question: "The Pension Reform Act of 2004 established which regulatory body and introduced contributory pensions in Nigeria?",
-    options: ["National Pension Commission (PenCom)", "PTAD", "Nigeria Social Insurance Trust Fund", "Federal Pension Bureau"],
+    options: ["National Pension Commission", "PTAD", "Nigeria Social Insurance Trust Fund", "Federal Pension Bureau"],
     answer: 0, category: "History", difficulty: "easy",
     explanation: "PenCom reformed retirement funding, replacing the underfunded Defined Benefit Scheme with employee-employer Retirement Savings Accounts."
   },
@@ -3380,7 +3380,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h311", question: "Sanusi Lamido Sanusi, upon becoming CBN Governor in 2009, conducted a special audit of banks that led to the creation of which asset management corporation?",
-    options: ["AMCON (Asset Management Corporation of Nigeria)", "NDIC", "NEXIM Bank", "Bank of Industry"],
+    options: ["AMCON", "NDIC", "NEXIM Bank", "Bank of Industry"],
     answer: 0, category: "History", difficulty: "medium",
     explanation: "AMCON was established in 2010 to absorb non-performing toxic loans and prevent the systemic collapse of the banking system."
   },
@@ -3416,7 +3416,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h317", question: "The ancient Igbo-Ukwu bronze bowl in the shape of a roped water pot was manufactured using which metallurgical casting technique?",
-    options: ["Lost-wax (cire perdue) casting", "Sand casting", "Die casting", "Direct hammering"],
+    options: ["Lost-wax casting", "Sand casting", "Die casting", "Direct hammering"],
     answer: 0, category: "History", difficulty: "medium",
     explanation: "Igbo-Ukwu bronzes of the 9th century demonstrated peerless mastery of lost-wax casting, leaded bronze alloys, and intricate micro-filigree."
   },
@@ -3446,7 +3446,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h322", question: "The Sukur Cultural Landscape in Madagali, Adamawa State, holds what distinction in Nigerian heritage?",
-    options: ["First UNESCO World Heritage Site in Nigeria (inscribed 1999)", "Oldest stone church in Africa", "Site of ancient iron mines", "Largest royal palace in West Africa"],
+    options: ["First UNESCO World Heritage Site in Nigeria", "Oldest stone church in Africa", "Site of ancient iron mines", "Largest royal palace in West Africa"],
     answer: 0, category: "History", difficulty: "medium",
     explanation: "Sukur was inscribed by UNESCO in 1999, recognizing its terraced hills, palace of the Hidi (chief), and ancient iron-smelting traditions."
   },
@@ -3476,7 +3476,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h327", question: "The ancient Kanta Museum in Argungu, Kebbi State, was the royal palace of which historic 16th-century warrior king?",
-    options: ["Muhammadu Kanta (founder of the Kebbi Empire)", "Kanta of Zaria", "Usman dan Fodio", "Dan Marina"],
+    options: ["Muhammadu Kanta", "Kanta of Zaria", "Usman dan Fodio", "Dan Marina"],
     answer: 0, category: "History", difficulty: "hard",
     explanation: "Muhammadu Kanta broke away from the Songhai Empire in 1515 and established Kebbi as a mighty independent kingdom."
   },
@@ -3518,7 +3518,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "h334", question: "The ancient city of Daura in Katsina State is venerated in Hausa oral tradition as what?",
-    options: ["The mythological mother-city and birthplace of the Hausa states (Hausa Bakwai)", "The capital of the Kwararafa empire", "The first British outpost", "The origin of the Nok terracotta"],
+    options: ["The mythological mother-city and birthplace of the Hausa states", "The capital of the Kwararafa empire", "The first British outpost", "The origin of the Nok terracotta"],
     answer: 0, category: "History", difficulty: "easy",
     explanation: "According to the Bayajidda legend, Prince Bayajidda of Baghdad killed the sacred snake Sarki at the Kusugu well in Daura, marrying Queen Daurama."
   },
@@ -3542,7 +3542,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p153", question: "Kunle Afolayan's 2009 supernatural mystery thriller that won Best Picture at the AMAAs was titled what?",
-    options: ["The Figurine (Araromire)", "October 1", "Phone Swap", "Anikulapo"],
+    options: ["The Figurine", "October 1", "Phone Swap", "Anikulapo"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "'The Figurine' is widely celebrated for ushering in the 'New Nollywood' era of cinematic production values and theatrical releases."
   },
@@ -3554,7 +3554,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p155", question: "The 2022 Netflix epic fantasy film 'Anikulapo', directed by Kunle Afolayan, is centered around a traveler gifted with what mystical power?",
-    options: ["Resurrecting the dead with a magical gourd (Akalamagbo)", "Turning stones into cowries", "Speaking all African tongues", "Commanding lightning"],
+    options: ["Resurrecting the dead with a magical gourd", "Turning stones into cowries", "Speaking all African tongues", "Commanding lightning"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Saro (played by Kunle Remi) gains the power to bring the dead back to life before his hubris leads to his downfall."
   },
@@ -3620,13 +3620,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p166", question: "Which comedian founded the popular annual 'AY Live' arena comedy and music concerts?",
-    options: ["Ayo Makun (AY)", "Bovi Ugboma", "Seyilaw", "Akpororo"],
+    options: ["Ayo Makun", "Bovi Ugboma", "Seyilaw", "Akpororo"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Ayo Makun built 'AY Live' into one of the largest and most commercial live entertainment franchises in Africa."
   },
   {
     id: "p167", question: "Which famous Nigerian comedian and actor is celebrated for his hilarious stand-up specials 'Man on Fire' and sitcom 'Back to School'?",
-    options: ["Bovi (Abovi Ugboma)", "Julius Agwu", "I Go Dye", "Gordon"],
+    options: ["Bovi", "Julius Agwu", "I Go Dye", "Gordon"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Bovi is acclaimed for his razor-sharp observational humor, theatrical writing, and viral YouTube comedic sketches."
   },
@@ -3650,7 +3650,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p171", question: "Burna Boy's mother and business manager, who famously gave acceptance speeches on his behalf and manages his empire, is who?",
-    options: ["Bose Ogulu (Mama Burna)", "Jane Ejeh", "Grace Adeleke", "Folake Balogun"],
+    options: ["Bose Ogulu", "Jane Ejeh", "Grace Adeleke", "Folake Balogun"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Bose Ogulu, a multilingual academic, businesswoman, and daughter of music critic Benson Idonije, manages Burna Boy's international career."
   },
@@ -3698,7 +3698,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p179", question: "Chief Ben Enwonwu's celebrated 1974 masterpiece painting of a royal Ife princess, sold at auction in London for \u00a31.2 million, is known as what?",
-    options: ["Tutu (The African Mona Lisa)", "The Dancer", "Agbogho Mmuo", "Negritude"],
+    options: ["Tutu", "The Dancer", "Agbogho Mmuo", "Negritude"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "'Tutu' depicts Princess Adetutu Ademiluyi and had been lost for decades before being discovered in a London flat in 2018."
   },
@@ -3710,7 +3710,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p181", question: "Adire is a traditional indigo-dyed textile art heritage pioneered by women of which Nigerian ethnic group?",
-    options: ["Yoruba (notably in Abeokuta and Osogbo)", "Hausa", "Efik", "Ijaw"],
+    options: ["Yoruba", "Hausa", "Efik", "Ijaw"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Adire (resist-dyed cloth using cassava paste or tied raffia) is a celebrated cultural treasure of Egba women in Abeokuta."
   },
@@ -3734,7 +3734,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p185", question: "The voluminous, three-piece embroidered robe worn by prestigious men in northern and western Nigeria is called what?",
-    options: ["Agbada (Yoruba) / Babban Riga (Hausa)", "Jalabiya", "Kaftan only", "Isiagu"],
+    options: ["Agbada / Babban Riga", "Jalabiya", "Kaftan only", "Isiagu"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "The grand Agbada features massive pleated sleeves and intricate neck embroidery, symbolising aristocracy, wealth, and elegance."
   },
@@ -3746,25 +3746,25 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p187", question: "The traditional red cap worn by titled men in Igboland is symbol of what?",
-    options: ["Chieftaincy, integrity, and authority (Ozo title)", "Military bravery only", "Youth leadership", "Bereavement"],
+    options: ["Chieftaincy, integrity, and authority", "Military bravery only", "Youth leadership", "Bereavement"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "The red cap signifies initiation into the Ozo title or recognition as a traditional chief, embodying moral rectitude and eldership."
   },
   {
     id: "p188", question: "In Hausa culture, the ceremonial turbaning of an aristocrat, prince, or district head is known as what?",
-    options: ["Rawani (Turbaning)", "Alhaji", "Babban Biki", "Sarauta"],
+    options: ["Rawani", "Alhaji", "Babban Biki", "Sarauta"],
     answer: 0, category: "Pop Culture", difficulty: "medium",
     explanation: "The wrapping of the Rawani (turban) with royal ear extensions (Kunne Biyu) formalizes appointments in the Emir's council."
   },
   {
     id: "p189", question: "The Tiv traditional fabric characterized by distinctive black and white alternating horizontal stripes is called what?",
-    options: ["A'nger (Tiv fabric)", "Aso Oke", "Akwete", "Ukara"],
+    options: ["A'nger", "Aso Oke", "Akwete", "Ukara"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "The A'nger cloth's black and white stripes represent the peaceful coexistence of light and darkness in Tiv cosmology."
   },
   {
     id: "p190", question: "Ukara cloth, dyed in deep indigo with secret Nsibidi symbols, is exclusively worn by members of which historic fraternity?",
-    options: ["The Ekpe (Leopard) Society", "The Ogboni Society", "The Agbekoya Guild", "The Ozo Council"],
+    options: ["The Ekpe Society", "The Ogboni Society", "The Agbekoya Guild", "The Ozo Council"],
     answer: 0, category: "Pop Culture", difficulty: "medium",
     explanation: "Ukara is woven in Abakaliki and dyed with Nsibidi characters in Ezillo, reserved for initiated Ekpe society elders in the Cross River region."
   },
@@ -3782,13 +3782,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p193", question: "Kuli-Kuli, a crunchy northern snack made from the paste byproduct of extracting oil from which legume?",
-    options: ["Groundnut (peanut)", "Soybeans", "Bambara nuts", "Cowpeas"],
+    options: ["Groundnut", "Soybeans", "Bambara nuts", "Cowpeas"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Kuli-kuli is made by seasoning and deep-frying peanut mash after oil extraction, often eaten with soaked garri."
   },
   {
     id: "p194", question: "The beloved fermented cassava staple food that is soaked in cold water with milk, sugar, and groundnuts is known as what?",
-    options: ["Garri (Ijebu)", "Abacha", "Lafun", "Fufu"],
+    options: ["Garri", "Abacha", "Lafun", "Fufu"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Garri is a versatile staple across West Africa, whether eaten as a refreshing cold soak or made into hot Eba."
   },
@@ -3800,25 +3800,25 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p196", question: "The spicy Nigerian soup made from roasted white melon seeds, bitterleaf, and meat stock in Edo State is known as what?",
-    options: ["Owo soup", "Black soup (Obe Efinrin/Omobe)", "Banga soup", "Miyan Kuka"],
+    options: ["Owo soup", "Black soup", "Banga soup", "Miyan Kuka"],
     answer: 1, category: "Pop Culture", difficulty: "medium",
     explanation: "Edo Black Soup is cooked with herbs like scent leaves, bitter leaf, and uziza, giving it a rich dark hue and medicinal aroma."
   },
   {
     id: "p197", question: "Miyan Kuka, a staple soup in northern Nigeria eaten with Tuwon Shinkafa, is made from powdered dried leaves of which tree?",
-    options: ["Baobab tree (Kuka)", "Moringa tree", "Neem tree", "Locust bean tree"],
+    options: ["Baobab tree", "Moringa tree", "Neem tree", "Locust bean tree"],
     answer: 0, category: "Pop Culture", difficulty: "medium",
     explanation: "Dried green baobab leaves are pulverized into fine powder to prepare viscous, savory Miyan Kuka."
   },
   {
     id: "p198", question: "Miyan Yakuwa, an aromatic, sour-leaf soup from northern Nigeria, is made using leaves from which plant?",
-    options: ["Sorrel / Roselle (Hibiscus sabdariffa)", "Spinach", "Waterleaf", "Pumpkin leaf"],
+    options: ["Sorrel / Roselle", "Spinach", "Waterleaf", "Pumpkin leaf"],
     answer: 0, category: "Pop Culture", difficulty: "hard",
     explanation: "Yakuwa leaves give the soup a distinct, tangy tartness that complements rich beef or fish broth."
   },
   {
     id: "p199", question: "Tuwo Masara is a thick swallow pudding popular in northern Nigeria made from which grain flour?",
-    options: ["Maize (Corn) flour", "Millet flour", "Sorghum flour", "Rice flour"],
+    options: ["Maize flour", "Millet flour", "Sorghum flour", "Rice flour"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Tuwo Masara is made from ground white cornmeal, while Tuwo Shinkafa is made from soft broken rice."
   },
@@ -3830,25 +3830,25 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p201", question: "Edikang Ikong soup, the legendary royal vegetable soup of the Efik and Ibibio, features a combination of which two leaves?",
-    options: ["Ugwu (fluted pumpkin) and Waterleaf", "Bitterleaf and Uziza", "Afang and Scent leaf", "Oha and Utazi"],
+    options: ["Ugwu and Waterleaf", "Bitterleaf and Uziza", "Afang and Scent leaf", "Oha and Utazi"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Edikang Ikong is a nutrient-dense soup loaded with beef, stockfish, dried snails, and generous heaps of fresh ugwu and waterleaf."
   },
   {
     id: "p202", question: "Ofe Oha, a classic southeastern Nigerian soup, uses which vegetable as its natural thickener?",
-    options: ["Cocoyam paste (Ede)", "Achi powder", "Ofor powder", "Ground melon seeds"],
+    options: ["Cocoyam paste", "Achi powder", "Ofor powder", "Ground melon seeds"],
     answer: 0, category: "Pop Culture", difficulty: "medium",
     explanation: "Boiled and pounded cocoyam (Ede Ofe) is stirred into boiling broth to give Ofe Oha its velvety texture."
   },
   {
     id: "p203", question: "Banga soup (Ofe Akwu), popular in the Niger Delta and southeastern Nigeria, is extracted from the fresh pericarp of what?",
-    options: ["Palm nut fruits (oil palm)", "Coconut flesh", "Breadfruit pulp", "Castor oil seeds"],
+    options: ["Palm nut fruits", "Coconut flesh", "Breadfruit pulp", "Castor oil seeds"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Fresh palm fruit is boiled and pounded in a mortar to extract the rich, aromatic oily extract cooked with banga spices and beletiete."
   },
   {
     id: "p204", question: "The local aromatic herb known as 'Efinrin' in Yoruba, 'Nchanwu' in Igbo, and 'Daidoya' in Hausa is commonly known in English as what?",
-    options: ["African Blue Basil / Clove Basil (Scent Leaf)", "Mint", "Parsley", "Rosemary"],
+    options: ["African Blue Basil / Clove Basil", "Mint", "Parsley", "Rosemary"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Scent leaf is prized across Nigerian cuisines for pepper soups, jollof, and medicinal teas."
   },
@@ -3866,19 +3866,19 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p207", question: "The spicy beverage 'Zobo', beloved across Nigeria and West Africa, is brewed from the dried calyces of which flower?",
-    options: ["Hibiscus sabdariffa (Roselle)", "Chrysanthemum", "Marigold", "Sunflower"],
+    options: ["Hibiscus sabdariffa", "Chrysanthemum", "Marigold", "Sunflower"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Zobo drink is made by boiling dried roselle petals with ginger, cloves, and pineapple rind."
   },
   {
     id: "p208", question: "The creamy northern Nigerian drink 'Kunu' is traditionally made from fermented grains of which crop?",
-    options: ["Millet or Sorghum (Kunu Zaki)", "Barley", "Oats", "Rye"],
+    options: ["Millet or Sorghum", "Barley", "Oats", "Rye"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Kunu Zaki is a sweet, spicy fermented millet beverage flavored with sweet potato, ginger, and cloves."
   },
   {
     id: "p209", question: "The northern beverage 'Fura da Nono' is a refreshing blend of cooked millet dough balls (Fura) mashed into what dairy beverage?",
-    options: ["Fermented cow's milk / yogurt (Nono)", "Condensed milk", "Coconut milk", "Soy milk"],
+    options: ["Fermented cow's milk / yogurt", "Condensed milk", "Coconut milk", "Soy milk"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Nono is skimmed, naturally fermented fresh cow milk prepared by nomadic Fulani women and served with peppered millet balls."
   },
@@ -3890,7 +3890,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p211", question: "The Ogidi-born literary giant Chinua Achebe's 1958 debut masterpiece 'Things Fall Apart' takes its title from a poem by which Irish writer?",
-    options: ["W.B. Yeats ('The Second Coming')", "T.S. Eliot", "James Joyce", "Seamus Heaney"],
+    options: ["W.B. Yeats", "T.S. Eliot", "James Joyce", "Seamus Heaney"],
     answer: 0, category: "Pop Culture", difficulty: "medium",
     explanation: "'Turning and turning in the widening gyre... things fall apart; the centre cannot hold' is from Yeats' 'The Second Coming'."
   },
@@ -4016,7 +4016,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p232", question: "Israel Adesanya, the 'Last Stylebender', is a Nigerian-born superstar who ruled as two-time world champion in which combat organization?",
-    options: ["UFC (Ultimate Fighting Championship)", "Bellator", "WWE", "ONE Championship"],
+    options: ["UFC", "Bellator", "WWE", "ONE Championship"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Born in Lagos, Israel Adesanya became the undisputed UFC Middleweight Champion with dazzling kickboxing technique."
   },
@@ -4118,7 +4118,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p249", question: "The Gelede masquerade festival of the Yoruba people, recognized by UNESCO, pays tribute to whom?",
-    options: ["The spiritual and ancestral power of women ('Our Mothers')", "The god of iron Ogun", "The ocean goddess Olokun", "The founding hunters of Oyo"],
+    options: ["The spiritual and ancestral power of women", "The god of iron Ogun", "The ocean goddess Olokun", "The founding hunters of Oyo"],
     answer: 0, category: "Pop Culture", difficulty: "medium",
     explanation: "Gelede masquerades wear carved headdresses depicting daily life and perform joyful dances to appease and honor maternal powers."
   },
@@ -4166,7 +4166,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p257", question: "Broda Shaggi (Samuel Animashaun Perry) created his sensational viral comedy character as a fast-talking tout in which state?",
-    options: ["Lagos ('fine boy agbero')", "Ibadan", "Port Harcourt", "Benin"],
+    options: ["Lagos", "Ibadan", "Port Harcourt", "Benin"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Broda Shaggi won national acclaim as the street-smart 'Number 1 Fine Boy Agbero' interviewed on the streets of Lagos."
   },
@@ -4190,13 +4190,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p261", question: "Frank Edoho became a household television icon across Nigeria as the longtime host of which game show?",
-    options: ["Who Wants to Be a Millionaire? (Nigeria)", "The Weakest Link", "Family Feud", "Project Fame"],
+    options: ["Who Wants to Be a Millionaire?", "The Weakest Link", "Family Feud", "Project Fame"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Frank Edoho's suspenseful pauses and catchphrase 'Is that your final answer?' captivated millions of viewers from 2004 to 2017."
   },
   {
     id: "p262", question: "Which Nigerian female media mogul founded EbonyLife TV, EbonyLife Films, and produced blockbusters like 'The Wedding Party'?",
-    options: ["Mo Abudu (Mosunmola Abudu)", "Peace Anyiam-Osigwe", "Bolanle Austen-Peters", "Biola Alabi"],
+    options: ["Mo Abudu", "Peace Anyiam-Osigwe", "Bolanle Austen-Peters", "Biola Alabi"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Mo Abudu was dubbed 'Africa's Most Successful Woman' by Forbes for building EbonyLife Media and striking global partnerships with Netflix and Sony."
   },
@@ -4238,13 +4238,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p269", question: "Legendary filmmaker Tunde Kelani founded which pioneering production company that produced classics like 'Saworoide' and 'Ti Oluwa Ni Ile'?",
-    options: ["Mainframe Productions (Opomulero)", "Golden Effects", "Koga Studios", "Welling Cinema"],
+    options: ["Mainframe Productions", "Golden Effects", "Koga Studios", "Welling Cinema"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Tunde Kelani's Mainframe Productions championed indigenous Yoruba culture, folklore, and political satire for over three decades."
   },
   {
     id: "p270", question: "The 1999 political satire 'Saworoide', directed by Tunde Kelani, used which traditional instrument as a metaphor for civic accountability?",
-    options: ["A brass-bell talking drum (Saworoide)", "A royal flute", "A beaded gourd", "An iron gong"],
+    options: ["A brass-bell talking drum", "A royal flute", "A beaded gourd", "An iron gong"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "The brass-belled drum had a mystical curse: if an illegitimate or tyrannical monarch was crowned without ritual oaths, the drum's rhythm caused agonizing headache and death."
   },
@@ -4334,7 +4334,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p285", question: "The Nigerian diaspora enclave in London famously nicknamed 'Little Lagos' due to its bustling Nigerian shops, churches, and food is what?",
-    options: ["Peckham (Rye Lane)", "Brixton", "Camden", "Tottenham"],
+    options: ["Peckham", "Brixton", "Camden", "Tottenham"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Peckham in South London is celebrated as the cultural and commercial epicenter of the British-Nigerian community."
   },
@@ -4370,7 +4370,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p291", question: "Which Nigerian female artist made history in 2023 when her hit single 'People' topped charts across Europe, featuring Libianca?",
-    options: ["Libianca (Cameroonian-American, celebrated in Afrobeats)", "Ayra Starr", "Tems", "Simi"],
+    options: ["Libianca", "Ayra Starr", "Tems", "Simi"],
     answer: 0, category: "Pop Culture", difficulty: "hard",
     explanation: "Libianca's soulful Afrobeats ballad 'People' captured global audiences addressing mental health and depression."
   },
@@ -4382,7 +4382,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p293", question: "Which producer produced Wizkid's historic 2020 album 'Made in Lagos', including the hit single 'Essence'?",
-    options: ["P2J (Richard Isong)", "Sarz", "Legendury Beatz", "Kel-P"],
+    options: ["P2J", "Sarz", "Legendury Beatz", "Kel-P"],
     answer: 0, category: "Pop Culture", difficulty: "medium",
     explanation: "London-based Nigerian producer P2J executive produced 'Made in Lagos', crafting its lush, saxophone-drenched sonic identity."
   },
@@ -4424,7 +4424,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p300", question: "Veteran actress Sola Sobowale delivered an award-winning performance as the ruthless underworld monarch in which 2018 blockbuster?",
-    options: ["King of Boys (Eniola Salami)", "Lionheart", "Chief Daddy", "The Wedding Party"],
+    options: ["King of Boys", "Lionheart", "Chief Daddy", "The Wedding Party"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Sola Sobowale's portrayal of the political godmother Eniola Salami ('The Laburu') earned her the AMAA Best Actress award."
   },
@@ -4448,7 +4448,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p304", question: "The Nollywood movie market in Lagos where millions of VHS and VCD discs were historically sold and distributed in bulk is what?",
-    options: ["Idumota Market (Lagos Island)", "Alaba International", "Balogun Market", "Computer Village"],
+    options: ["Idumota Market", "Alaba International", "Balogun Market", "Computer Village"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Idumota was the commercial ground zero for Nollywood video marketers who financed early movies and handled national distribution."
   },
@@ -4484,7 +4484,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p310", question: "Burna Boy made history in June 2023 as the first African artist to headline a sold-out stadium in the UK at which venue?",
-    options: ["London Stadium (80,000 capacity)", "Wembley Stadium", "Old Trafford", "Emirates Stadium"],
+    options: ["London Stadium", "Wembley Stadium", "Old Trafford", "Emirates Stadium"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Burna Boy packed London Stadium with 80,000 roaring fans, setting an unprecedented global milestone for an African solo headline concert."
   },
@@ -4496,7 +4496,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p312", question: "Which Nigerian record producer produced Burna Boy's massive 2018 breakthrough anthem 'Ye'?",
-    options: ["Phantom (Benjamin Obadje)", "Kel-P", "Chopstix", "Telz"],
+    options: ["Phantom", "Kel-P", "Chopstix", "Telz"],
     answer: 0, category: "Pop Culture", difficulty: "medium",
     explanation: "Phantom produced the rich Fela-sampling beat for 'Ye', which became an unofficial modern Nigerian national anthem."
   },
@@ -4568,7 +4568,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p324", question: "Mai Atafo is acclaimed across Nigeria and Africa as the leading bespoke designer for which category of attire?",
-    options: ["Tailored bespoke men's suits and luxury bridal gowns (ATAFO)", "Streetwear jeans", "Traditional beads only", "Shoes and sneakers only"],
+    options: ["Tailored bespoke men's suits and luxury bridal gowns", "Streetwear jeans", "Traditional beads only", "Shoes and sneakers only"],
     answer: 0, category: "Pop Culture", difficulty: "easy",
     explanation: "Ohimai Atafo is the master of Nigerian red-carpet tailoring, styling Nollywood royalty, musicians, and lavish celebrity weddings."
   },
@@ -4604,7 +4604,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "p330", question: "Enebeli Elebuwa was a revered Nollywood veteran actor affectionately remembered by fans for playing which popular comic character in an 80s advert?",
-    options: ["Andrew (who wanted to 'check out' of Nigeria)", "Gringori", "Baba Sala", "Osuofia"],
+    options: ["Andrew", "Gringori", "Baba Sala", "Osuofia"],
     answer: 0, category: "Pop Culture", difficulty: "hard",
     explanation: "Enebeli played 'Andrew', the frustrated citizen who wanted to check out of Nigeria before being urged to stay and salvage the country."
   },
@@ -4832,13 +4832,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g133", question: "Which is the largest state in Nigeria by total land area?",
-    options: ["Niger State (76,363 km\u00b2)", "Borno State", "Taraba State", "Kaduna State"],
+    options: ["Niger State", "Borno State", "Taraba State", "Kaduna State"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Niger State covers over 76,000 square kilometres, making it larger than many European countries."
   },
   {
     id: "g134", question: "Which state is the smallest in land area in Nigeria?",
-    options: ["Lagos State (3,577 km\u00b2)", "Anambra State", "Imo State", "Abia State"],
+    options: ["Lagos State", "Anambra State", "Imo State", "Abia State"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Lagos is the smallest state by geographical size, yet it has the largest economy and urban population."
   },
@@ -4874,7 +4874,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g140", question: "Kakara Tea Estate, the largest highland tea plantation in West Africa producing Highland Tea, is situated on which plateau?",
-    options: ["Mambilla Plateau (Taraba State)", "Jos Plateau", "Obudu Plateau", "Biu Plateau"],
+    options: ["Mambilla Plateau", "Jos Plateau", "Obudu Plateau", "Biu Plateau"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "The lush tea estate on the Mambilla Plateau produces Nigeria's famous Highland Tea brand."
   },
@@ -4940,7 +4940,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g151", question: "Cross River National Park is internationally celebrated as a critical rainforest sanctuary for which critically endangered primate?",
-    options: ["Cross River Gorilla (Gorilla gorilla diehli)", "Mountain Gorilla", "Chimpanzee only", "Baboon only"],
+    options: ["Cross River Gorilla", "Mountain Gorilla", "Chimpanzee only", "Baboon only"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "The Cross River Gorilla is the most endangered gorilla subspecies in the world, with fewer than 300 individuals surviving in Nigeria and Cameroon."
   },
@@ -4970,43 +4970,43 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g156", question: "Okomu National Park, located in Edo State, is home to which endangered primate endemic to southwestern Nigeria?",
-    options: ["White-throated Guenon (Cercopithecus erythrogaster)", "Olive Baboon", "Red Colobus", "Mandrill"],
+    options: ["White-throated Guenon", "Olive Baboon", "Red Colobus", "Mandrill"],
     answer: 0, category: "General Knowledge", difficulty: "hard",
     explanation: "Okomu National Park preserves the last remaining lowland tropical rainforest in Edo State, harbouring forest elephants and white-throated monkeys."
   },
   {
     id: "g157", question: "Kamuku National Park, characterized by Guinea savannah vegetation and granite inselbergs, is located in which state?",
-    options: ["Kaduna State (Birnin Gwari)", "Niger State", "Katsina State", "Zamfara State"],
+    options: ["Kaduna State", "Niger State", "Katsina State", "Zamfara State"],
     answer: 0, category: "General Knowledge", difficulty: "hard",
     explanation: "Kamuku National Park protects wildlife such as roan antelopes and baboons in the Birnin Gwari woodland ecosystem."
   },
   {
     id: "g158", question: "The Afi Mountain Wildlife Sanctuary in Cross River State is famed for protecting which rare bird species?",
-    options: ["Bare-necked Rockfowl (Picathartes oreas)", "Grey Parrot", "Crowned Crane", "Ostrich"],
+    options: ["Bare-necked Rockfowl", "Grey Parrot", "Crowned Crane", "Ostrich"],
     answer: 0, category: "General Knowledge", difficulty: "hard",
     explanation: "Afi Mountain is one of the world's most vital roosting sanctuaries for the prehistoric-looking Picathartes bird and drill monkeys."
   },
   {
     id: "g159", question: "Drill Ranch in Calabar and Afi Mountain, founded by Peter Jenkins and Liza Gadsby, is dedicated to rehabilitating which endangered primate?",
-    options: ["The Drill (Mandrillus leucophaeus)", "Spider Monkey", "Golden Tamarin", "Vervet Monkey"],
+    options: ["The Drill", "Spider Monkey", "Golden Tamarin", "Vervet Monkey"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "Drill Ranch has bred and protected hundreds of drills, one of Africa's most endangered and elusive forest monkeys."
   },
   {
     id: "g160", question: "The Lekki Conservation Centre in Lagos, managed by the Nigerian Conservation Foundation (NCF), features what famous adventure attraction?",
-    options: ["Africa's longest canopy walkway (401 metres)", "A zip line across the lagoon", "A dolphin lagoon", "A cable car to Eko Atlantic"],
+    options: ["Africa's longest canopy walkway", "A zip line across the lagoon", "A dolphin lagoon", "A cable car to Eko Atlantic"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "The 401-meter suspension canopy walkway rises above the mangrove swamp, offering panoramic views of coastal wildlife and flora."
   },
   {
     id: "g161", question: "Nigeria holds the largest proven natural gas reserves in Africa, ranking approximately where in the world?",
-    options: ["Top 10 (approx. 9th globally with over 200 TCF)", "1st in the world", "25th in the world", "50th in the world"],
+    options: ["Top 10", "1st in the world", "25th in the world", "50th in the world"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "Nigeria possesses over 208 trillion cubic feet (TCF) of proven natural gas, often described as a gas province with a drop of oil."
   },
   {
     id: "g162", question: "The Bonny Island Liquefied Natural Gas (NLNG) plant in Rivers State operates how many operational production trains as of 2024?",
-    options: ["6 operational trains (with Train 7 under construction)", "2 trains", "4 trains", "10 trains"],
+    options: ["6 operational trains", "2 trains", "4 trains", "10 trains"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "NLNG is one of the world's premier LNG exporters, supplying cleaner energy to Europe, Asia, and the Americas."
   },
@@ -5036,7 +5036,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g167", question: "Tantalite and Columbite, critical rare-metal minerals used in modern smartphone microchips, were historically mined on which plateau?",
-    options: ["Jos Plateau (Plateau State)", "Obudu Plateau", "Mambilla Plateau", "Biu Plateau"],
+    options: ["Jos Plateau", "Obudu Plateau", "Mambilla Plateau", "Biu Plateau"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "In the mid-20th century, Nigeria was the world's leading exporter of columbite (niobium ore) mined alongside cassiterite (tin) on the Jos Plateau."
   },
@@ -5048,7 +5048,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g169", question: "The Segilola Gold Project, Nigeria's first commercial large-scale industrial gold mine, is located in which state?",
-    options: ["Osun State (Iperindo)", "Zamfara State", "Niger State", "Kano State"],
+    options: ["Osun State", "Zamfara State", "Niger State", "Kano State"],
     answer: 0, category: "General Knowledge", difficulty: "hard",
     explanation: "Thor Explorations operates the Segilola open-pit gold mine in Osun State, producing over 90,000 ounces of gold annually."
   },
@@ -5174,7 +5174,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g190", question: "Mount Patti, a 1,500-foot landmark hill in Lokoja, is historic because which British woman coined the name 'Nigeria' from its heights?",
-    options: ["Flora Shaw (later Lady Lugard)", "Mary Slessor", "Queen Victoria", "Gertrude Bell"],
+    options: ["Flora Shaw", "Mary Slessor", "Queen Victoria", "Gertrude Bell"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Flora Shaw, colonial journalist for The Times of London, viewed the Niger from Mount Patti and coined the name 'Nigeria' in an 1897 article."
   },
@@ -5222,7 +5222,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g198", question: "Zuma Rock, the colossal natural monolith rising 725 metres above its surroundings, is situated in which state along the Abuja-Kaduna expressway?",
-    options: ["Niger State (near Madalla/Suleja)", "FCT Abuja", "Kaduna State", "Kogi State"],
+    options: ["Niger State", "FCT Abuja", "Kaduna State", "Kogi State"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Zuma Rock stands proudly in Niger State just outside Abuja, famous for its natural human-face profile carved into the rock face."
   },
@@ -5258,13 +5258,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g204", question: "The Dufuna Canoe, discovered in Yobe State in 1987, holds what astonishing distinction in global archaeology?",
-    options: ["Oldest known boat/canoe discovered in Africa (approx. 8,000 years old)", "Largest iron ship in Africa", "First Portuguese vessel", "A royal burial barge"],
+    options: ["Oldest known boat/canoe discovered in Africa", "Largest iron ship in Africa", "First Portuguese vessel", "A royal burial barge"],
     answer: 0, category: "General Knowledge", difficulty: "hard",
     explanation: "Radiocarbon-dated to circa 6000 BC, the 8.4-meter blackwood Dufuna canoe is the third oldest dugout canoe in the world."
   },
   {
     id: "g205", question: "The Sungbo's Eredo earthen rampart and ditch system in Ogun and Lagos states is recognized as what?",
-    options: ["One of the largest pre-colonial earthen monuments in Africa (160 km perimeter)", "A stone castle", "A canal for British ships", "A modern railway bed"],
+    options: ["One of the largest pre-colonial earthen monuments in Africa", "A stone castle", "A canal for British ships", "A modern railway bed"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "Built around the 10th century in honor of the wealthy noblewoman Bilikisu Sungbo, its perimeter moats exceed the volume of the Great Pyramid."
   },
@@ -5276,7 +5276,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g207", question: "The prestigious National Institute for Policy and Strategic Studies (NIPSS), where senior leaders train, is located in which town?",
-    options: ["Kuru, Plateau State (near Jos)", "Zaria", "Abuja", "Kaduna"],
+    options: ["Kuru, Plateau State", "Zaria", "Abuja", "Kaduna"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "Graduates of NIPSS Kuru earn the prestigious post-nominal title 'mni' (Member of the National Institute)."
   },
@@ -5300,13 +5300,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g211", question: "The Nigerian Law School operates its headquarters (Bwari campus) in which territory?",
-    options: ["Federal Capital Territory (Abuja)", "Lagos State", "Enugu State", "Kano State"],
+    options: ["Federal Capital Territory", "Lagos State", "Enugu State", "Kano State"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Law graduates must complete professional bar vocational training at one of the Nigerian Law School campuses before being called to the Nigerian Bar."
   },
   {
     id: "g212", question: "The Nigerian Institute of Advanced Legal Studies (NIALS) is located within the campus of which institution?",
-    options: ["University of Lagos (UNILAG)", "University of Ibadan", "ABU Zaria", "University of Abuja"],
+    options: ["University of Lagos", "University of Ibadan", "ABU Zaria", "University of Abuja"],
     answer: 0, category: "General Knowledge", difficulty: "hard",
     explanation: "NIALS is Nigeria's premier apex legal research center, situated on the lagoon campus of UNILAG in Akoka."
   },
@@ -5324,7 +5324,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g215", question: "Which public university in Nigeria was formerly named the University of Ife before being renamed in 1987?",
-    options: ["Obafemi Awolowo University (OAU)", "University of Ibadan", "Lagos State University", "University of Benin"],
+    options: ["Obafemi Awolowo University", "University of Ibadan", "Lagos State University", "University of Benin"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "OAU in Ile-Ife was renamed in honor of Chief Obafemi Awolowo, renowned for its stunning modernist Bauhaus architecture designed by Arieh Sharon."
   },
@@ -5336,7 +5336,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g217", question: "The University of Ibadan (UI) holds which historic institutional motto in Latin on its coat of arms?",
-    options: ["'Recte Sapere Fons' (To think straight is the fountain of knowledge)", "'Lux in Tenebris'", "'Scientia Potentia Est'", "'Veritas Liberat'"],
+    options: ["'Recte Sapere Fons'", "'Lux in Tenebris'", "'Scientia Potentia Est'", "'Veritas Liberat'"],
     answer: 0, category: "General Knowledge", difficulty: "hard",
     explanation: "Established in 1948 as a college of the University of London, UI is Nigeria's premier first-generation university."
   },
@@ -5378,7 +5378,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g224", question: "The Nigerian Naira was officially introduced on January 1, 1973, replacing which former colonial currency?",
-    options: ["The Nigerian Pound (at a rate of \u00a31 = \u20a62)", "The British Guinea", "The West African Shilling", "The Cowrie Shell"],
+    options: ["The Nigerian Pound", "The British Guinea", "The West African Shilling", "The Cowrie Shell"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "The change to the decimal currency system retired the pound, introducing the Naira (equal to 100 Kobo)."
   },
@@ -5462,7 +5462,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g238", question: "The National Bureau of Statistics (NBS) in Nigeria is responsible for calculating which key economic indices?",
-    options: ["Inflation Rate (CPI), Gross Domestic Product (GDP), and Unemployment", "Foreign exchange rates only", "Tax collections", "National budget expenditure only"],
+    options: ["Inflation Rate, Gross Domestic Product, and Unemployment", "Foreign exchange rates only", "Tax collections", "National budget expenditure only"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "The NBS is the authoritative coordinator of the National Statistical System, producing monthly macroeconomic data."
   },
@@ -5474,7 +5474,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g240", question: "The Dangote Petroleum Refinery in the Lekki Free Zone, Lagos, holds what record in global oil refining?",
-    options: ["World's largest single-train crude oil refinery (650,000 barrels per day capacity)", "Oldest refinery in West Africa", "First offshore floating refinery", "A nuclear-powered facility"],
+    options: ["World's largest single-train crude oil refinery", "Oldest refinery in West Africa", "First offshore floating refinery", "A nuclear-powered facility"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Aliko Dangote's $20 billion refinery was commissioned in May 2023, engineered to turn Nigeria from a net fuel importer into an exporter."
   },
@@ -5504,7 +5504,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g245", question: "Palm oil and palm kernel exports were the economic backbone of which region of Nigeria prior to the petroleum boom?",
-    options: ["Eastern Region (and parts of the Mid-West)", "Northern Region", "Western Region", "Lagos Colony only"],
+    options: ["Eastern Region", "Northern Region", "Western Region", "Lagos Colony only"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Eastern Nigeria was the world's leading exporter of palm oil, pioneered by the peasant farming and palm plantations of the Niger Delta hinterland."
   },
@@ -5516,7 +5516,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g247", question: "Mobolaji Johnson Railway Station, the grand terminal station in Ebute Metta, Lagos, was named after which historical leader?",
-    options: ["Brigadier Mobolaji Johnson (first Military Governor of Lagos State)", "Sir John Macpherson", "Ernest Shonekan", "Babaginda"],
+    options: ["Brigadier Mobolaji Johnson", "Sir John Macpherson", "Ernest Shonekan", "Babaginda"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "Mobolaji Johnson governed Lagos from 1967 to 1975, overseeing the construction of pioneer expressways, bridges, and reclamation works."
   },
@@ -5528,7 +5528,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g249", question: "The Itakpe-Ajaokuta-Warri railway line, which connects Kogi State to the Atlantic port of Warri in Delta State, opened for passenger operations after how many years of construction?",
-    options: ["Over 30 years (begun in 1987, commissioned in 2020)", "5 years", "10 years", "50 years"],
+    options: ["Over 30 years", "5 years", "10 years", "50 years"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "The 326 km central railway was finally completed and launched in September 2020 by President Buhari, linking Itakpe iron mines to Ujevwu, Warri."
   },
@@ -5564,7 +5564,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g255", question: "The iconic street landmark 'Tafawa Balewa Square' (TBS) in Lagos Island, site of the 1960 Independence celebrations, was formerly what colonial ground?",
-    options: ["Lagos Race Course (horse racing)", "A British cricket lawn", "A naval shipyard", "An execution yard"],
+    options: ["Lagos Race Course", "A British cricket lawn", "A naval shipyard", "An execution yard"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "TBS was originally the historic Race Course; the Union Jack was lowered and the green-white-green flag hoisted there at midnight on October 1, 1960."
   },
@@ -5606,13 +5606,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g262", question: "The Lekki Free Trade Zone (LFTZ), spanning over 16,500 hectares, was established through a joint venture between Lagos State and which nation's consortium?",
-    options: ["China (China-Africa Lekki Investment Ltd)", "United States", "United Kingdom", "Japan"],
+    options: ["China", "United States", "United Kingdom", "Japan"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "The zone houses multi-billion-dollar refineries, deep-sea ports, petrochemical complexes, and manufacturing parks."
   },
   {
     id: "g263", question: "Eko Atlantic City is a massive 10-square-kilometer coastal city reclamation project built on land reclaimed from which body of water?",
-    options: ["The Atlantic Ocean (along Victoria Island's former Bar Beach)", "Lagos Lagoon", "Lekki Peninsula creek", "Badagry Creek"],
+    options: ["The Atlantic Ocean", "Lagos Lagoon", "Lekki Peninsula creek", "Badagry Creek"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Protected by the 8.5 km 'Great Wall of Lagos' sea revetment, Eko Atlantic stopped decades of ocean surge erosion along Ahmadu Bello Way."
   },
@@ -5648,7 +5648,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g269", question: "The National Identity Management Commission (NIMC) issues what mandatory 11-digit identification number to Nigerian citizens and legal residents?",
-    options: ["National Identification Number (NIN)", "BVN", "Tax ID", "Voter ID"],
+    options: ["National Identification Number", "BVN", "Tax ID", "Voter ID"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "The NIN links biometric data, passports, SIM cards, driver's licenses, and bank accounts in a single national database."
   },
@@ -5666,7 +5666,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g272", question: "The Joint Admissions and Matriculation Board (JAMB) conducts which unified entrance examination for university and polytechnic candidates in Nigeria?",
-    options: ["UTME (Unified Tertiary Matriculation Examination)", "WAEC", "NECO", "NABTEB"],
+    options: ["UTME", "WAEC", "NECO", "NABTEB"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Established in 1978, JAMB administers the computer-based UTME taken by nearly 2 million secondary-school leavers each year."
   },
@@ -5696,13 +5696,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g277", question: "The Academic Staff Union of Universities (ASUU) was formed in 1978 as the successor to which trade union?",
-    options: ["National Association of University Teachers (NAUT)", "University Lecturers Front", "Academic Guild of Nigeria", "Tertiary Educators Union"],
+    options: ["National Association of University Teachers", "University Lecturers Front", "Academic Guild of Nigeria", "Tertiary Educators Union"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "ASUU has historically engaged in national negotiations and strikes demanding funding, university autonomy, and academic allowances."
   },
   {
     id: "g278", question: "The National Library of Nigeria, established by the National Library Act of 1964, serves as the apex legal depository for what?",
-    options: ["All books, journals, newspapers, and monographs published in Nigeria (allocating ISBN and ISSN numbers)", "Ancient manuscripts only", "Judicial records only", "Military maps only"],
+    options: ["All books, journals, newspapers, and monographs published in Nigeria", "Ancient manuscripts only", "Judicial records only", "Military maps only"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "Under the legal deposit law, publishers must deposit copies of every printed work in Nigeria with the National Library."
   },
@@ -5720,19 +5720,19 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g281", question: "The National Museum Lagos, located at Onikan, houses the historic bullet-riddled Mercedes limousine in which which Head of State was assassinated?",
-    options: ["General Murtala Muhammed (assassinated in 1976)", "General Aguiyi-Ironsi", "General Sani Abacha", "Alhaji Abubakar Tafawa Balewa"],
+    options: ["General Murtala Muhammed", "General Aguiyi-Ironsi", "General Sani Abacha", "Alhaji Abubakar Tafawa Balewa"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Murtala Muhammed's black unarmored Mercedes-Benz 230.6 is preserved on display at the National Museum Onikan as a somber national relic."
   },
   {
     id: "g282", question: "The Jos Museum, established in 1952 by British archaeologist Bernard Fagg, is renowned for its world-class collection of what ancient artifacts?",
-    options: ["Nok terracotta sculptures and traditional architectural models (MOTNA)", "Bronze cannons", "Roman coins", "Dinosaur bones"],
+    options: ["Nok terracotta sculptures and traditional architectural models", "Bronze cannons", "Roman coins", "Dinosaur bones"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "Jos Museum showcases ancient Nok terracottas and MOTNA (Museum of Traditional Nigerian Architecture) with life-size replica palaces."
   },
   {
     id: "g283", question: "The National War Museum in Umuahia, Abia State, preserves military hardware, armored tanks, and which subterranean installation from the Civil War?",
-    options: ["The underground Radio Biafra bunker ('Ojukwu Bunker')", "A submarine dock", "A nuclear silo", "A fighter hangar"],
+    options: ["The underground Radio Biafra bunker", "A submarine dock", "A nuclear silo", "A fighter hangar"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Visitors descend into Ojukwu's concealed underground bunker and view Biafran armored Red Devils and federal artillery pieces."
   },
@@ -5762,7 +5762,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g288", question: "The Rubber Research Institute of Nigeria (RRIN), which researches natural rubber and gum arabic, is situated in which state?",
-    options: ["Edo State (Iyanomo, near Benin City)", "Delta State", "Ogun State", "Cross River State"],
+    options: ["Edo State", "Delta State", "Ogun State", "Cross River State"],
     answer: 0, category: "General Knowledge", difficulty: "hard",
     explanation: "RRIN develops elite rubber clones for the automotive tyre and manufacturing industries from its plantations in Edo State."
   },
@@ -5786,7 +5786,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g292", question: "The National Animal Production Research Institute (NAPRI), which breeds improved Shika brown poultry and dairy cows, is affiliated with which university?",
-    options: ["Ahmadu Bello University (ABU) Zaria", "University of Ibadan", "UNN", "FUTA"],
+    options: ["Ahmadu Bello University Zaria", "University of Ibadan", "UNN", "FUTA"],
     answer: 0, category: "General Knowledge", difficulty: "hard",
     explanation: "NAPRI is located at Shika, Zaria, driving genetics research to boost beef and milk production in Nigerian livestock."
   },
@@ -5822,13 +5822,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g298", question: "The National Biosafety Management Agency (NBMA) in Nigeria is tasked with which regulatory function?",
-    options: ["Regulating genetically modified organisms (GMOs) and modern biotechnology safety", "Vaccine clinical trials only", "Food import inspection at ports", "Forest logging licenses"],
+    options: ["Regulating genetically modified organisms and modern biotechnology safety", "Vaccine clinical trials only", "Food import inspection at ports", "Forest logging licenses"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "NBMA ensures that modern gene technology and GM crops (such as Bt cotton and cowpea) are thoroughly evaluated for human and environmental safety."
   },
   {
     id: "g299", question: "The Standards Organisation of Nigeria (SON) certifies manufactured goods with which well-known mandatory quality mark?",
-    options: ["MANCAP (Mandatory Conformity Assessment Programme) / SONCAP", "ISO only", "CE mark", "NAFDAC number only"],
+    options: ["MANCAP / SONCAP", "ISO only", "CE mark", "NAFDAC number only"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "SON tests industrial products, building materials, and electronics, issuing the MANCAP quality logo to authentic Nigerian manufacturers."
   },
@@ -5846,7 +5846,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g302", question: "The Consumer Protection Council of Nigeria was overhauled and renamed in 2019 under which new statutory commission?",
-    options: ["Federal Competition and Consumer Protection Commission (FCCPC)", "Consumer Rights Board", "National Fair Trade Agency", "Public Complaints Commission"],
+    options: ["Federal Competition and Consumer Protection Commission", "Consumer Rights Board", "National Fair Trade Agency", "Public Complaints Commission"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Under Babatunde Irukera, the FCCPC emerged as a muscular enforcer protecting consumer rights, investigating predatory loan apps, and penalizing monopolies."
   },
@@ -5864,7 +5864,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g305", question: "The Nigerian Sovereign Investment Authority (NSIA) operates three ring-fenced funds: The Stabilization Fund, The Future Generations Fund, and what third fund?",
-    options: ["The Nigeria Infrastructure Fund (NIF)", "The Debt Recovery Fund", "The Oil Dividend Fund", "The Youth Employment Fund"],
+    options: ["The Nigeria Infrastructure Fund", "The Debt Recovery Fund", "The Oil Dividend Fund", "The Youth Employment Fund"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "The Infrastructure Fund co-finances critical national projects like the Second Niger Bridge, Lagos-Ibadan Expressway, and Presidential Fertilizer Initiative."
   },
@@ -5876,13 +5876,13 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g307", question: "Indorama Eleme Petrochemicals, located in Port Harcourt, operates one of the world's largest single-train production facilities for which fertilizer?",
-    options: ["Granular Urea (over 3 million metric tonnes per annum)", "Ammonium Nitrate", "Phosphate rock", "Sulfuric acid"],
+    options: ["Granular Urea", "Ammonium Nitrate", "Phosphate rock", "Sulfuric acid"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "Indorama transformed the privatized Eleme complex into a world-class manufacturing hub, exporting petrochemical resins and urea across the globe."
   },
   {
     id: "g308", question: "The Notore Chemical Industries plant in Onne, Rivers State, was formerly known as what federal fertilizer complex before privatization?",
-    options: ["National Fertilizer Company of Nigeria (NAFCON)", "Federal Fertilizer Corp", "Niger Basin Fertilizer", "Rivers Agro Chemicals"],
+    options: ["National Fertilizer Company of Nigeria", "Federal Fertilizer Corp", "Niger Basin Fertilizer", "Rivers Agro Chemicals"],
     answer: 0, category: "General Knowledge", difficulty: "hard",
     explanation: "NAFCON was built in the 1980s as Sub-Saharan Africa's first modern nitrogenous fertilizer complex before its revival by Notore in 2005."
   },
@@ -5906,7 +5906,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g312", question: "Gum Arabic, an essential emulsifier used in soft drinks, cosmetics, and confectionery, is harvested from Acacia trees across which belt in Nigeria?",
-    options: ["The Sahel and Sudan Savannah (Borno, Yobe, Jigawa, Kano, Katsina)", "The Niger Delta mangroves", "The rainforest belt of Ogun and Ondo", "The Jos plateau only"],
+    options: ["The Sahel and Sudan Savannah", "The Niger Delta mangroves", "The rainforest belt of Ogun and Ondo", "The Jos plateau only"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "Nigeria ranks as the world's second-largest exporter of high-grade Acacia senegal and Acacia seyal gum arabic after Sudan."
   },
@@ -5918,7 +5918,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g314", question: "Cassava production in Nigeria ranks where in the entire world by total annual volume?",
-    options: ["Number 1 in the world (over 60 million metric tonnes per annum)", "Number 5", "Number 10", "Number 20"],
+    options: ["Number 1 in the world", "Number 5", "Number 10", "Number 20"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "Nigeria is the undisputed global champion of cassava production, producing over 20% of the world's total cassava crop."
   },
@@ -5942,7 +5942,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g318", question: "The Calabar Free Trade Zone (CFTZ), established in 1992, was historic in Nigeria as what?",
-    options: ["Nigeria's first dedicated Export Processing Zone (EPZ)", "A private cryptocurrency hub", "An agricultural cooperative only", "A military cantonment"],
+    options: ["Nigeria's first dedicated Export Processing Zone", "A private cryptocurrency hub", "An agricultural cooperative only", "A military cantonment"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "CFTZ paved the way for modern industrial free trade zones in Nigeria, managed by the Nigeria Export Processing Zones Authority (NEPZA)."
   },
@@ -5954,7 +5954,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g320", question: "The Federal Inland Revenue Service (FIRS) is the statutory agency charged with assessing, collecting, and accounting for which revenues?",
-    options: ["Federal taxes: Companies Income Tax (CIT), Value Added Tax (VAT), and Petroleum Profits Tax (PPT)", "Customs tariffs only", "Vehicle road licenses only", "Court fines only"],
+    options: ["Federal taxes: Companies Income Tax, Value Added Tax, and Petroleum Profits Tax", "Customs tariffs only", "Vehicle road licenses only", "Court fines only"],
     answer: 0, category: "General Knowledge", difficulty: "easy",
     explanation: "FIRS collects trillions of Naira annually in non-oil and oil taxes to fund the federal, state, and local government budgets."
   },
@@ -5978,7 +5978,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g324", question: "The Niger Delta Development Commission (NDDC) was established in 2000 by President Obasanjo to replace which previous agency?",
-    options: ["Oil Mineral Producing Areas Development Commission (OMPADEC)", "Niger Delta Basin Authority", "Rivers Basin Commission", "Federal Oil Relief Agency"],
+    options: ["Oil Mineral Producing Areas Development Commission", "Niger Delta Basin Authority", "Rivers Basin Commission", "Federal Oil Relief Agency"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "NDDC was created with funding from federal allocations and statutory contributions from oil companies to execute developmental projects across nine oil-producing states."
   },
@@ -5996,7 +5996,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "g327", question: "The Six Geopolitical Zones of Nigeria (North-West, North-East, North-Central, South-West, South-East, South-South) were originally recommended during which historic conference?",
-    options: ["1994\u20131995 National Constitutional Conference (championed by Dr. Alex Ekwueme)", "1979 Constituent Assembly", "1960 Independence Conference", "2014 National Conference"],
+    options: ["1994–1995 National Constitutional Conference", "1979 Constituent Assembly", "1960 Independence Conference", "2014 National Conference"],
     answer: 0, category: "General Knowledge", difficulty: "medium",
     explanation: "Former Vice President Dr. Alex Ekwueme proposed the six geopolitical zones as a creative framework for power-sharing and regional balance."
   },
@@ -6339,7 +6339,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     id: "s049", question: "Which Nigerian club based in Ibadan won the inaugural African Cup Winners' Cup in 1976, Nigeria's first continental football club trophy?",
-    options: ["Rangers International", "Shooting Stars (3SC)", "Bendel Insurance", "Stationery Stores"],
+    options: ["Rangers International", "Shooting Stars", "Bendel Insurance", "Stationery Stores"],
     answer: 1, category: "Sports", difficulty: "medium",
     explanation: "Shooting Stars defeated Cameroon's Tonnerre Yaoundé 4-2 on aggregate in December 1976 with stars like Muda Lawal and Segun Odegbami."
   },
