@@ -18,7 +18,11 @@ import {
 export async function POST(req: NextRequest) {
   try {
     const clientIp = getClientIp(req);
-    const rateCheck = checkRateLimit(`math-league-score:${clientIp}`, 6, 60);
+    const body = await req.json();
+    const isInProgress = Boolean(body?.inProgress);
+    const rateCheck = isInProgress
+      ? checkRateLimit(`math-league-checkpoint:${clientIp}`, 40, 60)
+      : checkRateLimit(`math-league-score:${clientIp}`, 6, 60);
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: "Too many submissions. Please pace your sprints.", retryAfter: rateCheck.retryAfter },
@@ -26,7 +30,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
     const {
       leagueCode,
       userId,
@@ -51,9 +54,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Access prohibited." }, { status: 403 });
     }
 
-    const scoreValidation = isPlausibleScore(score, totalQuestions);
-    if (!scoreValidation.valid) {
-      return NextResponse.json({ error: scoreValidation.reason || "Invalid score values." }, { status: 400 });
+    if (!(isInProgress && totalQuestions === 0 && score === 0)) {
+      const scoreValidation = isPlausibleScore(score, totalQuestions);
+      if (!scoreValidation.valid) {
+        return NextResponse.json({ error: scoreValidation.reason || "Invalid score values." }, { status: 400 });
+      }
     }
 
     const cleanUsername = sanitizeScholarName(username);
@@ -97,7 +102,7 @@ export async function POST(req: NextRequest) {
       format,
     });
 
-    if (persisted.stored) {
+    if (persisted.stored && !isInProgress) {
       after(async () => {
         const fetched = await getOrRestoreMathleticsLeague(cleanLeagueCode);
         if (!fetched) return;

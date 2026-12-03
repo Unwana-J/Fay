@@ -15,7 +15,11 @@ import {
 export async function POST(req: NextRequest) {
   try {
     const clientIp = getClientIp(req);
-    const rateCheck = checkRateLimit(`league-score:${clientIp}`, 6, 60);
+    const body = await req.json();
+    const isInProgress = Boolean(body?.inProgress);
+    const rateCheck = isInProgress
+      ? checkRateLimit(`league-checkpoint:${clientIp}`, 40, 60)
+      : checkRateLimit(`league-score:${clientIp}`, 6, 60);
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: "Too many submissions. Please pace your rounds.", retryAfter: rateCheck.retryAfter },
@@ -23,7 +27,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
     const {
       leagueCode,
       userId,
@@ -44,9 +47,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Access prohibited." }, { status: 403 });
     }
 
-    const scoreValidation = isPlausibleScore(score, totalQuestions);
-    if (!scoreValidation.valid) {
-      return NextResponse.json({ error: scoreValidation.reason || "Invalid score values." }, { status: 400 });
+    if (!(isInProgress && totalQuestions === 0 && score === 0)) {
+      const scoreValidation = isPlausibleScore(score, totalQuestions);
+      if (!scoreValidation.valid) {
+        return NextResponse.json({ error: scoreValidation.reason || "Invalid score values." }, { status: 400 });
+      }
     }
 
     const cleanUsername = sanitizeScholarName(username);
@@ -114,7 +119,23 @@ export async function POST(req: NextRequest) {
       )[0];
 
       if (existingRecord) {
-        if (body.isBonusExtension || totalQuestions > (existingRecord.total_questions || 0)) {
+        if (
+          isInProgress ||
+          body.isBonusExtension ||
+          totalQuestions > (existingRecord.total_questions || 0)
+        ) {
+          // Never regress a completed attempt with a smaller checkpoint
+          if (isInProgress && totalQuestions < (existingRecord.total_questions || 0)) {
+            return NextResponse.json({
+              success: true,
+              stored: true,
+              inProgress: true,
+              dayNumber,
+              points: existingRecord.points,
+              data: existingRecord,
+            });
+          }
+
           const { data: updated, error: updateError } = await supabase
             .from("league_scores")
             .update({
@@ -128,8 +149,17 @@ export async function POST(req: NextRequest) {
             .select()
             .maybeSingle();
 
-          // If RLS FOR UPDATE policy is not enabled in Supabase, updated will be null — fall back to INSERT
+          // If RLS FOR UPDATE policy is not enabled in Supabase, updated will be null — fall back to INSERT (final/bonus only)
           if (updateError || !updated) {
+            if (isInProgress) {
+              return NextResponse.json({
+                success: true,
+                stored: false,
+                inProgress: true,
+                dayNumber,
+                points,
+              });
+            }
             const { data: extInserted } = await supabase
               .from("league_scores")
               .insert([
@@ -163,7 +193,8 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({
             success: true,
             stored: true,
-            isBonusExtension: true,
+            inProgress: isInProgress,
+            isBonusExtension: Boolean(body.isBonusExtension),
             dayNumber,
             points,
             data: updated,
@@ -207,39 +238,42 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const leagueTitle = leagueRow?.title || "your Trivia league";
-      const creatorId = leagueRow?.creator_id ? String(leagueRow.creator_id) : "";
-      after(async () => {
-        if (!supabase) return;
-        const { data: leaguePlayers } = await supabase
-          .from("league_scores")
-          .select("user_id")
-          .eq("league_code", cleanLeagueCode)
-          .gt("day_number", 0)
-          .limit(60);
-        const recipientIds = [
-          creatorId,
-          ...(leaguePlayers || []).map((r: { user_id?: string | null }) =>
-            String(r.user_id || "").split("__ext_")[0]
-          ),
-        ];
-        await sendSocialPushToUsers(
-          recipientIds,
-          {
-            title: `${cleanUsername} finished Drop ${dayNumber}`,
-            body: `Scored ${score}/${totalQuestions} in ${leagueTitle}.`,
-            url: `/games/trivia/league/${cleanLeagueCode}`,
-            tag: `fey-trivia-league-${cleanLeagueCode}-d${dayNumber}`,
-            template: "social_trivia_league_score",
-            renotify: true,
-          },
-          { excludeUserId: playerIdentifier }
-        );
-      });
+      if (!isInProgress) {
+        const leagueTitle = leagueRow?.title || "your Trivia league";
+        const creatorId = leagueRow?.creator_id ? String(leagueRow.creator_id) : "";
+        after(async () => {
+          if (!supabase) return;
+          const { data: leaguePlayers } = await supabase
+            .from("league_scores")
+            .select("user_id")
+            .eq("league_code", cleanLeagueCode)
+            .gt("day_number", 0)
+            .limit(60);
+          const recipientIds = [
+            creatorId,
+            ...(leaguePlayers || []).map((r: { user_id?: string | null }) =>
+              String(r.user_id || "").split("__ext_")[0]
+            ),
+          ];
+          await sendSocialPushToUsers(
+            recipientIds,
+            {
+              title: `${cleanUsername} finished Drop ${dayNumber}`,
+              body: `Scored ${score}/${totalQuestions} in ${leagueTitle}.`,
+              url: `/games/trivia/league/${cleanLeagueCode}`,
+              tag: `fey-trivia-league-${cleanLeagueCode}-d${dayNumber}`,
+              template: "social_trivia_league_score",
+              renotify: true,
+            },
+            { excludeUserId: playerIdentifier }
+          );
+        });
+      }
 
       return NextResponse.json({
         success: true,
         stored: true,
+        inProgress: isInProgress,
         dayNumber,
         points,
         data: inserted,

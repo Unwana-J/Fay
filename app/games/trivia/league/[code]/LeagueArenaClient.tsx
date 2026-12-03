@@ -58,7 +58,8 @@ import {
   isAnswerAccepted,
 } from "@/lib/trivia-answer-overrides";
 import ContestAnswerButton from "@/components/trivia/ContestAnswerButton";
-import { TRIVIA_QUESTIONS, type TriviaQuestion } from "@/lib/trivia-questions";
+import { getDisplayOptionOrder, TRIVIA_QUESTIONS, type TriviaQuestion } from "@/lib/trivia-questions";
+import { computeWallClockRemaining } from "@/lib/quiz-session-guard";
 import { playAudioTone } from "@/lib/sound";
 import confetti from "canvas-confetti";
 import UserAvatar from "@/components/ui/UserAvatar";
@@ -142,107 +143,169 @@ export default function LeagueArenaClient({
         const storedScoresRaw = localStorage.getItem(`fey_league_scores_${leagueCode}`);
         let localScores: LeagueDailyScore[] = storedScoresRaw ? JSON.parse(storedScoresRaw) : [];
 
-        // Check for abandoned in-flight session from previous exit / page close
+        // Resume in-flight session on hard refresh (wall-clock timer, never restarts Q1)
         const inFlightRaw = localStorage.getItem(`fey_league_in_flight_${leagueCode}`);
         if (inFlightRaw) {
+          let resumedInPlace = false;
           try {
             const session = JSON.parse(inFlightRaw);
-            if (session && session.dayNumber) {
+            if (session && session.dayNumber && Array.isArray(session.questionIds) && session.questionIds.length > 0) {
               const cleanPlayerName = (profile.username && profile.username !== "Scholar" && profile.username !== "Learner" ? profile.username : "Player").trim();
               const myUserKey = cleanPlayerName.toLowerCase();
-              const alreadyScored = localScores.some(
+              const existingLocal = localScores.find(
                 (s) =>
                   s.dayNumber === session.dayNumber &&
                   ((s.username || "").trim().toLowerCase() === myUserKey ||
                     (profile.id && s.userId === profile.id))
               );
+              const alreadyCompletedFull =
+                Boolean(existingLocal) &&
+                !session.isBonusRound &&
+                (existingLocal!.questionResults?.length || existingLocal!.totalQuestions || 0) >= session.questionIds.length;
 
-              if (!alreadyScored || session.isBonusRound) {
-                const answeredMap = new Map<string, { questionId: string; correct: boolean; selected: number }>(
-                  (session.questionResults || []).map((r: { questionId: string; correct: boolean; selected: number }) => [
-                    r.questionId,
-                    r,
-                  ])
-                );
-                const finalResults: Array<{ questionId: string; correct: boolean; selected: number }> = [];
-                for (const qId of session.questionIds || []) {
-                  if (answeredMap.has(qId)) {
-                    finalResults.push(answeredMap.get(qId)!);
-                  } else {
-                    finalResults.push({ questionId: qId, correct: false, selected: -1 });
-                  }
+              if (!alreadyCompletedFull) {
+                const qMap = new Map(TRIVIA_QUESTIONS.map((q) => [q.id, q]));
+                const sessionQuestions = (session.questionIds as string[])
+                  .map((id) => qMap.get(id))
+                  .filter(Boolean) as TriviaQuestion[];
+
+                const resultsList: Array<{ questionId: string; correct: boolean; selected: number }> =
+                  Array.isArray(session.questionResults) ? [...session.questionResults] : [];
+                const answeredIds = new Set(resultsList.map((r) => r.questionId));
+                let nextIdx = sessionQuestions.findIndex((q) => !answeredIds.has(q.id));
+
+                const effectiveTimerMode = session.timerMode || activeLeague.timerMode || "per_question";
+                const qLimit = session.questionTimerSeconds || activeLeague.questionTimerSeconds || 25;
+                const dropLimit = session.totalDropSeconds || activeLeague.totalDropSeconds || (sessionQuestions.length * 30);
+                const remainingDrop = computeWallClockRemaining(session.startTime || Date.now(), dropLimit);
+                let remainingQ = computeWallClockRemaining(session.questionStartedAt || session.startTime || Date.now(), qLimit);
+
+                // In per_question mode, if the question that was on screen timed out while refreshing,
+                // lock it as timed out (-1) and move to the next unanswered question.
+                if (effectiveTimerMode === "per_question" && nextIdx !== -1 && remainingQ <= 0) {
+                  resultsList.push({
+                    questionId: sessionQuestions[nextIdx].id,
+                    correct: false,
+                    selected: -1,
+                  });
+                  answeredIds.add(sessionQuestions[nextIdx].id);
+                  nextIdx = sessionQuestions.findIndex((q) => !answeredIds.has(q.id));
+                  remainingQ = qLimit;
                 }
 
-                const roundCorrect = finalResults.filter((r) => r.correct).length;
-                const totalCorrect = session.isBonusRound
-                  ? (session.bonusBaseScore || 0) + roundCorrect
-                  : roundCorrect;
-                const totalQuestionsCount = session.isBonusRound
-                  ? (session.bonusBaseTotal || 0) + finalResults.length
-                  : finalResults.length;
-                const totalDuration = session.isBonusRound
-                  ? (session.bonusBaseDuration || 0) + (session.elapsedSeconds || 10)
-                  : (session.elapsedSeconds || 10);
-                const mergedResults = session.isBonusRound
-                  ? [...(session.existingBonusResults || []), ...finalResults]
-                  : finalResults;
-                const finalPoints = calculateLeaguePoints(totalCorrect, totalQuestionsCount, totalDuration);
+                const dropExpired = effectiveTimerMode === "total_drop" && remainingDrop <= 0;
+                const canResume = sessionQuestions.length > 0 && nextIdx !== -1 && !dropExpired;
 
-                const abandonedScore: LeagueDailyScore = {
-                  id: `score_${Date.now()}_abandoned`,
-                  leagueCode: activeLeague.code,
-                  userId: profile.id || myUserKey,
-                  username: cleanPlayerName,
-                  avatar: profile.avatar || "/avatars/avatar-scholar.svg",
-                  dayNumber: session.dayNumber,
-                  date: todayStr(),
-                  score: totalCorrect,
-                  totalQuestions: totalQuestionsCount,
-                  points: finalPoints,
-                  durationSeconds: totalDuration,
-                  questionResults: mergedResults,
-                  createdAt: new Date().toISOString(),
-                };
+                if (canResume) {
+                  resumedInPlace = true;
+                  const updatedSession = {
+                    ...session,
+                    questionResults: resultsList,
+                    questionStartedAt: remainingQ === qLimit ? Date.now() : (session.questionStartedAt || Date.now()),
+                  };
+                  localStorage.setItem(`fey_league_in_flight_${leagueCode}`, JSON.stringify(updatedSession));
 
-                localScores = [
-                  ...localScores.filter(
-                    (s) =>
-                      !(
-                        s.dayNumber === session.dayNumber &&
-                        ((s.username || "").trim().toLowerCase() === myUserKey ||
-                          (profile.id && s.userId === profile.id))
-                      )
-                  ),
-                  abandonedScore,
-                ];
-                localStorage.setItem(`fey_league_scores_${leagueCode}`, JSON.stringify(localScores));
+                  setActiveDropDay(session.dayNumber);
+                  setIsBonusRound(Boolean(session.isBonusRound));
+                  setBonusBaseScore(session.bonusBaseScore || 0);
+                  setBonusBaseTotal(session.bonusBaseTotal || 0);
+                  setBonusBaseDuration(session.bonusBaseDuration || 0);
+                  setExistingBonusResults(session.existingBonusResults || []);
+                  setQuestions(sessionQuestions);
+                  setQuestionResults(resultsList);
+                  setCorrectCount(resultsList.filter((r) => r.correct).length);
+                  setCurrentIndex(nextIdx);
+                  setSelectedAnswer(null);
+                  setIsAnswerRevealed(false);
+                  setRoundStartTime(session.startTime || Date.now());
+                  setElapsedRoundSeconds(Math.max(0, Math.floor((Date.now() - (session.startTime || Date.now())) / 1000)));
+                  setQuestionTimeLeft(effectiveTimerMode === "per_question" ? Math.max(1, remainingQ) : qLimit);
+                  setDropTimeLeft(Math.max(1, remainingDrop));
+                  setPhase("playing");
+                  setAttemptFeedback(
+                    `Resumed Drop ${session.dayNumber} at Question ${nextIdx + 1} of ${sessionQuestions.length}. Previous answers and timer were preserved.`
+                  );
+                } else {
+                  // All questions answered or drop timer expired while away: finalize score cleanly
+                  const answeredMap = new Map(resultsList.map((r) => [r.questionId, r]));
+                  const finalResults: Array<{ questionId: string; correct: boolean; selected: number }> = [];
+                  for (const qId of session.questionIds || []) {
+                    finalResults.push(answeredMap.get(qId) || { questionId: qId, correct: false, selected: -1 });
+                  }
 
-                fetch("/api/trivia/league/score", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
+                  const roundCorrect = finalResults.filter((r) => r.correct).length;
+                  const totalCorrect = session.isBonusRound
+                    ? (session.bonusBaseScore || 0) + roundCorrect
+                    : roundCorrect;
+                  const totalQuestionsCount = session.isBonusRound
+                    ? (session.bonusBaseTotal || 0) + finalResults.length
+                    : finalResults.length;
+                  const totalDuration = session.isBonusRound
+                    ? (session.bonusBaseDuration || 0) + Math.max(5, Math.round((Date.now() - (session.startTime || Date.now())) / 1000))
+                    : Math.max(5, Math.round((Date.now() - (session.startTime || Date.now())) / 1000));
+                  const mergedResults = session.isBonusRound
+                    ? [...(session.existingBonusResults || []), ...finalResults]
+                    : finalResults;
+                  const finalPoints = calculateLeaguePoints(totalCorrect, totalQuestionsCount, totalDuration);
+
+                  const finalizedScore: LeagueDailyScore = {
+                    id: `score_${Date.now()}_recovered`,
                     leagueCode: activeLeague.code,
-                    userId: profile.id,
+                    userId: profile.id || myUserKey,
                     username: cleanPlayerName,
                     avatar: profile.avatar || "/avatars/avatar-scholar.svg",
                     dayNumber: session.dayNumber,
+                    date: todayStr(),
                     score: totalCorrect,
                     totalQuestions: totalQuestionsCount,
+                    points: finalPoints,
                     durationSeconds: totalDuration,
                     questionResults: mergedResults,
-                    isBonusExtension: !!session.isBonusRound,
-                  }),
-                }).catch(() => {});
+                    createdAt: new Date().toISOString(),
+                  };
 
-                setAttemptFeedback(
-                  `⚠️ An unfinished session for Drop ${session.dayNumber} was saved. Your score (${totalCorrect}/${totalQuestionsCount}) has been recorded and Drop ${session.dayNumber} is locked until the next drop unlocks.`
-                );
+                  localScores = [
+                    ...localScores.filter(
+                      (s) =>
+                        !(
+                          s.dayNumber === session.dayNumber &&
+                          ((s.username || "").trim().toLowerCase() === myUserKey ||
+                            (profile.id && s.userId === profile.id))
+                        )
+                    ),
+                    finalizedScore,
+                  ];
+                  localStorage.setItem(`fey_league_scores_${leagueCode}`, JSON.stringify(localScores));
+
+                  fetch("/api/trivia/league/score", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      leagueCode: activeLeague.code,
+                      userId: profile.id,
+                      username: cleanPlayerName,
+                      avatar: profile.avatar || "/avatars/avatar-scholar.svg",
+                      dayNumber: session.dayNumber,
+                      score: totalCorrect,
+                      totalQuestions: totalQuestionsCount,
+                      durationSeconds: totalDuration,
+                      questionResults: mergedResults,
+                      isBonusExtension: !!session.isBonusRound,
+                    }),
+                  }).catch(() => {});
+
+                  setAttemptFeedback(
+                    `Drop ${session.dayNumber} timer ended and your score (${totalCorrect}/${totalQuestionsCount}) was locked.`
+                  );
+                }
               }
             }
           } catch (err) {
             console.error("Failed to recover in-flight session:", err);
           } finally {
-            localStorage.removeItem(`fey_league_in_flight_${leagueCode}`);
+            if (!resumedInPlace) {
+              localStorage.removeItem(`fey_league_in_flight_${leagueCode}`);
+            }
           }
         }
 
@@ -843,6 +906,10 @@ export default function LeagueArenaClient({
             bonusBaseDuration: existingScore.durationSeconds || 0,
             existingBonusResults,
             startTime: Date.now(),
+            questionStartedAt: Date.now(),
+            timerMode: league.timerMode || "per_question",
+            questionTimerSeconds: league.questionTimerSeconds || 25,
+            totalDropSeconds: league.totalDropSeconds || ((league.questionsPerDay || 5) * 30),
             elapsedSeconds: 0,
             questionIds: bonusQuestions.map((q) => q.id),
             questionResults: [],
@@ -855,21 +922,53 @@ export default function LeagueArenaClient({
     setPhase("playing");
   }
 
-  // Save in-flight progress to localStorage for recovery and anti-cheat enforcement
+  // Save in-flight progress to localStorage AND sync an incremental checkpoint to the server
   const saveInFlightProgress = useCallback(
-    (results: Array<{ questionId: string; correct: boolean; selected: number }>) => {
+    (results: Array<{ questionId: string; correct: boolean; selected: number }>, resetQuestionClock = false) => {
       if (typeof window === "undefined") return;
       try {
         const raw = localStorage.getItem(`fey_league_in_flight_${league.code}`);
         if (raw) {
           const parsed = JSON.parse(raw);
           parsed.questionResults = results;
+          if (resetQuestionClock) {
+            parsed.questionStartedAt = Date.now();
+          }
           parsed.elapsedSeconds = Math.max(5, Math.round((Date.now() - (parsed.startTime || Date.now())) / 1000));
           localStorage.setItem(`fey_league_in_flight_${league.code}`, JSON.stringify(parsed));
+
+          // Server-side incremental checkpoint (prevents cross-device / incognito replay)
+          const cleanName = (
+            profile.username && profile.username !== "Scholar" && profile.username !== "Learner"
+              ? profile.username
+              : "Player"
+          ).trim();
+          const merged = parsed.isBonusRound
+            ? [...(parsed.existingBonusResults || []), ...results]
+            : results;
+          const totalCorrect = merged.filter((r: { correct: boolean }) => r.correct).length;
+          if (merged.length > 0) {
+            fetch("/api/trivia/league/score", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                leagueCode: league.code,
+                userId: profile.id,
+                username: cleanName,
+                avatar: profile.avatar || "/avatars/avatar-scholar.svg",
+                dayNumber: parsed.dayNumber,
+                score: totalCorrect,
+                totalQuestions: merged.length,
+                durationSeconds: parsed.elapsedSeconds,
+                questionResults: merged,
+                inProgress: true,
+              }),
+            }).catch(() => {});
+          }
         }
       } catch {}
     },
-    [league.code]
+    [league.code, profile.id, profile.username, profile.avatar]
   );
 
   // Browser exit / tab close warning during active game drop
@@ -1043,6 +1142,10 @@ export default function LeagueArenaClient({
             bonusBaseDuration: 0,
             existingBonusResults: [],
             startTime: Date.now(),
+            questionStartedAt: Date.now(),
+            timerMode: league.timerMode || "per_question",
+            questionTimerSeconds: league.questionTimerSeconds || 25,
+            totalDropSeconds: league.totalDropSeconds || ((league.questionsPerDay || 5) * 30),
             elapsedSeconds: 0,
             questionIds: dropQuestions.map((q) => q.id),
             questionResults: [],
@@ -1105,6 +1208,16 @@ export default function LeagueArenaClient({
       setSelectedAnswer(null);
       setIsAnswerRevealed(false);
       setQuestionTimeLeft(league.questionTimerSeconds || 25);
+      if (typeof window !== "undefined") {
+        try {
+          const raw = localStorage.getItem(`fey_league_in_flight_${league.code}`);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            parsed.questionStartedAt = Date.now();
+            localStorage.setItem(`fey_league_in_flight_${league.code}`, JSON.stringify(parsed));
+          }
+        } catch {}
+      }
     } else {
       finishDailyRound();
     }
@@ -2312,7 +2425,8 @@ export default function LeagueArenaClient({
 
               {/* Options */}
               <div className="grid grid-cols-1 gap-3">
-                {currentQ.options.map((option, idx) => {
+                {getDisplayOptionOrder(currentQ.options, `${league.code}:${activeDropDay}:${currentQ.id}`).map((idx) => {
+                  const option = currentQ.options[idx];
                   const isSelected = selectedAnswer === idx;
                   const isCorrect = isAnswerAccepted(currentQ, idx);
 

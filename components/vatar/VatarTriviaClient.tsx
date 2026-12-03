@@ -22,6 +22,7 @@ import type {
   VatarLeaderboardEntry,
 } from "@/lib/vatar/sdk";
 import { playAudioTone, playBuzzerSound } from "@/lib/sound";
+import { getDisplayOptionOrder } from "@/lib/trivia-questions";
 
 type Screen = "home" | "playing" | "results" | "leaderboard" | "shop";
 
@@ -569,7 +570,8 @@ export default function VatarTriviaClient() {
 
               {/* Options */}
               <div className="flex flex-col gap-2.5">
-                {currentQ.options.map((opt, idx) => {
+                {getDisplayOptionOrder(currentQ.options, `${roundToken || "vatar"}:${currentQ.id}`).map((idx) => {
+                  const opt = currentQ.options[idx];
                   const isSelected = answers[currentQ.id] === idx;
                   const isEliminated = eliminatedOptions[currentQ.id]?.includes(idx);
 

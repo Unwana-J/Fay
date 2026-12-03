@@ -972,3 +972,25 @@
      - **Step 2 (Set Up Tomorrow)**: Slim 1-row 3-Day Habit Momentum strip, `Queue Tomorrow's Topic` with difficulty switcher, and a single `CalendarReminderCard` (removing duplicate inline share blocks and the redundant `InstallAppCard` from the sprint completion stack).
 - **"Building in Public" Content Takeaway**:
   > *"Retention features die when you stack 10 of them on one completion screen. Splitting 'celebrate today' from 'plan tomorrow' into two calm steps—and letting power users toggle 'Always skip reflection'—kept every curated action while cutting post-session cognitive load in half."*
+
+
+---
+
+## Display-Layer Option Shuffling & Resume-in-Place Anti-Cheat Across All Quiz Modes
+
+- **Date / Phase**: 03 Dec 2026 — Phase 2, Competitive Integrity & Fair Play
+- **The Problem / Context**:
+  Playtester feedback revealed two competitive-integrity bugs across Trivia and Quant Arena (Mathletics):
+  1. **Option-A Bias**: 55.8% of raw trivia questions (589 of 1,055) had `answer: 0` (Option A) and only 1.4% (15) had `answer: 3` (Option D), and quiz UIs rendered `q.options` in raw array order. Mutating raw option order in `lib/trivia-questions.ts` would have broken historical league scores and accepted answer-contest overrides in Supabase.
+  2. **Hard-Refresh Replay Loophole**: Hard-refreshing mid-quiz restarted Solo/Challenge Trivia, Solo/Challenge Mathletics, and Mathletics Leagues from Question 1 with a fresh timer, letting players preview answers and replay for a perfect score. Even Trivia Leagues only tracked `in_flight` state in `localStorage` (not synced to the server until completion).
+- **User Insight & Guiding Philosophy**:
+  Match how production daily/competitive quiz games (Wordle, Quizizz, Kahoot, Chess.com) balance **fairness** with **resilience**: never let a hard refresh replay a seen question or reset a timer, never punish an accidental mobile refresh with an instant forfeit if time remains, and keep canonical indices immutable for server grading and retroactive contest overrides.
+- **Architectural & Product Landing**:
+  1. **Seeded Fisher-Yates Display Permutation (`lib/trivia-questions.ts`, `TriviaGameClient.tsx`, `LeagueArenaClient.tsx`, `VatarTriviaClient.tsx`, `ResearchQuizCard.tsx`)**:
+     - Added `getDisplayOptionOrder(options, seedKey)` to permute display order uniformly across A/B/C/D (~25% each) while passing canonical indices to grading, league storage, and `isAnswerAccepted()`. Pins `"All of the above"` / `"None of the above"` options to the final slot.
+  2. **Resume-in-Place + Wall-Clock Timers (`lib/quiz-session-guard.ts`, `LeagueArenaClient.tsx`, `MathleticsLeagueClient.tsx`, `TriviaGameClient.tsx`, `MathleticsGameClient.tsx`)**:
+     - Persists `startTime`, `questionStartedAt`, `questionIds`, and answered results on every click. On hard refresh, resumes at the exact next unanswered question with real wall-clock elapsed time deducted (auto-marking any expired question `-1` and advancing).
+  3. **Server-Side Incremental Checkpoints (`app/api/trivia/league/score/route.ts`, `app/api/mathletics/league/score/route.ts`)**:
+     - Added `inProgress: true` checkpoints (separate 40/min rate-limit bucket, no social push notifications) fired on each answered league question so even incognito or cross-device switches cannot replay Q1.
+- **"Building in Public" Content Takeaway**:
+  > *"Never shuffle your canonical question bank in place if you store answer indices in a database—permute at the display layer with a seeded Fisher-Yates map. And never trust `setInterval` for quiz timers: store wall-clock timestamps + incremental server checkpoints so a hard refresh resumes on the exact next question instead of restarting Q1."*

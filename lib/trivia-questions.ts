@@ -6357,9 +6357,64 @@ export const QUESTION_COUNTS: Record<number, number> = {
   15: 40, // Marathon
 };
 
+function fisherYatesShuffle<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function hashSeed(str: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Returns a deterministic Fisher-Yates permutation of canonical option indices
+ * (`0..options.length-1`) for display, keeping canonical indices intact for
+ * server grading, league storage, and answer-contest overrides.
+ * Options like "All of the above" / "None of the above" stay pinned at the end.
+ */
+export function getDisplayOptionOrder(options: string[], seedKey: string): number[] {
+  const pinned: number[] = [];
+  const movable: number[] = [];
+
+  for (let i = 0; i < options.length; i++) {
+    const text = (options[i] || "").trim();
+    if (/^(all|none|both|neither)\s+of\s+the\b/i.test(text) || /^all\s+of\s+the\s+above/i.test(text)) {
+      pinned.push(i);
+    } else {
+      movable.push(i);
+    }
+  }
+
+  const rand = mulberry32(hashSeed(seedKey));
+  for (let i = movable.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [movable[i], movable[j]] = [movable[j], movable[i]];
+  }
+
+  return [...movable, ...pinned];
+}
+
 export function getShuffledQuestions(count: number): TriviaQuestion[] {
-  const shuffled = [...TRIVIA_QUESTIONS].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, count);
+  return fisherYatesShuffle(TRIVIA_QUESTIONS).slice(0, count);
 }
 
 export function getFreshQuestions(
@@ -6377,18 +6432,15 @@ export function getFreshQuestions(
 
   // If we have enough unseen questions, shuffle and pick from them
   if (unseen.length >= count) {
-    const shuffledUnseen = [...unseen].sort(() => Math.random() - 0.5);
-    return { questions: shuffledUnseen.slice(0, count), wasReset: false };
+    return { questions: fisherYatesShuffle(unseen).slice(0, count), wasReset: false };
   }
 
   // Not enough unseen questions: exhaust what remains, then reset the pool for this mode
-  const shuffledUnseen = [...unseen].sort(() => Math.random() - 0.5);
+  const shuffledUnseen = fisherYatesShuffle(unseen);
   const remainingNeeded = count - shuffledUnseen.length;
 
   // Draw remaining from the previously seen pool of this basePool
-  const seenPool = basePool
-    .filter((q) => seenSet.has(q.id))
-    .sort(() => Math.random() - 0.5);
+  const seenPool = fisherYatesShuffle(basePool.filter((q) => seenSet.has(q.id)));
 
   const combined = [...shuffledUnseen, ...seenPool.slice(0, remainingNeeded)];
   return { questions: combined, wasReset: true };

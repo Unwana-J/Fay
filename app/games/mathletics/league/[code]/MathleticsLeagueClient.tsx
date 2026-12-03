@@ -31,6 +31,7 @@ import confetti from "canvas-confetti";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MathView } from "@/components/math/MathView";
+import { computeWallClockRemaining } from "@/lib/quiz-session-guard";
 import {
   type MathleticsLeague,
   type MathleticsLeagueScore,
@@ -165,6 +166,103 @@ export default function MathleticsLeagueClient({
 
         const storedScoresRaw = localStorage.getItem(`fey_math_league_scores_${leagueCode}`);
         const localScores: MathleticsLeagueScore[] = storedScoresRaw ? JSON.parse(storedScoresRaw) : [];
+
+        // Resume in-flight Mathletics drop on hard refresh (wall-clock timer, never restarts Q1)
+        const inFlightKey = `fey_math_league_in_flight_${leagueCode}`;
+        const inFlightRaw = localStorage.getItem(inFlightKey);
+        if (inFlightRaw) {
+          let resumed = false;
+          try {
+            const saved = JSON.parse(inFlightRaw);
+            if (saved && saved.dayNumber && Array.isArray(saved.questionIds) && saved.questionIds.length > 0) {
+              const dayQuestions = getQuestionsForMathleticsLeagueDay(activeLeague, saved.dayNumber);
+              const qMap = new Map(dayQuestions.map((q) => [q.id, q]));
+              const orderedQs = (saved.questionIds as string[])
+                .map((id) => qMap.get(id))
+                .filter(Boolean) as MathleticsQuestion[];
+
+              const savedAnswers: Array<{
+                questionId: string;
+                selected: number;
+                isCorrect: boolean;
+                timeSpentSeconds: number;
+                bonusPoints: number;
+              }> = Array.isArray(saved.answers) ? [...saved.answers] : [];
+              const answeredSet = new Set(savedAnswers.map((a) => a.questionId));
+              let nextIdx = orderedQs.findIndex((q) => !answeredSet.has(q.id));
+              const qLimit = saved.questionTimeLimit || questionTimeLimit;
+              let remaining = computeWallClockRemaining(saved.questionStartedAt || saved.startTime || Date.now(), qLimit);
+
+              if (nextIdx !== -1 && remaining <= 0) {
+                savedAnswers.push({
+                  questionId: orderedQs[nextIdx].id,
+                  selected: -1,
+                  isCorrect: false,
+                  timeSpentSeconds: qLimit,
+                  bonusPoints: 0,
+                });
+                answeredSet.add(orderedQs[nextIdx].id);
+                nextIdx = orderedQs.findIndex((q) => !answeredSet.has(q.id));
+                remaining = qLimit;
+              }
+
+              if (orderedQs.length > 0 && nextIdx !== -1) {
+                resumed = true;
+                const hydratedAnswers = savedAnswers
+                  .map((a) => {
+                    const q = qMap.get(a.questionId);
+                    return q
+                      ? {
+                          question: q,
+                          selected: a.selected,
+                          isCorrect: a.isCorrect,
+                          timeSpentSeconds: a.timeSpentSeconds,
+                          bonusPoints: a.bonusPoints,
+                        }
+                      : null;
+                  })
+                  .filter(Boolean) as Array<{
+                  question: MathleticsQuestion;
+                  selected: number;
+                  isCorrect: boolean;
+                  timeSpentSeconds: number;
+                  bonusPoints: number;
+                }>;
+
+                const restoredAgility = hydratedAnswers.reduce(
+                  (sum, a) => sum + (a.isCorrect ? 100 + (a.bonusPoints || 0) : 0),
+                  0
+                );
+
+                localStorage.setItem(
+                  inFlightKey,
+                  JSON.stringify({
+                    ...saved,
+                    answers: savedAnswers,
+                    questionStartedAt: remaining === qLimit ? Date.now() : (saved.questionStartedAt || Date.now()),
+                  })
+                );
+
+                setActiveDay(saved.dayNumber);
+                setQuestions(orderedQs);
+                setUserAnswers(hydratedAnswers);
+                setRoundAgilityScore(restoredAgility);
+                setCurrentIndex(nextIdx);
+                setSelectedOption(null);
+                setIsAnswerRevealed(false);
+                setTimeLeft(Math.max(1, remaining));
+                setIsTimerActive(true);
+                setPhase("playing");
+                setAttemptFeedback(
+                  `Resumed Day ${saved.dayNumber} at Question ${nextIdx + 1} of ${orderedQs.length}. Previous answers and clock were preserved.`
+                );
+              }
+            }
+          } catch {}
+          if (!resumed) {
+            localStorage.removeItem(inFlightKey);
+          }
+        }
 
         if (localScores.length > 0 || initialScores.length > 0) {
           const scoreMap = new Map<string, MathleticsLeagueScore>();
@@ -480,7 +578,82 @@ export default function MathleticsLeagueClient({
     setTimeLeft(questionTimeLimit);
     setIsTimerActive(true);
     setAttemptFeedback("");
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(
+          `fey_math_league_in_flight_${league.code}`,
+          JSON.stringify({
+            dayNumber,
+            startTime: Date.now(),
+            questionStartedAt: Date.now(),
+            questionTimeLimit,
+            questionIds: roundQuestions.map((q) => q.id),
+            answers: [],
+          })
+        );
+      } catch {}
+    }
     setPhase("playing");
+  }
+
+  function persistMathInFlight(
+    nextAnswers: Array<{
+      question: MathleticsQuestion;
+      selected: number;
+      isCorrect: boolean;
+      timeSpentSeconds: number;
+      bonusPoints: number;
+    }>,
+    nextAgility: number
+  ) {
+    if (typeof window === "undefined") return;
+    try {
+      const key = `fey_math_league_in_flight_${league.code}`;
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        parsed.answers = nextAnswers.map((a) => ({
+          questionId: a.question.id,
+          selected: a.selected,
+          isCorrect: a.isCorrect,
+          timeSpentSeconds: a.timeSpentSeconds,
+          bonusPoints: a.bonusPoints,
+        }));
+        localStorage.setItem(key, JSON.stringify(parsed));
+      }
+      // Background server checkpoint so cross-device/incognito replays are blocked
+      if (nextAnswers.length > 0) {
+        const correctNow = nextAnswers.filter((a) => a.isCorrect).length;
+        const durationNow = nextAnswers.reduce((s, a) => s + (a.timeSpentSeconds || 0), 0);
+        fetch("/api/mathletics/league/score", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            leagueCode: league.code,
+            userId: myUserId,
+            username: profile.username || "Scholar",
+            avatar: profile.avatar || "/avatars/avatar-scholar.svg",
+            dayNumber: activeDay,
+            score: correctNow,
+            totalQuestions: nextAnswers.length,
+            agilityScore: nextAgility,
+            points: nextAgility,
+            durationSeconds: durationNow,
+            questionResults: nextAnswers.map((a) => ({
+              questionId: a.question.id,
+              correct: a.isCorrect,
+              selected: a.selected,
+              timeSpentSeconds: a.timeSpentSeconds,
+            })),
+            leagueTitle: league.title,
+            creatorName: league.creatorName,
+            durationDays: league.durationDays,
+            format: league.format,
+            inProgress: true,
+          }),
+        }).catch(() => {});
+      }
+    } catch {}
   }
 
   // Timer countdown effect
@@ -511,22 +684,28 @@ export default function MathleticsLeagueClient({
     const timeSpent = questionTimeLimit - timeLeft;
 
     let bonus = 0;
+    let nextAgility = roundAgilityScore;
     if (isCorrect) {
       const speedRatio = Math.max(0, timeLeft / questionTimeLimit);
       bonus = Math.round(speedRatio * 50);
-      setRoundAgilityScore((prev) => prev + 100 + bonus);
+      nextAgility = roundAgilityScore + 100 + bonus;
+      setRoundAgilityScore(nextAgility);
     }
 
-    setUserAnswers((prev) => [
-      ...prev,
-      {
-        question: currentQ,
-        selected: optionIndex,
-        isCorrect,
-        timeSpentSeconds: timeSpent,
-        bonusPoints: bonus,
-      },
-    ]);
+    setUserAnswers((prev) => {
+      const next = [
+        ...prev,
+        {
+          question: currentQ,
+          selected: optionIndex,
+          isCorrect,
+          timeSpentSeconds: timeSpent,
+          bonusPoints: bonus,
+        },
+      ];
+      persistMathInFlight(next, nextAgility);
+      return next;
+    });
   }
 
   function handleTimeExpired() {
@@ -536,16 +715,20 @@ export default function MathleticsLeagueClient({
     setIsAnswerRevealed(true);
 
     const currentQ = questions[currentIndex];
-    setUserAnswers((prev) => [
-      ...prev,
-      {
-        question: currentQ,
-        selected: -1,
-        isCorrect: false,
-        timeSpentSeconds: questionTimeLimit,
-        bonusPoints: 0,
-      },
-    ]);
+    setUserAnswers((prev) => {
+      const next = [
+        ...prev,
+        {
+          question: currentQ,
+          selected: -1,
+          isCorrect: false,
+          timeSpentSeconds: questionTimeLimit,
+          bonusPoints: 0,
+        },
+      ];
+      persistMathInFlight(next, roundAgilityScore);
+      return next;
+    });
   }
 
   function handleNextQuestion() {
@@ -555,6 +738,17 @@ export default function MathleticsLeagueClient({
       setIsAnswerRevealed(false);
       setTimeLeft(questionTimeLimit);
       setIsTimerActive(true);
+      if (typeof window !== "undefined") {
+        try {
+          const key = `fey_math_league_in_flight_${league.code}`;
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            parsed.questionStartedAt = Date.now();
+            localStorage.setItem(key, JSON.stringify(parsed));
+          }
+        } catch {}
+      }
     } else {
       finishSprintRound();
     }
@@ -564,6 +758,11 @@ export default function MathleticsLeagueClient({
   const finishSprintRound = useCallback(async () => {
     setIsTimerActive(false);
     setPhase("round_summary");
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem(`fey_math_league_in_flight_${league.code}`);
+      } catch {}
+    }
 
     const totalQuestions = questions.length || 10;
     const correctCount = userAnswers.filter((a) => a.isCorrect).length;

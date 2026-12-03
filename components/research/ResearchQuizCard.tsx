@@ -12,6 +12,7 @@ import {
   setMemoryResearch,
 } from "@/lib/research-types";
 import { useAppStore } from "@/store/useAppStore";
+import { getDisplayOptionOrder } from "@/lib/trivia-questions";
 
 const XP_PER_QUESTION = 15;
 const PERFECT_BONUS_XP = 15;
@@ -222,7 +223,8 @@ export default function ResearchQuizCard({
             </p>
 
             <div className="space-y-2">
-              {currentQuestion.options.map((opt, idx) => {
+              {getDisplayOptionOrder(currentQuestion.options, `${sessionId}:${topicId}:${currentIdx}`).map((idx) => {
+                const opt = currentQuestion.options[idx];
                 const isRevealed = selectedIdx !== null;
                 const isCorrect = idx === currentQuestion.correctIndex;
                 const isChosen = idx === selectedIdx;

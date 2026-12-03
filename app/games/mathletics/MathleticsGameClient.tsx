@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { MathView } from "@/components/math/MathView";
+import { computeWallClockRemaining } from "@/lib/quiz-session-guard";
 import {
   MATHLETICS_CATEGORIES,
   MATHLETICS_QUESTIONS,
@@ -220,7 +221,136 @@ export default function MathleticsGameClient({
     setAgilityScore(0);
     setTimeLeft(questionTimerSeconds);
     setIsTimerActive(true);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(
+          "fey_math_solo_in_flight",
+          JSON.stringify({
+            startTime: Date.now(),
+            questionStartedAt: Date.now(),
+            questionTimerSeconds,
+            questionIds: roundQuestions.map((q) => q.id),
+            answers: [],
+          })
+        );
+      } catch {}
+    }
     setGameState("playing");
+  };
+
+  // Resume an in-progress solo/challenge Mathletics sprint on hard refresh
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const raw = localStorage.getItem("fey_math_solo_in_flight");
+    if (!raw) return;
+    let resumed = false;
+    try {
+      const saved = JSON.parse(raw);
+      if (saved && Array.isArray(saved.questionIds) && saved.questionIds.length > 0 && Date.now() - (saved.startTime || 0) < 6 * 3600 * 1000) {
+        const qMap = new Map(MATHLETICS_QUESTIONS.map((q) => [q.id, q]));
+        const orderedQs = (saved.questionIds as string[])
+          .map((id) => qMap.get(id))
+          .filter((q): q is MathleticsQuestion => Boolean(q));
+        const savedAnswers: Array<{
+          questionId: string;
+          selected: number;
+          isCorrect: boolean;
+          timeSpentSeconds: number;
+          bonusPoints: number;
+        }> = Array.isArray(saved.answers) ? [...saved.answers] : [];
+        const answeredSet = new Set(savedAnswers.map((a) => a.questionId));
+        let nextIdx = orderedQs.findIndex((q) => !answeredSet.has(q.id));
+        const qLimit = saved.questionTimerSeconds || questionTimerSeconds;
+        let remaining = computeWallClockRemaining(saved.questionStartedAt || saved.startTime || Date.now(), qLimit);
+
+        if (nextIdx !== -1 && remaining <= 0) {
+          savedAnswers.push({
+            questionId: orderedQs[nextIdx].id,
+            selected: -1,
+            isCorrect: false,
+            timeSpentSeconds: qLimit,
+            bonusPoints: 0,
+          });
+          answeredSet.add(orderedQs[nextIdx].id);
+          nextIdx = orderedQs.findIndex((q) => !answeredSet.has(q.id));
+          remaining = qLimit;
+        }
+
+        if (orderedQs.length > 0 && nextIdx !== -1) {
+          resumed = true;
+          const hydrated = savedAnswers
+            .map((a) => {
+              const q = qMap.get(a.questionId);
+              return q
+                ? {
+                    question: q,
+                    selected: a.selected,
+                    isCorrect: a.isCorrect,
+                    timeSpentSeconds: a.timeSpentSeconds,
+                    bonusPoints: a.bonusPoints,
+                  }
+                : null;
+            })
+            .filter(Boolean) as Array<{
+            question: MathleticsQuestion;
+            selected: number;
+            isCorrect: boolean;
+            timeSpentSeconds: number;
+            bonusPoints: number;
+          }>;
+          const restoredAgility = hydrated.reduce(
+            (sum, a) => sum + (a.isCorrect ? 100 + (a.bonusPoints || 0) : 0),
+            0
+          );
+          localStorage.setItem(
+            "fey_math_solo_in_flight",
+            JSON.stringify({
+              ...saved,
+              answers: savedAnswers,
+              questionStartedAt: remaining === qLimit ? Date.now() : (saved.questionStartedAt || Date.now()),
+            })
+          );
+          setQuestions(orderedQs);
+          setUserAnswers(hydrated);
+          setAgilityScore(restoredAgility);
+          setCurrentIndex(nextIdx);
+          setSelectedOption(null);
+          setIsAnswerRevealed(false);
+          setTimeLeft(Math.max(1, remaining));
+          setIsTimerActive(true);
+          setGameState("playing");
+        }
+      }
+    } catch {}
+    if (!resumed) {
+      localStorage.removeItem("fey_math_solo_in_flight");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const persistSoloMathInFlight = (
+    nextAnswers: Array<{
+      question: MathleticsQuestion;
+      selected: number;
+      isCorrect: boolean;
+      timeSpentSeconds: number;
+      bonusPoints: number;
+    }>
+  ) => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem("fey_math_solo_in_flight");
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      parsed.answers = nextAnswers.map((a) => ({
+        questionId: a.question.id,
+        selected: a.selected,
+        isCorrect: a.isCorrect,
+        timeSpentSeconds: a.timeSpentSeconds,
+        bonusPoints: a.bonusPoints,
+      }));
+      localStorage.setItem("fey_math_solo_in_flight", JSON.stringify(parsed));
+    } catch {}
   };
 
   // Timer Countdown Effect
@@ -259,16 +389,20 @@ export default function MathleticsGameClient({
       setAgilityScore((prev) => prev + 100 + bonus);
     }
 
-    setUserAnswers((prev) => [
-      ...prev,
-      {
-        question: currentQ,
-        selected: optionIndex,
-        isCorrect,
-        timeSpentSeconds: timeSpent,
-        bonusPoints: bonus,
-      },
-    ]);
+    setUserAnswers((prev) => {
+      const next = [
+        ...prev,
+        {
+          question: currentQ,
+          selected: optionIndex,
+          isCorrect,
+          timeSpentSeconds: timeSpent,
+          bonusPoints: bonus,
+        },
+      ];
+      persistSoloMathInFlight(next);
+      return next;
+    });
   };
 
   // Handle Time Expired
@@ -279,16 +413,20 @@ export default function MathleticsGameClient({
     setIsAnswerRevealed(true);
 
     const currentQ = questions[currentIndex];
-    setUserAnswers((prev) => [
-      ...prev,
-      {
-        question: currentQ,
-        selected: -1,
-        isCorrect: false,
-        timeSpentSeconds: questionTimerSeconds,
-        bonusPoints: 0,
-      },
-    ]);
+    setUserAnswers((prev) => {
+      const next = [
+        ...prev,
+        {
+          question: currentQ,
+          selected: -1,
+          isCorrect: false,
+          timeSpentSeconds: questionTimerSeconds,
+          bonusPoints: 0,
+        },
+      ];
+      persistSoloMathInFlight(next);
+      return next;
+    });
   };
 
   // Advance to Next Question or Summary
@@ -299,6 +437,16 @@ export default function MathleticsGameClient({
       setIsAnswerRevealed(false);
       setTimeLeft(questionTimerSeconds);
       setIsTimerActive(true);
+      if (typeof window !== "undefined") {
+        try {
+          const raw = localStorage.getItem("fey_math_solo_in_flight");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            parsed.questionStartedAt = Date.now();
+            localStorage.setItem("fey_math_solo_in_flight", JSON.stringify(parsed));
+          }
+        } catch {}
+      }
     } else {
       finishRound();
     }
@@ -308,6 +456,11 @@ export default function MathleticsGameClient({
   const finishRound = useCallback(() => {
     setIsTimerActive(false);
     setGameState("summary");
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("fey_math_solo_in_flight");
+      } catch {}
+    }
 
     const totalQuestions = questions.length || 10;
     const correctCount = userAnswers.filter((a) => a.isCorrect).length;

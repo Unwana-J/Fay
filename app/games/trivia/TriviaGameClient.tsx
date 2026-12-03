@@ -33,6 +33,7 @@ import {
   User,
 } from "lucide-react";
 import {
+  getDisplayOptionOrder,
   getFreshQuestions,
   getQuestionsByIds,
   QUESTION_COUNTS,
@@ -43,6 +44,13 @@ import {
 } from "@/lib/trivia-questions";
 import { useAppStore } from "@/store/useAppStore";
 import { isAnswerAccepted, fetchAndApplyAnswerOverrides, subscribeAnswerOverrides } from "@/lib/trivia-answer-overrides";
+import {
+  savePersistedAttempt,
+  loadPersistedAttempt,
+  clearPersistedAttempt,
+  computeWallClockRemaining,
+  type PersistedSoloAttempt,
+} from "@/lib/quiz-session-guard";
 import ContestAnswerButton from "@/components/trivia/ContestAnswerButton";
 import { useFeatureStore } from "@/store/useFeatureStore";
 import { cn } from "@/lib/utils";
@@ -837,19 +845,56 @@ function GameScreen({
   questions,
   reviewMode,
   totalSeconds,
+  initialState,
   onComplete,
 }: {
   questions: TriviaQuestion[];
   reviewMode: ReviewMode;
   totalSeconds: number;
+  initialState?: {
+    current: number;
+    answers: (number | null)[];
+    timeLeft: number;
+    roundSeed: string;
+    startTime: number;
+  } | null;
   onComplete: (answers: (number | null)[], timeLeft: number) => void;
 }) {
-  const [current, setCurrent] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(Array(questions.length).fill(null));
+  const [roundSeed] = useState(() => initialState?.roundSeed || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  const [startTime] = useState(() => initialState?.startTime || Date.now());
+  const [current, setCurrent] = useState(() => initialState?.current ?? 0);
+  const [answers, setAnswers] = useState<(number | null)[]>(() =>
+    initialState?.answers && initialState.answers.length === questions.length
+      ? initialState.answers
+      : Array(questions.length).fill(null)
+  );
   const [selected, setSelected] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(totalSeconds);
+  const [timeLeft, setTimeLeft] = useState(() => initialState?.timeLeft ?? totalSeconds);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const persistRun = useCallback(
+    (nextAnswers: (number | null)[], nextIdx: number) => {
+      savePersistedAttempt<PersistedSoloAttempt>("fey_trivia_active_run", {
+        version: 1,
+        mode: "trivia",
+        roundSeed,
+        reviewMode,
+        totalSeconds,
+        startTime,
+        questionIds: questions.map((item) => item.id),
+        answers: nextAnswers,
+        currentIndex: nextIdx,
+      });
+    },
+    [roundSeed, reviewMode, totalSeconds, startTime, questions]
+  );
+
+  // Persist immediately on mount so refreshing on Q1 keeps the exact same round and clock
+  useEffect(() => {
+    persistRun(answers, current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const isLast = current === questions.length - 1;
   const q = questions[current];
@@ -862,6 +907,7 @@ function GameScreen({
       setTimeLeft((t) => {
         if (t <= 1) {
           clearInterval(timerRef.current!);
+          clearPersistedAttempt("fey_trivia_active_run");
           onComplete(answers, 0);
           return 0;
         }
@@ -880,6 +926,7 @@ function GameScreen({
       const newAnswers = [...answers];
       newAnswers[current] = idx;
       setAnswers(newAnswers);
+      persistRun(newAnswers, Math.min(questions.length - 1, current + 1));
       if (reviewMode === "instant") {
         setRevealed(true);
       } else {
@@ -887,7 +934,7 @@ function GameScreen({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [revealed, selected, answers, current, reviewMode]
+    [revealed, selected, answers, current, reviewMode, persistRun, questions.length]
   );
 
   const advance = useCallback(
@@ -895,15 +942,18 @@ function GameScreen({
       const ans = latestAnswers ?? answers;
       if (isLast) {
         clearInterval(timerRef.current!);
+        clearPersistedAttempt("fey_trivia_active_run");
         onComplete(ans, timeLeft);
       } else {
-        setCurrent((c) => c + 1);
+        const nextIdx = current + 1;
+        setCurrent(nextIdx);
         setSelected(null);
         setRevealed(false);
+        persistRun(ans, nextIdx);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isLast, answers, timeLeft, onComplete]
+    [isLast, answers, timeLeft, onComplete, current, persistRun]
   );
 
   const getOptionStyle = (idx: number) => {
@@ -987,7 +1037,9 @@ function GameScreen({
 
           {/* Options */}
           <div className="space-y-2.5 sm:space-y-3 mb-4 sm:mb-6">
-            {q.options.map((opt, idx) => (
+            {getDisplayOptionOrder(q.options, `${roundSeed}:${q.id}`).map((idx, displayPos) => {
+              const opt = q.options[idx];
+              return (
               <button
                 key={idx}
                 disabled={revealed || (reviewMode === "suspense" && selected !== null)}
@@ -1002,7 +1054,7 @@ function GameScreen({
                   className="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-mono font-bold shrink-0 border"
                   style={{ borderColor: "var(--border-dim)", background: "var(--bg-card)" }}
                 >
-                  {OPTION_LABELS[idx]}
+                  {OPTION_LABELS[displayPos]}
                 </span>
                 <span className="flex-1 leading-snug">{opt}</span>
                 {revealed && isAnswerAccepted(q, idx) && (
@@ -1012,7 +1064,8 @@ function GameScreen({
                   <XCircle size={18} className="text-red-500 shrink-0" />
                 )}
               </button>
-            ))}
+              );
+            })}
           </div>
 
           {/* Explanation (Instant Mode) */}
@@ -1738,6 +1791,44 @@ export default function TriviaGameClient({
   } | null>(null);
 
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [resumedGameState, setResumedGameState] = useState<{
+    current: number;
+    answers: (number | null)[];
+    timeLeft: number;
+    roundSeed: string;
+    startTime: number;
+  } | null>(null);
+
+  // Resume an in-progress Trivia round on hard refresh (never restarts Q1)
+  useEffect(() => {
+    const saved = loadPersistedAttempt<PersistedSoloAttempt>("fey_trivia_active_run");
+    if (!saved || !Array.isArray(saved.questionIds) || saved.questionIds.length === 0) return;
+    const matched = getQuestionsByIds(saved.questionIds);
+    if (matched.length !== saved.questionIds.length) {
+      clearPersistedAttempt("fey_trivia_active_run");
+      return;
+    }
+    const savedAnswers = Array.isArray(saved.answers) && saved.answers.length === matched.length
+      ? saved.answers
+      : Array(matched.length).fill(null);
+    const nextUnanswered = savedAnswers.findIndex((a) => a === null);
+    const remaining = computeWallClockRemaining(saved.startTime, saved.totalSeconds);
+    if (nextUnanswered === -1 || remaining <= 0) {
+      clearPersistedAttempt("fey_trivia_active_run");
+      return;
+    }
+    setQuestions(matched);
+    setReviewMode(saved.reviewMode || "instant");
+    setTotalSeconds(saved.totalSeconds);
+    setResumedGameState({
+      current: nextUnanswered,
+      answers: savedAnswers,
+      timeLeft: remaining,
+      roundSeed: saved.roundSeed,
+      startTime: saved.startTime,
+    });
+    setPhase("playing");
+  }, []);
 
   // Load accepted answer-contest overrides so grading reflects corrected answer keys
   useEffect(() => {
@@ -1913,6 +2004,8 @@ export default function TriviaGameClient({
   }
 
   function handleComplete(finalAnswers: (number | null)[], timeLeft: number) {
+    clearPersistedAttempt("fey_trivia_active_run");
+    setResumedGameState(null);
     const correct = finalAnswers.filter((a, i) => a !== null && isAnswerAccepted(questions[i], a)).length;
     const total = questions.length;
     const pct = Math.round((correct / total) * 100);
@@ -2079,6 +2172,7 @@ export default function TriviaGameClient({
           questions={questions}
           reviewMode={reviewMode}
           totalSeconds={totalSeconds}
+          initialState={resumedGameState}
           onComplete={handleComplete}
         />
         <TriviaGuideModal
