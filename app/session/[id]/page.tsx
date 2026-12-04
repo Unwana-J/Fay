@@ -1304,6 +1304,7 @@ function StageComplete({
   function goToStep(next: "summary" | "tomorrow") {
     setPostStep(next);
     if (typeof window !== "undefined") {
+      document.getElementById("fey-mobile-scroll")?.scrollTo({ top: 0, behavior: "smooth" });
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }

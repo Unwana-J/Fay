@@ -73,7 +73,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
       <AuthGate>
-        <div className="flex min-h-dvh w-full max-w-full overflow-x-clip">
+        <div className="flex h-dvh md:h-auto md:min-h-dvh w-full max-w-full overflow-hidden md:overflow-x-clip">
           {/* Mobile overlay backdrop — smooth opacity fade in sync with drawer */}
           <div
             aria-hidden={!sidebarOpen}
@@ -94,11 +94,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <Sidebar onClose={() => setSidebarOpen(false)} />
           </div>
 
-        {/* Main content — no left margin on mobile, strictly constrained */}
-        <main className="flex-1 min-h-dvh flex flex-col md:ml-60 w-full max-w-full min-w-0 overflow-x-clip">
-          {/* Mobile top bar — fixed edge-to-edge so status bar/notch zone is always covered */}
+        {/* Main content — locked app shell on mobile so scrolled text never bleeds into iOS status bar */}
+        <main className="flex-1 h-dvh md:h-auto md:min-h-dvh flex flex-col md:ml-60 w-full max-w-full min-w-0 overflow-hidden md:overflow-x-clip">
+          {/* Mobile top bar */}
           <header
-            className="md:hidden fixed top-0 inset-x-0 z-30 pt-[env(safe-area-inset-top)] border-b backdrop-blur-lg bg-[var(--bg-base)]/95"
+            className="md:hidden shrink-0 z-30 pt-[env(safe-area-inset-top)] border-b bg-[var(--bg-base)]"
             style={{ borderColor: "var(--border-dim)" }}
           >
             <div className="flex items-center justify-between px-4 h-14">
@@ -156,7 +156,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <div className="flex-1 pt-[calc(3.5rem+env(safe-area-inset-top,0px))] pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pt-0 md:pb-0">
+          <div
+            id="fey-mobile-scroll"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain md:overflow-visible pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0"
+          >
             {children}
           </div>
         </main>

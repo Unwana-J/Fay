@@ -725,7 +725,7 @@ export default function Dashboard() {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="min-h-dvh p-4 sm:p-8 max-w-5xl mx-auto"
+      className="min-h-full md:min-h-dvh p-4 sm:p-8 max-w-5xl mx-auto"
     >
       {/* ── Editorial Folio Header ── */}
       <motion.div variants={cardVariants} className="mb-5">
@@ -1978,6 +1978,7 @@ export default function Dashboard() {
                 type="button"
                 onClick={() => {
                   setActiveTab("parlor");
+                  document.getElementById("fey-mobile-scroll")?.scrollTo({ top: 0, behavior: "smooth" });
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 className="btn-terra !text-xs !py-2 !px-3.5 flex items-center gap-1 cursor-pointer font-mono"
