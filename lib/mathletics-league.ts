@@ -204,11 +204,18 @@ export function calculateMathleticsPoints(
 }
 
 export function normalizeMathleticsScore(s: MathleticsLeagueScore): MathleticsLeagueScore {
-  const score = Math.max(0, Math.min(s.score || 0, s.totalQuestions || 10));
-  const points = s.agilityScore || s.points || calculateMathleticsPoints(score, s.totalQuestions || 10, s.durationSeconds || 0);
+  // Heal rows whose total_questions / agility_score were frozen at the first in-progress
+  // checkpoint: trust per-question results when they show more progress than the stored totals.
+  const results = Array.isArray(s.questionResults) ? s.questionResults : [];
+  const resultsCorrect = results.filter((r) => r && r.correct).length;
+  const totalQuestions = Math.max(s.totalQuestions || 10, results.length);
+  const score = Math.max(0, Math.min(Math.max(s.score || 0, resultsCorrect), totalQuestions));
+  const storedPoints = Math.max(s.points || 0, s.agilityScore || 0);
+  const points = storedPoints || calculateMathleticsPoints(score, totalQuestions, s.durationSeconds || 0);
   return {
     ...s,
     score,
+    totalQuestions,
     points,
     agilityScore: points,
   };

@@ -248,7 +248,7 @@ export async function persistMathleticsScoreRow(
     // Check for existing score to prevent duplicates
     const { data: existingAttempts } = await supabase
       .from(targetTable)
-      .select("id, user_id, username, score, points")
+      .select("id, user_id, username, score, points, total_questions, question_results")
       .eq("league_code", cleanCode)
       .eq("day_number", score.dayNumber);
 
@@ -258,16 +258,31 @@ export async function persistMathleticsScoreRow(
 
     const prior = (existingAttempts || []).find(isMatch);
     if (prior) {
-      // If new attempt is better, update it; otherwise keep existing
-      if ((score.points || 0) > (prior.points || 0)) {
+      // In-progress checkpoints create the row after Q1, then every later answer and the final
+      // submission must advance it. Update when points improve OR the attempt has progressed
+      // further (more questions answered) — otherwise a wrong last answer freezes the row.
+      const newPoints = score.points || score.agilityScore || 0;
+      const priorPoints = prior.points || 0;
+      const newAnswered = Math.max(score.totalQuestions || 0, (score.questionResults || []).length);
+      const priorAnswered = Math.max(
+        prior.total_questions || 0,
+        Array.isArray(prior.question_results) ? prior.question_results.length : 0
+      );
+      if (newPoints > priorPoints || (newPoints === priorPoints && newAnswered > priorAnswered)) {
+        const updatePayload: Record<string, any> = {
+          score: score.score,
+          total_questions: score.totalQuestions || 10,
+          points: newPoints,
+          duration_seconds: score.durationSeconds,
+          question_results: score.questionResults,
+        };
+        // league_scores (fallback table) has no agility_score column
+        if (targetTable === "mathletics_scores") {
+          updatePayload.agility_score = newPoints;
+        }
         const { data: updated } = await supabase
           .from(targetTable)
-          .update({
-            score: score.score,
-            points: score.points,
-            duration_seconds: score.durationSeconds,
-            question_results: score.questionResults,
-          })
+          .update(updatePayload)
           .eq("id", prior.id)
           .select()
           .maybeSingle();
