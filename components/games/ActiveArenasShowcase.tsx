@@ -40,6 +40,32 @@ import {
   type TriviaChallenge,
 } from "@/lib/trivia-challenge";
 import { cn } from "@/lib/utils";
+import {
+  getAllLocalMathleticsLeagues,
+  computeUserMathleticsLeagueSummary,
+  saveLocalMathleticsLeague,
+  getDeletedLocalMathleticsLeagues,
+  getLocalMathleticsLeagueScores,
+  normalizeMathleticsScore,
+  type MathleticsLeague,
+  type MathleticsLeagueScore,
+} from "@/lib/mathletics-league";
+import {
+  getRecentArticulateRooms,
+  removeRecentArticulateRoom,
+} from "@/lib/articulate-recent";
+import type { ArticulateRoom } from "@/lib/articulate-room";
+
+const ARTICULATE_STALE_MS = 24 * 60 * 60 * 1000;
+const MAX_VISIBLE_ARENAS = 6;
+
+function GamePill({ label }: { label: string }) {
+  return (
+    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-mute)]">
+      {label}
+    </span>
+  );
+}
 import NewGameActionModal from "@/components/games/NewGameActionModal";
 import CreateLeagueModal from "@/components/trivia/CreateLeagueModal";
 
@@ -68,6 +94,70 @@ export default function ActiveArenasShowcase({
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [showActionModal, setShowActionModal] = useState(false);
   const [showCreateLeagueModal, setShowCreateLeagueModal] = useState(false);
+  const [mathLeagues, setMathLeagues] = useState<MathleticsLeague[]>([]);
+  const [mathCloudScores, setMathCloudScores] = useState<MathleticsLeagueScore[]>([]);
+  const [articulateRooms, setArticulateRooms] = useState<ArticulateRoom[]>([]);
+  const [showAllArenas, setShowAllArenas] = useState(false);
+
+  // 1b. Quant (Mathletics) leagues: local + cloud sync
+  useEffect(() => {
+    // Read localStorage after mount (deferred) to avoid SSR hydration mismatch and cascading renders
+    Promise.resolve().then(() => setMathLeagues(getAllLocalMathleticsLeagues()));
+    if (!profile.id && !profile.username) return;
+    const q = new URLSearchParams();
+    if (profile.id) q.set("userId", profile.id);
+    if (profile.username) q.set("username", profile.username);
+    fetch(`/api/mathletics/league?${q.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.leagues && Array.isArray(data.leagues)) {
+          const deleted = getDeletedLocalMathleticsLeagues();
+          data.leagues.forEach((l: MathleticsLeague) => {
+            if (!deleted.includes(l.code.toUpperCase())) saveLocalMathleticsLeague(l);
+          });
+          setMathLeagues(getAllLocalMathleticsLeagues());
+        }
+        if (Array.isArray(data?.userScores)) setMathCloudScores(data.userScores);
+      })
+      .catch(() => {});
+  }, [profile.id, profile.username]);
+
+  // 1c. Online Articulate rooms this device joined: fetch live state, drop finished/stale ones
+  useEffect(() => {
+    const recent = getRecentArticulateRooms().slice(0, 6);
+    if (recent.length === 0) return;
+    let cancelled = false;
+    Promise.all(
+      recent.map(async (r) => {
+        try {
+          const res = await fetch(`/api/articulate/room?code=${encodeURIComponent(r.code)}`, { cache: "no-store" });
+          if (res.status === 404) {
+            removeRecentArticulateRoom(r.code);
+            return null;
+          }
+          if (!res.ok) return null;
+          const data = await res.json();
+          const room: ArticulateRoom | undefined = data?.room;
+          if (!room) return null;
+          const lastTs = Date.parse(room.last_activity_at || room.updated_at || room.created_at || "") || r.joinedAt;
+          const myId = profile.id || (typeof window !== "undefined" ? localStorage.getItem("fey_device_player_id") : null);
+          const kicked = Boolean(myId && room.kicked_players?.includes(myId));
+          if (room.status === "game_over" || kicked || Date.now() - lastTs > ARTICULATE_STALE_MS) {
+            removeRecentArticulateRoom(r.code);
+            return null;
+          }
+          return room;
+        } catch {
+          return null;
+        }
+      })
+    ).then((rooms) => {
+      if (!cancelled) setArticulateRooms(rooms.filter(Boolean) as ArticulateRoom[]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile.id]);
 
   // 1. Refresh leagues & sync from cloud
   useEffect(() => {
@@ -145,7 +235,48 @@ export default function ActiveArenasShowcase({
     return activeChallenges.filter(({ attempt }) => Boolean(attempt)).map(({ challenge }) => challenge.id);
   }, [activeChallenges]);
 
-  const totalActiveCompetitions = activeLeagues.length + activeChallenges.length;
+  const activeMathLeagues = useMemo(() => {
+    return mathLeagues
+      .map((league) => {
+        const code = league.code.toUpperCase();
+        const local = getLocalMathleticsLeagueScores(code);
+        const cloud = mathCloudScores
+          .filter((s) => (s.leagueCode || "").toUpperCase() === code)
+          .map(normalizeMathleticsScore);
+        const merged = new Map<string, MathleticsLeagueScore>();
+        for (const s of [...local, ...cloud]) {
+          const key = `${(s.username || s.userId || "").trim().toLowerCase()}_${s.dayNumber}`;
+          const prev = merged.get(key);
+          if (!prev || (s.points || 0) >= (prev.points || 0)) merged.set(key, s);
+        }
+        const summary = computeUserMathleticsLeagueSummary(
+          league,
+          profile.id,
+          profile.username || "Scholar",
+          Array.from(merged.values())
+        );
+        return { league, summary };
+      })
+      .filter(({ summary }) => summary.status.isActive || summary.status.isUpcoming);
+  }, [mathLeagues, mathCloudScores, profile.id, profile.username]);
+
+  const pendingMathDrops = useMemo(
+    () => activeMathLeagues.filter(({ summary }) => summary.status.isActive && !summary.hasCompletedToday),
+    [activeMathLeagues]
+  );
+
+  const totalActiveCompetitions =
+    activeLeagues.length + activeChallenges.length + activeMathLeagues.length + articulateRooms.length;
+  const hasPendingAction =
+    pendingDailyDrops.length > 0 ||
+    pendingMathDrops.length > 0 ||
+    articulateRooms.some((r) => r.status === "playing" || r.status === "round_end");
+
+  function handleDismissArticulate(code: string, e: React.MouseEvent) {
+    e.stopPropagation();
+    removeRecentArticulateRoom(code);
+    setArticulateRooms((prev) => prev.filter((r) => r.room_code !== code));
+  }
 
   function handleDismissChallenge(challengeId: string, e: React.MouseEvent) {
     e.stopPropagation();
@@ -179,9 +310,9 @@ export default function ActiveArenasShowcase({
         <div
           className="rounded-3xl p-5 sm:p-6 border relative overflow-hidden shadow-xs"
           style={{
-            borderColor: pendingDailyDrops.length > 0 ? "rgba(122, 28, 46, 0.3)" : "var(--border-dim)",
+            borderColor: hasPendingAction ? "rgba(122, 28, 46, 0.3)" : "var(--border-dim)",
             background:
-              pendingDailyDrops.length > 0
+              hasPendingAction
                 ? "rgba(122, 28, 46, 0.03)"
                 : "var(--bg-card)",
           }}
@@ -248,154 +379,310 @@ export default function ActiveArenasShowcase({
             </div>
           </div>
 
-          {/* Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* 1. Leagues with Pending Daily Drops (Top Priority) */}
-            {pendingDailyDrops.slice(0, 2).map(({ league, summary }) => (
-              <div
-                key={league.code}
-                onClick={() => handleLeagueClick(league.code)}
-                className="p-3.5 sm:p-4 rounded-2xl border surface flex items-center justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
-                style={{ borderColor: "rgba(122, 28, 46, 0.3)" }}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--terra)] text-white uppercase tracking-wider whitespace-nowrap">
-                      <Zap size={10} /> Day {summary.status.dayNumber}/{league.durationDays}
-                    </span>
-                    <span className="text-[10px] font-mono text-[var(--text-mute)]">
-                      {league.code}
-                    </span>
-                  </div>
+          {/* Cards Grid — priority order: pending drops, live Articulate rooms, done-today leagues, challenges */}
+          {(() => {
+            const cards: React.ReactNode[] = [];
 
-                  <h4 className="font-space font-bold text-sm sm:text-base text-[var(--text)] group-hover:text-[var(--terra)] transition-colors truncate">
-                    {league.title}
-                  </h4>
-                  <p className="text-[11px] text-[var(--text-dim)] truncate">
-                    @{league.creatorName} • {league.questionsPerDay} Qs
-                  </p>
-                </div>
-
-                <div className="btn-terra px-3 py-1.5 rounded-xl font-space font-bold text-xs shadow-xs shrink-0 whitespace-nowrap">
-                  <span>Play Drop</span>
-                </div>
-              </div>
-            ))}
-
-            {/* 2. Other Active Leagues (already completed today) */}
-            {activeLeagues
-              .filter(({ summary }) => summary.status.isActive && summary.hasCompletedToday)
-              .slice(0, pendingDailyDrops.length > 0 ? 1 : 2)
-              .map(({ league, summary }) => (
+            // 1. Pending daily drops (Trivia + Quant)
+            pendingDailyDrops.forEach(({ league, summary }) => {
+              cards.push(
                 <div
-                  key={league.code}
+                  key={`trivia-${league.code}`}
                   onClick={() => handleLeagueClick(league.code)}
+                  className="p-3.5 sm:p-4 rounded-2xl border surface flex items-center justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
+                  style={{ borderColor: "rgba(122, 28, 46, 0.3)" }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--terra)] text-white uppercase tracking-wider whitespace-nowrap">
+                        <Zap size={10} /> Day {summary.status.dayNumber}/{league.durationDays}
+                      </span>
+                      <GamePill label="Trivia" />
+                      <span className="text-[10px] font-mono text-[var(--text-mute)]">{league.code}</span>
+                    </div>
+                    <h4 className="font-space font-bold text-sm sm:text-base text-[var(--text)] group-hover:text-[var(--terra)] transition-colors truncate">
+                      {league.title}
+                    </h4>
+                    <p className="text-[11px] text-[var(--text-dim)] truncate">
+                      @{league.creatorName} • {league.questionsPerDay} Qs
+                    </p>
+                  </div>
+                  <div className="btn-terra px-3 py-1.5 rounded-xl font-space font-bold text-xs shadow-xs shrink-0 whitespace-nowrap">
+                    <span>Play Drop</span>
+                  </div>
+                </div>
+              );
+            });
+
+            pendingMathDrops.forEach(({ league, summary }) => {
+              cards.push(
+                <div
+                  key={`quant-${league.code}`}
+                  onClick={() => router.push(`/games/mathletics/league/${league.code}`)}
+                  className="p-3.5 sm:p-4 rounded-2xl border surface flex items-center justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
+                  style={{ borderColor: "rgba(122, 28, 46, 0.3)" }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--terra)] text-white uppercase tracking-wider whitespace-nowrap">
+                        <Zap size={10} /> Day {summary.status.dayNumber}/{league.durationDays}
+                      </span>
+                      <GamePill label="Quant" />
+                      <span className="text-[10px] font-mono text-[var(--text-mute)]">{league.code}</span>
+                    </div>
+                    <h4 className="font-space font-bold text-sm sm:text-base text-[var(--text)] group-hover:text-[var(--terra)] transition-colors truncate">
+                      {league.title}
+                    </h4>
+                    <p className="text-[11px] text-[var(--text-dim)] truncate">
+                      @{league.creatorName} • {league.questionsPerDay || 10} Qs
+                    </p>
+                  </div>
+                  <div className="btn-terra px-3 py-1.5 rounded-xl font-space font-bold text-xs shadow-xs shrink-0 whitespace-nowrap">
+                    <span>Play Day {summary.status.dayNumber}</span>
+                  </div>
+                </div>
+              );
+            });
+
+            // 2. Online Articulate rooms (live matches before lobbies)
+            [...articulateRooms]
+              .sort((a, b) => Number(b.status !== "lobby") - Number(a.status !== "lobby"))
+              .forEach((room) => {
+                const isLive = room.status === "playing" || room.status === "round_end";
+                const teams = [room.teams?.teamA, room.teams?.teamB, room.teams?.teamC, room.teams?.teamD].filter(
+                  Boolean
+                ) as Array<{ name: string; score: number; playerIds: string[] }>;
+                const playerCount = teams.reduce((n, t) => n + (t.playerIds?.length || 0), 0);
+                const scoreLine = teams.map((t) => `${t.name} ${t.score ?? 0}`).join(" · ");
+                cards.push(
+                  <div
+                    key={`articulate-${room.room_code}`}
+                    onClick={() => router.push(`/play/room/${room.room_code}`)}
+                    className="p-4 rounded-2xl border surface flex flex-col justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
+                    style={{ borderColor: isLive ? "rgba(122, 28, 46, 0.3)" : "var(--border-dim)" }}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider whitespace-nowrap",
+                              isLive
+                                ? "bg-[var(--terra)] text-white"
+                                : "bg-[var(--olive)]/15 text-[var(--olive)] border border-[var(--olive)]/30"
+                            )}
+                          >
+                            <Users size={10} /> {isLive ? "Live Now" : "In Lobby"}
+                          </span>
+                          <GamePill label="Articulate" />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDismissArticulate(room.room_code, e)}
+                          className="w-6 h-6 -mr-1 rounded-lg flex items-center justify-center text-[var(--text-mute)] hover:text-[var(--text)] hover:bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-dim)] transition-colors cursor-pointer"
+                          title="Remove from Live Arenas"
+                          aria-label={`Remove room ${room.room_code} from Live Arenas`}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                      <h4 className="font-space font-bold text-base text-[var(--text)] group-hover:text-[var(--terra)] transition-colors line-clamp-1">
+                        {room.room_name || `Room ${room.room_code}`}
+                      </h4>
+                      <p className="text-[11px] text-[var(--text-dim)] mt-0.5 truncate">
+                        @{room.host_name} • {playerCount} {playerCount === 1 ? "player" : "players"}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-dim)]">
+                      <span className="text-[10px] font-mono font-bold text-[var(--text-dim)] truncate">
+                        {isLive ? scoreLine : `Code: ${room.room_code}`}
+                      </span>
+                      <div
+                        className={cn(
+                          "px-3 py-1.5 rounded-xl font-space font-bold text-xs shrink-0 whitespace-nowrap",
+                          isLive ? "btn-terra" : "btn-secondary"
+                        )}
+                      >
+                        <span>Rejoin</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              });
+
+            // 3. Leagues already completed today (Trivia + Quant)
+            const doneToday: Array<{
+              key: string;
+              game: string;
+              href: string;
+              code: string;
+              title: string;
+              creatorName: string;
+              dayNumber: number;
+              daysCompleted: number;
+              rank: number;
+              totalPoints: number;
+            }> = [
+              ...activeLeagues
+                .filter(({ summary }) => summary.status.isActive && summary.hasCompletedToday)
+                .map(({ league, summary }) => ({
+                  key: `trivia-done-${league.code}`,
+                  game: "Trivia",
+                  href: `/games/trivia/league/${league.code}`,
+                  code: league.code,
+                  title: league.title,
+                  creatorName: league.creatorName,
+                  dayNumber: summary.status.dayNumber,
+                  daysCompleted: summary.userDaysCompleted,
+                  rank: summary.userRank,
+                  totalPoints: summary.userTotalPoints,
+                })),
+              ...activeMathLeagues
+                .filter(({ summary }) => summary.status.isActive && summary.hasCompletedToday)
+                .map(({ league, summary }) => ({
+                  key: `quant-done-${league.code}`,
+                  game: "Quant",
+                  href: `/games/mathletics/league/${league.code}`,
+                  code: league.code,
+                  title: league.title,
+                  creatorName: league.creatorName,
+                  dayNumber: summary.status.dayNumber,
+                  daysCompleted: summary.userDaysCompleted,
+                  rank: summary.userRank,
+                  totalPoints: summary.userTotalPoints,
+                })),
+            ];
+
+            doneToday.forEach((item) => {
+              cards.push(
+                <div
+                  key={item.key}
+                  onClick={() => router.push(item.href)}
                   className="p-4 rounded-2xl border surface flex flex-col justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
                   style={{ borderColor: "var(--border-dim)" }}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
-                        <CheckCircle2 size={11} /> Day {summary.status.dayNumber} Completed
-                      </span>
-                      <span className="text-[10px] font-mono font-bold text-[var(--text-dim)]">
-                        Code: {league.code}
-                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+                          <CheckCircle2 size={11} /> Day {item.dayNumber} Completed
+                        </span>
+                        <GamePill label={item.game} />
+                      </div>
+                      <span className="text-[10px] font-mono font-bold text-[var(--text-dim)]">Code: {item.code}</span>
                     </div>
-
                     <h4 className="font-space font-bold text-base text-[var(--text)] group-hover:text-[var(--terra)] transition-colors line-clamp-1">
-                      {league.title}
+                      {item.title}
                     </h4>
                     <p className="text-[11px] text-[var(--text-dim)] mt-0.5">
-                      {summary.userDaysCompleted > 0 ? (
+                      {item.daysCompleted > 0 ? (
                         <span className="font-semibold text-[var(--text)] inline-flex items-center gap-1">
-                          <Crown size={11} className="text-amber-500" />
-                          Rank #{summary.userRank} • {summary.userTotalPoints} total pts
+                          <Crown size={11} className="text-[var(--gold)]" />
+                          Rank #{item.rank} • {item.totalPoints} total pts
                         </span>
                       ) : (
-                        `Hosted by @${league.creatorName}`
+                        `Hosted by @${item.creatorName}`
                       )}
                     </p>
                   </div>
-
                   <div className="flex items-center justify-between pt-2 border-t border-[var(--border-dim)]">
-                    <span className="text-[10px] font-mono text-[var(--text-dim)]">
-                      Midnight drop resets next round
-                    </span>
+                    <span className="text-[10px] font-mono text-[var(--text-dim)]">Next day unlocks at midnight</span>
                     <div className="btn-secondary px-3 py-1.5 rounded-xl font-space font-bold text-xs">
                       <span>View</span>
                     </div>
                   </div>
                 </div>
-              ))}
+              );
+            });
 
-            {/* 3. Active 1v1 / Group Challenges */}
-            {activeChallenges.slice(0, 3).map(({ challenge, countdown, attempt }) => (
-              <div
-                key={challenge.id}
-                onClick={() => handleChallengePlay(challenge)}
-                className="p-4 rounded-2xl border surface flex flex-col justify-between gap-3 cursor-pointer hover:scale-[1.01] hover:shadow-sm transition-all relative group"
-                style={{ borderColor: "var(--border-dim)" }}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--olive)]/15 text-[var(--olive)] border border-[var(--olive)]/30">
-                      <Swords size={11} /> 1v1 Challenge
+            // 4. Active 1v1 / Group Challenges
+            activeChallenges.forEach(({ challenge, countdown, attempt }) => {
+              cards.push(
+                <div
+                  key={`challenge-${challenge.id}`}
+                  onClick={() => handleChallengePlay(challenge)}
+                  className="p-4 rounded-2xl border surface flex flex-col justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
+                  style={{ borderColor: "var(--border-dim)" }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--olive)]/15 text-[var(--olive)] border border-[var(--olive)]/30 whitespace-nowrap">
+                          <Swords size={11} /> 1v1 Challenge
+                        </span>
+                        <GamePill label="Trivia" />
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-mono text-[var(--text-dim)] flex items-center gap-1">
+                          <Clock size={10} />
+                          {countdown.isIndefinite ? "Open" : countdown.remainingText}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDismissChallenge(challenge.id, e)}
+                          className="w-6 h-6 -mr-1 rounded-lg flex items-center justify-center text-[var(--text-mute)] hover:text-[var(--text)] hover:bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-dim)] transition-colors cursor-pointer"
+                          title="Close challenge and remove from Live Arenas"
+                          aria-label={`Close ${challenge.title}`}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    </div>
+                    <h4 className="font-space font-bold text-base text-[var(--text)] group-hover:text-[var(--olive)] transition-colors line-clamp-1">
+                      {challenge.title}
+                    </h4>
+                    <p className="text-[11px] text-[var(--text-dim)] mt-0.5">
+                      {challenge.questionCount} Questions • by @{challenge.creatorName}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-dim)]">
+                    <span className="text-[10px] font-mono font-bold text-[var(--text-dim)] truncate">
+                      {attempt ? (
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          Score: {attempt.pct}% ({attempt.score}/{attempt.total})
+                        </span>
+                      ) : (
+                        "Ready to play"
+                      )}
                     </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-mono text-[var(--text-dim)] flex items-center gap-1">
-                        <Clock size={10} />
-                        {countdown.isIndefinite ? "Open" : countdown.remainingText}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDismissChallenge(challenge.id, e)}
-                        className="w-6 h-6 -mr-1 rounded-lg flex items-center justify-center text-[var(--text-mute)] hover:text-[var(--text)] hover:bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-dim)] transition-colors cursor-pointer"
-                        title="Close challenge and remove from Live Arenas"
-                        aria-label={`Close ${challenge.title}`}
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <h4 className="font-space font-bold text-base text-[var(--text)] group-hover:text-[var(--olive)] transition-colors line-clamp-1">
-                    {challenge.title}
-                  </h4>
-                  <p className="text-[11px] text-[var(--text-dim)] mt-0.5">
-                    {challenge.questionCount} Questions • by @{challenge.creatorName}
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-dim)]">
-                  <span className="text-[10px] font-mono font-bold text-[var(--text-dim)] truncate">
-                    {attempt ? (
-                      <span className="text-emerald-600 dark:text-emerald-400">
-                        Score: {attempt.pct}% ({attempt.score}/{attempt.total})
-                      </span>
-                    ) : (
-                      "Ready to play"
-                    )}
-                  </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {attempt && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleDismissChallenge(challenge.id, e)}
-                        className="px-2.5 py-1.5 rounded-xl border border-[var(--border-dim)] hover:bg-[var(--bg-input)] text-[var(--text-dim)] hover:text-[var(--text)] font-space font-bold text-xs transition-colors cursor-pointer"
-                        title="Close completed challenge"
-                      >
-                        Close
-                      </button>
-                    )}
-                    <div className="btn-primary px-3.5 py-1.5 rounded-xl font-space font-bold text-xs">
-                      <span>{attempt ? "Replay" : "Play Challenge"}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {attempt && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleDismissChallenge(challenge.id, e)}
+                          className="px-2.5 py-1.5 rounded-xl border border-[var(--border-dim)] hover:bg-[var(--bg-input)] text-[var(--text-dim)] hover:text-[var(--text)] font-space font-bold text-xs transition-colors cursor-pointer"
+                          title="Close completed challenge"
+                        >
+                          Close
+                        </button>
+                      )}
+                      <div className="btn-primary px-3.5 py-1.5 rounded-xl font-space font-bold text-xs">
+                        <span>{attempt ? "Replay" : "Play Challenge"}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              );
+            });
+
+            const visible = showAllArenas ? cards : cards.slice(0, MAX_VISIBLE_ARENAS);
+            const hiddenCount = cards.length - visible.length;
+
+            return (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{visible}</div>
+                {(hiddenCount > 0 || (showAllArenas && cards.length > MAX_VISIBLE_ARENAS)) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllArenas((v) => !v)}
+                    className="mt-3 w-full py-2 rounded-xl border border-[var(--border-dim)] bg-[var(--bg-input)] hover:bg-[var(--bg-base)] text-[var(--text-dim)] hover:text-[var(--text)] font-space font-bold text-xs transition-colors cursor-pointer"
+                  >
+                    {showAllArenas ? "Show fewer" : `Show all ${cards.length} arenas`}
+                  </button>
+                )}
+              </>
+            );
+          })()}
         </div>
       ) : (
         /* Empty State: Quick-Action Starter Cards */

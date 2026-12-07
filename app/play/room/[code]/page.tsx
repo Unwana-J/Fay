@@ -17,6 +17,7 @@ import RoomErrorBoundary from "./components/RoomErrorBoundary";
 import LobbyQueueModal from "./components/LobbyQueueModal";
 import { Loader2, ArrowLeft, AlertCircle, Sparkles, Moon, LogOut, CheckCircle2, Edit2, RotateCw, Users, Crown, X, AlertTriangle } from "lucide-react";
 import { FeyLogo } from "@/components/ui/FeyLogo";
+import { saveRecentArticulateRoom, removeRecentArticulateRoom } from "@/lib/articulate-recent";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -1298,10 +1299,19 @@ export default function ArticulateRoomPage({
     return Array.from(names);
   }, [room?.player_details, presencePlayers, myPlayerId]);
 
+  // Remember joined rooms so Live Arenas on /games can offer a one-tap rejoin
+  const recentRoomName = room?.room_name;
+  const recentRoomHost = room?.host_name;
+  useEffect(() => {
+    if (!hasJoinedRoom || !roomCode) return;
+    saveRecentArticulateRoom({ code: roomCode, name: recentRoomName, hostName: recentRoomHost });
+  }, [hasJoinedRoom, roomCode, recentRoomName, recentRoomHost]);
+
   // Reactive ejection check if room state indicates user was kicked
   useEffect(() => {
     if (room && hasJoinedRoom && myPlayerId) {
       if (room.kicked_players?.includes(myPlayerId)) {
+        removeRecentArticulateRoom(roomCode);
         alert("You have been removed from the room by the host.");
         router.push("/play");
       }
@@ -1490,6 +1500,7 @@ export default function ArticulateRoomPage({
         });
       }
 
+      removeRecentArticulateRoom(roomCode);
       router.push("/play");
     } finally {
       setIsLeaving(false);
