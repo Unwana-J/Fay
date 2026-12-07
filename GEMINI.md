@@ -116,8 +116,16 @@ For the complete brand voice, design tokens, and UI standards, refer to [`docs/B
 
 ---
 
-## 5. Development Workflow & Git Push Protocol
+## 5. Development Workflow & Git Push Protocol (MANDATORY PRE-PUSH GATE)
 
-- **Summary Before Push (Mandatory)**: Whenever modifications, bug fixes, or new features are implemented and verified (e.g., via `npm run build`), **always present a clear, comprehensive summary of the changes to the user first**.
-- **User Review Gate**: Do **not** commit and push directly to GitHub (`origin/main`) without user review. Wait for the user to review the summary and approve the changes or request adjustments.
-- **Push on Confirmation**: Once the user reviews and confirms or asks to proceed, stage, commit, and push with `BypassSandbox: true`.
+Before asking to commit or push **any** change to GitHub (`origin/main`), complete every step below in order. Do **not** skip a step or defer it to a follow-up commit:
+
+1. **Decisions Log Check (`docs/DECISIONS_LOG.md`)**: Append an entry following Section 2.8 for every non-trivial feature, architectural change, or bug fix (and include `docs/DECISIONS_LOG.md` in the same commit). If a change is purely trivial (e.g., typo/copy tweak), explicitly state why no log entry was needed.
+2. **Verification**: Run `npm run build` (or, if offline/Google Fonts is unreachable, `npx tsc --noEmit` + `npx eslint` on changed files and note the exact limitation).
+3. **Structured Summary Before Push**: Present a clear summary covering:
+   - **What changed** (root cause / product behavior)
+   - **Files touched** (clickable links)
+   - **Decisions Log entry** (title added, or reason skipped)
+   - **Verification results** (what ran and what passed/failed)
+4. **User Review Gate**: Stop and wait for the user to review the summary and approve or request adjustments. Never commit or push without explicit confirmation.
+5. **Push on Confirmation**: Once approved, stage only the task's files (including `docs/DECISIONS_LOG.md`), commit, and push with `BypassSandbox: true`, then report the commit hash and pushed files.

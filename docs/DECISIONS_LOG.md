@@ -994,3 +994,45 @@
      - Added `inProgress: true` checkpoints (separate 40/min rate-limit bucket, no social push notifications) fired on each answered league question so even incognito or cross-device switches cannot replay Q1.
 - **"Building in Public" Content Takeaway**:
   > *"Never shuffle your canonical question bank in place if you store answer indices in a database—permute at the display layer with a seeded Fisher-Yates map. And never trust `setInterval` for quiz timers: store wall-clock timestamps + incremental server checkpoints so a hard refresh resumes on the exact next question instead of restarting Q1."*
+
+
+---
+
+## Quant League Checkpoint Progression & Read-Time Score Self-Healing
+
+- **Date / Phase**: 07 Dec 2026 — Phase 2, Competitive Integrity & Live Standings Reliability
+- **The Problem / Context**:
+  After introducing incremental `inProgress: true` server checkpoints for Quant (Mathletics) leagues, live standings began freezing at `1/1` correct even when players completed all 10 questions and accumulated 400+ agility points. Two defects in `persistMathleticsScoreRow` (`lib/mathletics-db.ts`) caused this:
+  1. **Stale `total_questions` & `agility_score` on update**: After Q1 created the row with `total_questions: 1`, subsequent `.update()` calls omitted `total_questions` and `agility_score`. Because `normalizeMathleticsScore` clamps `score` to `totalQuestions`, every finished day was capped at `1/1` in the UI even though `question_results` held all 10 answers.
+  2. **Strict points-only advancement gate**: The update guard (`score.points > prior.points`) skipped writes whenever a later answer was wrong or timed out (0 points added), freezing the row mid-round and blocking the final submission if the last question was missed.
+- **User Insight & Guiding Philosophy**:
+  Anti-cheat checkpoints must never corrupt the scoreboard they are meant to protect. When a schema bug freezes historical rows, players shouldn't have to replay a day or wait on a manual database backfill—the read layer should deterministically self-heal from the authoritative per-question log.
+- **Architectural & Product Landing**:
+  1. **Monotonic Progress Updates (`lib/mathletics-db.ts`, commit `62c5499`)**:
+     - Updated `persistMathleticsScoreRow` to advance an existing `(league_code, user_id, day_number)` row whenever `newPoints > priorPoints` **or** points are tied and more questions have been answered (`newAnswered > priorAnswered`).
+     - Added `total_questions` to every update payload and conditionally updated `agility_score` only on `mathletics_scores` (preserving compatibility with the `league_scores` fallback table).
+  2. **Zero-Migration Read-Time Self-Healing (`lib/mathletics-league.ts`, commit `62c5499`)**:
+     - Enhanced `normalizeMathleticsScore` to derive `totalQuestions` and `score` using `Math.max` against `questionResults.length` and `questionResults.filter(r => r.correct).length`, and `points` from `Math.max(points, agilityScore)`. Existing frozen `1/1` rows immediately display their true counts on next read without a DB migration.
+- **"Building in Public" Content Takeaway**:
+  > *"When you add anti-cheat checkpoints that create a DB row on Question 1, make sure your upsert advances on **progress** (questions answered), not just **score**—otherwise a wrong final answer freezes the whole round. And if you store per-question results alongside summary columns, your normalizer can self-heal past rows on read with zero migrations."*
+
+
+---
+
+## Unified Live Arenas Hub Across Trivia, Quant, and Online Articulate
+
+- **Date / Phase**: 07 Dec 2026 — Phase 2, Parlor Discoverability & Cross-Game Navigation
+- **The Problem / Context**:
+  The `Live Arenas` card at the top of `/games` (`components/games/ActiveArenasShowcase.tsx`) only surfaced Naija Trivia friendship leagues and 1v1 challenges. Players competing in multi-day Quant (Mathletics) leagues or returning to an active Online Articulate room had no visibility on `/games` and had to drill into each individual game page to find their active sessions.
+- **User Insight & Guiding Philosophy**:
+  `/games` is the front door to the entire Fey Parlor. If a player has an unfinished daily drop in Quant, a pending drop in Trivia, or a live Articulate room with friends waiting, all of them belong in one unified **Live Arenas** tray ordered by urgency—not siloed by game engine.
+- **Architectural & Product Landing**:
+  1. **Cross-Game Arena Aggregation (`components/games/ActiveArenasShowcase.tsx`, commit `7cf4b77`)**:
+     - Added local + cloud hydration for active Quant leagues (`/api/mathletics/league`) alongside Trivia leagues and challenges, merging local and cloud scores to compute each day's status, rank, and points.
+     - Tagged every arena card with a subtle game identifier (`Trivia`, `Quant`, `Articulate`) and ordered the unified grid by urgency: pending daily drops → live Articulate matches → Articulate lobbies → completed-today leagues → active challenges, capped at 6 visible cards with a `"Show all N arenas"` toggle.
+  2. **Device-Local Articulate Room Registry (`lib/articulate-recent.ts`, `app/play/room/[code]/page.tsx`, commit `7cf4b77`)**:
+     - Added a lightweight `localStorage` registry (`fey_articulate_recent_rooms`) updated on room join and cleared on leave/kick.
+     - On `/games` load, `ActiveArenasShowcase` re-fetches live state from `/api/articulate/room?code=...` for each recent room, displays live team scores or lobby status with a one-tap **Rejoin** action and dismiss (`X`) button, and automatically prunes rooms that are `game_over`, 404, kicked, or inactive for >24 hours.
+- **"Building in Public" Content Takeaway**:
+  > *"Don't make players hunt through 4 sub-menus to find the game they're already playing. A unified 'Live Arenas' tray that pulls pending daily drops, live multiplayer rooms, and open challenges into one urgency-sorted shelf turns a collection of mini-games into one cohesive parlor."*
+
