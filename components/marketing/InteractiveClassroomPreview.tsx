@@ -49,11 +49,11 @@ export default function InteractiveClassroomPreview({
 
   return (
     <div
-      className="rounded-3xl border-[1.5px] p-5 sm:p-6 shadow-sm surface"
+      className="rounded-xl border p-4 sm:p-6 shadow-[0_12px_32px_-16px_rgba(22,25,13,0.12)] surface w-full max-w-full min-w-0 overflow-hidden"
       style={{
         background: "var(--bg-card)",
-        borderColor: "var(--olive)",
-        borderTop: "5px solid var(--olive)",
+        borderColor: "var(--border)",
+        borderTop: "4px solid var(--olive)",
       }}
     >
       {/* Circle Header */}
@@ -84,8 +84,7 @@ export default function InteractiveClassroomPreview({
                 alt=""
                 width={26}
                 height={26}
-                loading="lazy"
-                className="w-6.5 h-6.5 rounded-full border-2 border-[var(--bg-card)] object-cover"
+                className="w-6.5 h-6.5 rounded-full border-2 border-[var(--bg-card)] object-cover bg-[var(--bg-panel)]"
                 style={{ zIndex: 4 - idx }}
               />
             ))}
@@ -189,7 +188,7 @@ export default function InteractiveClassroomPreview({
 
       {/* Peer Audio Cards (Locked vs Unlocked) */}
       <div className="space-y-2.5">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="popLayout" initial={false}>
           {SAMPLE_PEERS.map((peer) => {
             const isPlaying = playingPeer === peer.name;
             return (
@@ -198,7 +197,7 @@ export default function InteractiveClassroomPreview({
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.18 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
                 className="rounded-2xl border p-3.5"
                 style={{
                   background: "var(--bg-base)",
@@ -212,8 +211,7 @@ export default function InteractiveClassroomPreview({
                       alt=""
                       width={28}
                       height={28}
-                      loading="lazy"
-                      className="w-7 h-7 rounded-full border object-cover"
+                      className="w-7 h-7 rounded-full border object-cover bg-[var(--bg-panel)]"
                       style={{ borderColor: "var(--border)" }}
                     />
                     <div>

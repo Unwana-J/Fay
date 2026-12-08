@@ -227,30 +227,30 @@ export const PARLOR_EXPERIENCES: ParlorItem[] = [
 
 const slideVariants = {
   enter: (direction: number) => ({
-    x: direction > 0 ? 30 : -30,
+    x: direction > 0 ? 24 : -24,
     opacity: 0,
   }),
   center: {
     x: 0,
     opacity: 1,
     transition: {
-      x: { type: "spring", stiffness: 320, damping: 32 },
-      opacity: { duration: 0.2 },
+      x: { duration: 0.2, ease: [0.23, 1, 0.32, 1] as [number, number, number, number] },
+      opacity: { duration: 0.16, ease: [0.23, 1, 0.32, 1] as [number, number, number, number] },
     },
   },
   exit: (direction: number) => ({
-    x: direction < 0 ? 30 : -30,
+    x: direction < 0 ? 24 : -24,
     opacity: 0,
     transition: {
-      x: { type: "spring", stiffness: 320, damping: 32 },
-      opacity: { duration: 0.18 },
+      x: { duration: 0.14, ease: [0.23, 1, 0.32, 1] as [number, number, number, number] },
+      opacity: { duration: 0.12, ease: [0.23, 1, 0.32, 1] as [number, number, number, number] },
     },
   }),
 };
 
 export default function ParlorShowcaseDeck() {
   const [[page, direction], setPage] = useState<[number, number]>([0, 0]);
-  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchStart, setTouchStart] = useState<{ x: number; time: number } | null>(null);
   const [quizIndexMap, setQuizIndexMap] = useState<Record<string, number>>({});
   const [selectedAnsMap, setSelectedAnsMap] = useState<Record<string, number | null>>({});
 
@@ -294,15 +294,17 @@ export default function ParlorShowcaseDeck() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [paginate]);
 
-  // Touch swipe
+  // Touch swipe (distance OR flick velocity)
   const handleTouchStart = (e: React.TouchEvent) => {
-    setTouchStart(e.touches[0].clientX);
+    setTouchStart({ x: e.touches[0].clientX, time: Date.now() });
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (touchStart === null) return;
-    const diff = touchStart - e.changedTouches[0].clientX;
-    if (Math.abs(diff) > 50) {
+    const diff = touchStart.x - e.changedTouches[0].clientX;
+    const elapsed = Math.max(1, Date.now() - touchStart.time);
+    const velocity = Math.abs(diff) / elapsed;
+    if (Math.abs(diff) > 50 || (Math.abs(diff) > 20 && velocity > 0.25)) {
       if (diff > 0) paginate(1);
       else paginate(-1);
     }
@@ -324,7 +326,7 @@ export default function ParlorShowcaseDeck() {
                 key={item.id}
                 type="button"
                 onClick={() => setIndex(idx)}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer shrink-0"
                 style={{
                   background: isActive ? item.accentBg : "var(--bg-card)",
                   color: isActive ? item.accent : "var(--text-dim)",
@@ -348,7 +350,7 @@ export default function ParlorShowcaseDeck() {
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <AnimatePresence initial={false} custom={direction} mode="wait">
+        <AnimatePresence initial={false} custom={direction} mode="popLayout">
           <motion.div
             key={page}
             custom={direction}
@@ -356,38 +358,30 @@ export default function ParlorShowcaseDeck() {
             initial="enter"
             animate="center"
             exit="exit"
-            className="surface rounded-3xl p-5 sm:p-8 shadow-sm w-full max-w-full min-w-0 box-border overflow-hidden"
+            className="surface rounded-xl p-5 sm:p-8 shadow-[0_12px_32px_-16px_rgba(22,25,13,0.12)] w-full max-w-full min-w-0 box-border overflow-hidden"
             style={{
               background: "var(--bg-card)",
-              border: `1.5px solid ${currentItem.accentBorder}`,
-              borderTop: `5px solid ${currentItem.accent}`,
+              border: "1px solid var(--border)",
+              borderTop: `4px solid ${currentItem.accent}`,
             }}
           >
             <div className="grid gap-6 lg:grid-cols-12 items-center w-full min-w-0">
               {/* Left Column: Details & Actions */}
               <div className="lg:col-span-5 flex flex-col justify-between w-full min-w-0">
                 <div>
-                  <div className="flex items-center gap-3 mb-4 flex-wrap">
+                  <div className="flex items-center gap-2.5 mb-3.5 flex-wrap">
                     <span
-                      className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
-                      style={{
-                        background: currentItem.accentBg,
-                        color: currentItem.accent,
-                      }}
+                      className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em]"
+                      style={{ color: currentItem.accent }}
                     >
-                      <CurrentIcon size={20} />
+                      <CurrentIcon size={13} />
+                      <span>{currentItem.badge}</span>
+                    </span>
+                    <span className="text-[11px] font-mono" style={{ color: "var(--text-mute)" }}>
+                      ·
                     </span>
                     <span
-                      className="font-mono text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full"
-                      style={{
-                        background: currentItem.accentBg,
-                        color: currentItem.accent,
-                      }}
-                    >
-                      {currentItem.badge}
-                    </span>
-                    <span
-                      className="text-[11px] font-mono px-2.5 py-1 rounded-full"
+                      className="text-[11px] font-mono"
                       style={{
                         background: "rgba(68, 78, 44, 0.06)",
                         color: "var(--text-mute)",

@@ -24,7 +24,6 @@ const SHOWCASE_CATEGORIES = [
   "Marketing",
   "Culture",
   "Software Engineering",
-  "Personal Finance",
 ];
 
 export default function InteractiveCategoryExplorer({
@@ -84,22 +83,23 @@ export default function InteractiveCategoryExplorer({
   }
 
   return (
-    <div className="surface-olive rounded-3xl px-5 py-8 sm:px-10 sm:py-10 text-center">
+    <div className="text-center">
       <p
-        className="font-mono text-[11px] uppercase tracking-[0.2em] mb-2"
-        style={{ color: "var(--olive-br)" }}
+        className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] mb-3"
+        style={{ color: "var(--text-mute)" }}
       >
-        Interactive Topic Categories
+        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full" style={{ background: "var(--olive)" }} />
+        <span>23 Disciplines</span>
       </p>
-      <h3 className="font-serif text-xl sm:text-2xl font-bold mb-2">
-        1,000+ prompts across 23 disciplines
+      <h3 className="font-serif text-2xl sm:text-3xl font-normal tracking-[-0.02em] mb-2">
+        1,000+ prompts across 23 disciplines.
       </h3>
-      <p className="text-xs sm:text-sm mb-6 max-w-lg mx-auto" style={{ color: "var(--text-dim)" }}>
-        Tap any discipline below to preview a real 90-second speaking prompt from the bank.
+      <p className="text-sm mb-7 max-w-lg mx-auto" style={{ color: "var(--text-dim)" }}>
+        Pick any discipline below to preview a real 90-second speaking prompt from the bank.
       </p>
 
       {/* Interactive Category Pills */}
-      <ul className="flex flex-wrap justify-center gap-2 mb-7">
+      <ul className="flex flex-wrap justify-center gap-2 mb-8">
         {SHOWCASE_CATEGORIES.map((cat) => {
           const isSelected = cat === selectedCategory;
           return (
@@ -107,13 +107,12 @@ export default function InteractiveCategoryExplorer({
               <button
                 type="button"
                 onClick={() => handleSelectCategory(cat)}
-                className="text-xs sm:text-sm px-3.5 py-1.5 rounded-full transition-all inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
+                className="text-xs sm:text-sm px-3 py-1.5 rounded-lg transition-[background-color,border-color,color,transform] duration-150 inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
                 style={{
-                  background: isSelected ? "var(--olive)" : "var(--bg-card)",
-                  border: isSelected ? "1.5px solid var(--olive)" : "1px solid var(--border)",
-                  color: isSelected ? "#F4EFE6" : "var(--olive-text)",
-                  fontWeight: isSelected ? 700 : 500,
-                  boxShadow: isSelected ? "0 4px 12px rgba(68, 78, 44, 0.22)" : "none",
+                  background: isSelected ? "var(--text)" : "var(--bg-card)",
+                  border: isSelected ? "1.5px solid var(--text)" : "1px solid var(--border)",
+                  color: isSelected ? "#F7F5F0" : "var(--text)",
+                  fontWeight: isSelected ? 600 : 500,
                 }}
               >
                 <CategoryIcon category={cat} size={13} />
@@ -127,14 +126,14 @@ export default function InteractiveCategoryExplorer({
       {/* Live Preview Card for Selected Discipline */}
       {activeTopic && (
         <div className="max-w-2xl mx-auto text-left">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="popLayout" initial={false}>
             <motion.div
               key={`${selectedCategory}-${activeTopic.id}`}
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.18 }}
-              className="rounded-2xl p-5 sm:p-6 border shadow-sm"
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+              className="rounded-xl p-5 sm:p-6 border shadow-[0_12px_32px_-16px_rgba(22,25,13,0.12)]"
               style={{
                 background: "var(--bg-card)",
                 borderColor: "var(--border)",

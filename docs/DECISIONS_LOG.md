@@ -1036,3 +1036,25 @@
 - **"Building in Public" Content Takeaway**:
   > *"Don't make players hunt through 4 sub-menus to find the game they're already playing. A unified 'Live Arenas' tray that pulls pending daily drops, live multiplayer rooms, and open challenges into one urgency-sorted shelf turns a collection of mini-games into one cohesive parlor."*
 
+
+---
+
+## De-"Vibe-Coding" the Public Landing Page (`/about`): Alternating Print Bands, De-Boxing & Unified Geometry
+
+- **Date / Phase**: 08 Dec 2026 — Phase 2, Brand Craft & Public Conversion Polish
+- **The Problem / Context**:
+  Users kept giving feedback that Fey's landing page felt "obviously vibe-coded." At first we suspected the warm archival parchment color, but benchmarking against another crafted speaking MVP (`withcadence.xyz`, which uses nearly the exact same warm paper palette) revealed the real culprits: nested `rounded-2xl` cards inside cards ("box-itis"), Lucide icons inside tinted rounded squares on every section, pill/badge soup, heavy bold headings everywhere, a floating `You dey feel am? | Safety` widget overlapping the hero card on desktop, duplicate "How it works" steps, a CSS Grid `min-w-0` overflow clipping Friend Classrooms on 390px phones, lazy-loaded SVG avatars showing blank in headless captures, and an uncollapsed 9-question FAQ inflating mobile page height.
+- **User Insight & Guiding Philosophy**:
+  Warm archival paper is an asset, not a liability—what signals human craft is **restraint, rhythm, and consistency**. Replacing nested boxes with alternating full-bleed paper/sand/dark-ink bands, lighter Lora display typography, hairline rules, and one unified corner geometry (`rounded-xl` cards + `rounded-lg` controls) keeps Fey warm and inviting while eliminating generic AI-Tailwind tells.
+- **Architectural & Product Landing**:
+  1. **Alternating Editorial Bands (`components/marketing/LandingPageView.tsx`)**:
+     - Replaced stacked rounded cards with full-bleed alternating bands (`#F7F5F0` archival limestone ↔ `#EFECE5` warm sand ↔ `#16190D` deep archival ink for **"Why Fey exists"** and the closing CTA/footer).
+     - Replaced the 4 boxed "How it works" cards and 4 boxed "Who it's for" cards with hairline-divided typographic columns and ledgers; removed nested outer wrappers around Archetypes and the 23-Discipline Explorer.
+     - Wrapped the 9-question FAQ inside a native `<details>` collapsible section (zero JS, stays 100% SSR + JSON-LD crawlable while cutting ~600px off mobile scroll).
+  2. **Unified Warm Geometry & Interruptible Widgets (`LandingTopicSpinner.tsx`, `ParlorShowcaseDeck.tsx`, `InteractiveCategoryExplorer.tsx`, `InteractiveClassroomPreview.tsx`)**:
+     - Unified every showcase card to `rounded-xl` + warm `--border` + `4px` top accent rule and controls to `rounded-lg`.
+     - Removed the duplicate 3-step checklist from the idle Hero Spinner, trimmed the 16th orphan discipline pill so the grid sits in 2 balanced rows, fixed the mobile `min-w-0` CSS Grid right-edge clipping in Friend Classrooms, removed `loading="lazy"` on tiny 2KB local SVG avatars, and switched blocking `AnimatePresence mode="wait"` to `mode="popLayout"` with velocity-aware touch swiping.
+  3. **Mobile Nav & Clean Hero (`LandingMobileMenu.tsx`, `components/ui/AppLayout.tsx`)**:
+     - Added a lightweight `sm:hidden` mobile menu popover (`origin-top-right`, Escape/outside-click close) so phone visitors can reach every landing section, and hid `<FloatingFeedbackWidget />` on public landing routes (`/about` and un-onboarded `/`) so it never overlaps the hero card.
+- **"Building in Public" Content Takeaway**:
+  > *"When people say your app looks 'vibe-coded,' it's rarely your color palette. It's box-in-box-in-box Tailwind cards, Lucide icons inside tinted rounded squares, and 4 pills per card. Swapping half our boxes for alternating paper bands, hairline rules, and lighter serif display type made Fey feel hand-built in one afternoon."*

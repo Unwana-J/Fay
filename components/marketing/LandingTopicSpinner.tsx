@@ -92,65 +92,47 @@ export default function LandingTopicSpinner({
 
   return (
     <div className={`relative ${className}`}>
-      {/* Background shadow layer */}
+      {/* Main interactive broadside plate — warm editorial balance */}
       <div
-        className="absolute -inset-3 sm:-inset-4 rounded-[28px] rotate-1 sm:rotate-2 pointer-events-none"
-        style={{
-          background: "rgba(92,106,54,0.07)",
-          border: "1px solid var(--border-dim)",
-        }}
-      />
-
-      {/* Main interactive card */}
-      <div
-        className="relative surface-hero rounded-3xl p-5 sm:p-7 shadow-[0_20px_50px_-20px_rgba(30,34,17,0.22)] border overflow-hidden"
+        className="relative rounded-xl p-6 sm:p-7 border overflow-hidden shadow-[0_14px_36px_-18px_rgba(22,25,13,0.16)]"
         style={{
           borderColor: "var(--border)",
-          background:
-            "radial-gradient(circle at 50% 35%, rgba(166, 124, 30, 0.09) 0%, rgba(68, 78, 44, 0.04) 48%, var(--bg-card) 82%)",
+          borderTop: "4px solid var(--terra)",
+          background: "#FCFBF8",
         }}
       >
-        {/* Subtle editorial dot-grid texture */}
-        <div
-          className="absolute inset-0 pointer-events-none opacity-35"
-          style={{
-            backgroundImage:
-              "radial-gradient(rgba(68, 78, 44, 0.22) 1px, transparent 1px)",
-            backgroundSize: "18px 18px",
-          }}
-        />
         {/* Top Header Bar */}
         <div className="flex items-center justify-between mb-5 pb-3 border-b" style={{ borderColor: "var(--border-dim)" }}>
           <div className="flex items-center gap-2">
             <span
-              className="w-2 h-2 rounded-full animate-pulse"
+              className="w-1.5 h-1.5 rounded-full"
               style={{ background: "var(--terra)" }}
             />
             <span
-              className="font-mono text-[11px] uppercase tracking-widest font-semibold"
+              className="font-mono text-[11px] uppercase tracking-[0.14em]"
               style={{ color: "var(--text-mute)" }}
             >
-              Daily Speaking Sprint
+              90-Second Prompt
             </span>
           </div>
 
           <span
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full"
-            style={{ background: "var(--gold-bg)", color: "var(--gold)" }}
+            className="inline-flex items-center gap-1.5 font-mono text-[11px]"
+            style={{ color: "var(--gold)" }}
           >
-            <Flame size={13} /> 12-day streak
+            <Flame size={12} /> 12-day streak
           </span>
         </div>
 
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="popLayout" initial={false}>
           {/* ── 1. IDLE STATE: Centered Fey Logo with "Spin me" + Feynman Loop Preview ── */}
           {status === "idle" && (
             <motion.div
               key="idle"
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.94 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               className="flex flex-col"
             >
               {/* Central Fey Logo Button with spinning dashed ring */}
@@ -193,42 +175,17 @@ export default function LandingTopicSpinner({
                 </div>
 
                 <div
-                  className="mt-3.5 inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-mono font-bold border transition-all duration-200 group-hover:scale-[1.03] group-active:scale-95"
+                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-mono font-semibold border transition-[background-color,border-color,transform] duration-150 group-hover:bg-[var(--terra)] group-hover:text-white group-hover:border-[var(--terra)] group-active:scale-95"
                   style={{
-                    background:
-                      "linear-gradient(135deg, rgba(122, 28, 46, 0.11) 0%, rgba(166, 124, 30, 0.14) 100%)",
-                    borderColor: "rgba(122, 28, 46, 0.35)",
+                    background: "var(--bg-base)",
+                    borderColor: "var(--border)",
                     color: "var(--terra)",
-                    boxShadow:
-                      "0 2px 10px -2px rgba(122, 28, 46, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.6)",
                   }}
                 >
                   <Shuffle className="w-3.5 h-3.5" />
-                  <span>Tap to spin a topic</span>
+                  <span>Spin a prompt</span>
                 </div>
               </button>
-
-              {/* Feynman Sprint Checklist Preview */}
-              <div className="mt-3 pt-4 border-t space-y-2" style={{ borderColor: "var(--border-dim)" }}>
-                <div className="flex items-center justify-between text-[11px] font-mono" style={{ color: "var(--text-mute)" }}>
-                  <span>HOW THE 90S SPRINT WORKS</span>
-                  <span>3 SIMPLE STEPS</span>
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="p-2 rounded-xl border text-[11px]" style={{ background: "var(--bg-base)", borderColor: "var(--border-dim)" }}>
-                    <span className="font-bold block" style={{ color: "var(--olive)" }}>1. Synthesize</span>
-                    <span className="text-[10px]" style={{ color: "var(--text-mute)" }}>5m research</span>
-                  </div>
-                  <div className="p-2 rounded-xl border text-[11px]" style={{ background: "var(--terra-bg)", borderColor: "rgba(122,28,46,0.2)" }}>
-                    <span className="font-bold block" style={{ color: "var(--terra)" }}>2. Articulate</span>
-                    <span className="text-[10px]" style={{ color: "var(--text-mute)" }}>90s voice</span>
-                  </div>
-                  <div className="p-2 rounded-xl border text-[11px]" style={{ background: "var(--bg-base)", borderColor: "var(--border-dim)" }}>
-                    <span className="font-bold block" style={{ color: "var(--olive)" }}>3. Reflect</span>
-                    <span className="text-[10px]" style={{ color: "var(--text-mute)" }}>Self-critique</span>
-                  </div>
-                </div>
-              </div>
             </motion.div>
           )}
 
@@ -251,7 +208,7 @@ export default function LandingTopicSpinner({
               </div>
 
               <div>
-                <span className="text-[11px] uppercase tracking-[0.2em] font-mono text-[var(--gold)] font-bold animate-pulse block">
+                <span className="text-[11px] uppercase tracking-[0.2em] font-mono text-[var(--gold)] font-bold block">
                   Accessing Inquiry Bank...
                 </span>
                 <p className="text-xs text-[var(--text-mute)] mt-2 h-5 truncate max-w-[280px]">

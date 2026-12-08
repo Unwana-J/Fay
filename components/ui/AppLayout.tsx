@@ -54,7 +54,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   // Standalone routes (public shared notes, public landing page, root landing for un-onboarded visitors & admin portal)
   const isRootLanding = pathname === "/" && (!mounted || !isOnboarded);
-  const isStandalone = pathname?.startsWith("/note/") || pathname?.startsWith("/admin") || pathname === "/about" || isRootLanding;
+  const isPublicLanding = pathname === "/about" || isRootLanding;
+  const isStandalone = pathname?.startsWith("/note/") || pathname?.startsWith("/admin") || isPublicLanding;
 
   if (isStandalone) {
     return (
@@ -63,7 +64,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <main className="min-h-dvh flex flex-col w-full">
             {children}
           </main>
-          <FloatingFeedbackWidget />
+          {!isPublicLanding && <FloatingFeedbackWidget />}
           <CelestialAscensionOverlay />
         </AuthGate>
       </MotionConfig>
