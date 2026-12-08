@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import webpush from "web-push";
 import { supabase } from "@/lib/supabase";
 import { localParts, QUIET_END_MIN, QUIET_START_MIN } from "@/lib/reminder-rules";
@@ -43,6 +44,18 @@ export interface PushPayload {
 
 export type DeliveryOutcome = "sent" | "expired" | "failed";
 
+/**
+ * RFC 8030 requires the Web Push `Topic` header to be at most 32 characters from
+ * the URL-safe Base64 alphabet (`A-Za-z0-9-_`). Any longer or non-conforming tag
+ * (such as Friend Streak pair keys containing `::` and two UUIDs) causes `web-push`
+ * to throw synchronously before sending. Keep valid short tags verbatim and hash
+ * anything else deterministically into 32 URL-safe Base64 characters.
+ */
+export function toWebPushTopic(tag: string): string {
+  if (/^[A-Za-z0-9_-]{1,32}$/.test(tag)) return tag;
+  return createHash("sha256").update(tag).digest("base64url").slice(0, 32);
+}
+
 /** Sends one push notification and deletes expired (404/410) subscriptions automatically. */
 export async function sendPushToRow(
   row: PushTargetRow,
@@ -57,7 +70,7 @@ export async function sendPushToRow(
       {
         TTL: opts.ttlSeconds ?? 4 * 3600,
         urgency: opts.urgency ?? "normal",
-        topic: payload.tag,
+        topic: toWebPushTopic(payload.tag),
       }
     );
     return "sent";

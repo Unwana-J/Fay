@@ -321,7 +321,7 @@ export async function POST(req: NextRequest) {
       tag: `friend-streak-nudge-${typed.pair_key}`,
       template: "social_friend_streak_nudge",
       renotify: true,
-    }, { excludeUserId: userId });
+    }, { excludeUserId: userId, urgency: "high" });
 
     return NextResponse.json({
       ok: true,
