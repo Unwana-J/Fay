@@ -2009,11 +2009,11 @@ export default function LeagueArenaClient({
             </div>
 
             {/* Live Standings Leaderboard */}
-            <div className="rounded-3xl p-6 surface border shadow-sm space-y-4" style={{ borderColor: "var(--border)" }}>
-              <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: "var(--border-dim)" }}>
-                <div className="space-y-0.5">
+            <div className="rounded-3xl p-4 sm:p-6 surface border shadow-sm space-y-4" style={{ borderColor: "var(--border)" }}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3" style={{ borderColor: "var(--border-dim)" }}>
+                <div className="space-y-0.5 min-w-0">
                   <div className="flex items-center gap-2">
-                    <Trophy size={18} className="text-[var(--gold)]" />
+                    <Trophy size={18} className="text-[var(--gold)] shrink-0" />
                     <h3 className="font-space font-bold text-base text-[var(--text)]">
                       Cumulative Standings
                     </h3>
@@ -2022,11 +2022,11 @@ export default function LeagueArenaClient({
                     Select any scholar to view their score on each drop
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={copyInviteLink}
-                    className="p-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 hover:bg-[var(--bg-input)] transition-colors"
+                    className="p-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 hover:bg-[var(--bg-input)] transition-colors shrink-0 whitespace-nowrap"
                     style={{ borderColor: "var(--border-dim)", color: "var(--text)" }}
                     title="Copy Invite Link"
                   >
@@ -2036,7 +2036,7 @@ export default function LeagueArenaClient({
                   <button
                     type="button"
                     onClick={shareWhatsApp}
-                    className="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1.5 transition-colors shadow-xs"
+                    className="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1.5 transition-colors shadow-xs shrink-0 whitespace-nowrap"
                     title="Share to WhatsApp"
                   >
                     <Share2 size={14} />
@@ -2045,7 +2045,7 @@ export default function LeagueArenaClient({
                   <button
                     type="button"
                     onClick={shareX}
-                    className="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold text-white bg-[#14171A] hover:opacity-90 flex items-center gap-1.5 transition-opacity shadow-xs cursor-pointer"
+                    className="px-3 py-2 rounded-xl text-xs font-semibold text-white bg-[#14171A] hover:opacity-90 flex items-center gap-1.5 transition-opacity shadow-xs cursor-pointer shrink-0 whitespace-nowrap"
                     title="Share on X"
                   >
                     <span>Share on X</span>
@@ -2082,11 +2082,11 @@ export default function LeagueArenaClient({
                         <button
                           type="button"
                           onClick={() => toggleParticipantExpanded(participantKey)}
-                          className="w-full flex items-center justify-between p-3.5 text-left cursor-pointer transition-colors hover:bg-[var(--bg-input)]/40 focus:outline-none"
+                          className="w-full grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2.5 sm:flex sm:items-center sm:justify-between sm:gap-3 p-3.5 text-left cursor-pointer transition-colors hover:bg-[var(--bg-input)]/40 focus:outline-none"
                           aria-expanded={isExpanded}
                           title="Click to toggle drop scores breakdown"
                         >
-                          <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 sm:order-1 sm:flex-1">
                             {/* Rank Badge */}
                             <div
                               className={`w-7 h-7 rounded-full flex items-center justify-center font-mono font-bold text-xs shrink-0 ${
@@ -2106,8 +2106,8 @@ export default function LeagueArenaClient({
                               <img src={entry.avatar} alt="" className="w-full h-full object-cover" />
                             </div>
 
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="font-space font-bold text-xs text-[var(--text)] truncate">
                                   {entry.username}
                                 </span>
@@ -2117,7 +2117,7 @@ export default function LeagueArenaClient({
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[10px] text-[var(--text-mute)] flex items-center gap-2">
+                              <div className="text-[10px] text-[var(--text-mute)] flex items-center flex-wrap gap-x-1.5 gap-y-0.5 mt-0.5">
                                 <span>
                                   {entry.daysCompleted}/{league.durationDays}{" "}
                                   {league.attemptPolicy === "unlimited" ? "Drops" : "Days"} completed
@@ -2130,39 +2130,37 @@ export default function LeagueArenaClient({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-3 shrink-0 text-right">
-                            <div>
-                              <div className="font-mono font-bold text-sm flex items-center justify-end gap-2">
-                                <span className="text-[var(--text)]">
-                                  {entry.totalCorrect}/{entry.totalQuestions || entry.daysCompleted * (league.questionsPerDay || 5)} ({entry.totalQuestions > 0 ? Math.round((entry.totalCorrect / entry.totalQuestions) * 100) : 0}%)
-                                </span>
-                                <span className="px-2 py-0.5 rounded-md text-xs bg-[var(--terra)]/10 text-[var(--terra)] border border-[var(--terra)]/25">
-                                  {entry.totalPoints} agility pts
-                                </span>
-                              </div>
-                              <div className="text-[9px] font-semibold text-[var(--text-mute)] mt-0.5">
-                                {entry.completedToday ? (
-                                  <span className="text-emerald-600">Day {currentDay} Done</span>
-                                ) : (
-                                  <span className="text-amber-600">Pending Day {currentDay}</span>
-                                )}
-                              </div>
+                          <div className="col-span-2 row-start-2 flex items-center justify-between flex-wrap gap-2 pt-2.5 border-t border-[var(--border-dim)]/50 sm:order-2 sm:border-t-0 sm:pt-0 sm:flex-col sm:items-end sm:justify-center sm:gap-0.5 sm:shrink-0 sm:text-right">
+                            <div className="font-mono font-bold text-xs sm:text-sm flex items-center flex-wrap gap-1.5 sm:gap-2 sm:justify-end">
+                              <span className="text-[var(--text)] whitespace-nowrap">
+                                {entry.totalCorrect}/{entry.totalQuestions || entry.daysCompleted * (league.questionsPerDay || 5)} ({entry.totalQuestions > 0 ? Math.round((entry.totalCorrect / entry.totalQuestions) * 100) : 0}%)
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md text-[11px] sm:text-xs bg-[var(--terra)]/10 text-[var(--terra)] border border-[var(--terra)]/25 whitespace-nowrap">
+                                {entry.totalPoints} agility pts
+                              </span>
                             </div>
+                            <div className="text-[10px] sm:text-[9px] font-semibold text-[var(--text-mute)] shrink-0">
+                              {entry.completedToday ? (
+                                <span className="text-emerald-600">Day {currentDay} Done</span>
+                              ) : (
+                                <span className="text-amber-600">Pending Day {currentDay}</span>
+                              )}
+                            </div>
+                          </div>
 
-                            {/* Chevron expand/collapse indicator */}
-                            <div
-                              className={`px-2.5 py-1 rounded-xl flex items-center gap-1.5 border border-[var(--border-dim)] bg-[var(--bg-input)]/80 text-[var(--text-mute)] text-[11px] font-semibold transition-all shrink-0 ${
-                                isExpanded
-                                  ? "bg-[var(--olive)]/15 border-[var(--olive)]/40 text-[var(--olive)] shadow-2xs"
-                                  : "hover:bg-[var(--bg-card)] hover:text-[var(--text)]"
-                              }`}
-                            >
-                              <span className="hidden sm:inline">{isExpanded ? "Hide" : "Drops"}</span>
-                              <ChevronDown
-                                size={13}
-                                className={`transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
-                              />
-                            </div>
+                          {/* Chevron expand/collapse indicator */}
+                          <div
+                            className={`col-start-2 row-start-1 justify-self-end sm:order-3 px-2.5 py-1 rounded-xl flex items-center gap-1.5 border border-[var(--border-dim)] bg-[var(--bg-input)]/80 text-[var(--text-mute)] text-[11px] font-semibold transition-all shrink-0 ${
+                              isExpanded
+                                ? "bg-[var(--olive)]/15 border-[var(--olive)]/40 text-[var(--olive)] shadow-2xs"
+                                : "hover:bg-[var(--bg-card)] hover:text-[var(--text)]"
+                            }`}
+                          >
+                            <span className="hidden sm:inline">{isExpanded ? "Hide" : "Drops"}</span>
+                            <ChevronDown
+                              size={13}
+                              className={`transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
+                            />
                           </div>
                         </button>
 

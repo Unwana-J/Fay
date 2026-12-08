@@ -1235,8 +1235,8 @@ export default function MathleticsLeagueClient({
           )}
 
           {/* Leaderboard Table Card */}
-          <div className="surface rounded-3xl p-6 sm:p-8 border shadow-xs" style={{ borderColor: "var(--border-dim)" }}>
-            <div className="flex items-center justify-between mb-6">
+          <div className="surface rounded-3xl p-4 sm:p-8 border shadow-xs" style={{ borderColor: "var(--border-dim)" }}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
               <div>
                 <div className="flex items-center gap-2.5">
                   <Trophy className="w-5 h-5" style={{ color: "var(--gold)" }} />
@@ -1289,17 +1289,17 @@ export default function MathleticsLeagueClient({
                         type="button"
                         onClick={() => !isSprintDuel && toggleParticipantExpanded(participantKey)}
                         className={cn(
-                          "w-full p-3.5 flex items-center justify-between gap-4 text-left transition-colors",
+                          "w-full p-3.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2.5 sm:flex sm:items-center sm:justify-between sm:gap-4 text-left transition-colors",
                           !isSprintDuel ? "cursor-pointer hover:bg-[var(--surface-hover)]" : "cursor-default"
                         )}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="w-7 font-mono font-bold text-sm text-center" style={{ color: rankColor }}>
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 sm:order-1 sm:flex-1">
+                          <span className="w-7 font-mono font-bold text-sm text-center shrink-0" style={{ color: rankColor }}>
                             #{entry.rank}
                           </span>
 
-                          <div className="min-w-0">
-                            <div className="font-bold text-sm flex items-center gap-2 truncate" style={{ color: "var(--text)" }}>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-sm flex items-center gap-2 min-w-0" style={{ color: "var(--text)" }}>
                               <span className="truncate">{entry.username}</span>
                               {isUser && (
                                 <span
@@ -1310,46 +1310,44 @@ export default function MathleticsLeagueClient({
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-[var(--text-dim)]">
+                            <div className="text-xs text-[var(--text-dim)] truncate">
                               {entry.totalCorrect} / {entry.totalQuestions} Correct
                               {!isSprintDuel && ` · ${entry.daysCompleted} of ${league.durationDays} Days`}
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3 shrink-0">
-                          <div className="text-right">
-                            <div className="text-sm font-bold font-mono flex items-center justify-end gap-2">
-                              <span style={{ color: "var(--text)" }}>
-                                {entry.totalCorrect}/{entry.totalQuestions} ({Math.round((entry.totalCorrect / (entry.totalQuestions || 1)) * 100)}%)
-                              </span>
-                              <span
-                                className="px-2 py-0.5 rounded-md text-xs font-bold border"
-                                style={{
-                                  color: "var(--terra)",
-                                  backgroundColor: "rgba(122, 28, 46, 0.08)",
-                                  borderColor: "rgba(122, 28, 46, 0.25)",
-                                }}
-                              >
-                                {entry.totalPoints} agility pts
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-[var(--text-dim)] mt-0.5">
-                              {isSprintDuel
-                                ? "Sprint Score & Speed Agility"
-                                : `${entry.daysCompleted} of ${league.durationDays} Days Completed`}
-                            </div>
+                        <div className="col-span-2 row-start-2 flex items-center justify-between flex-wrap gap-2 pt-2.5 border-t border-[var(--border-dim)]/50 sm:order-2 sm:border-t-0 sm:pt-0 sm:flex-col sm:items-end sm:justify-center sm:gap-0.5 sm:shrink-0 sm:text-right">
+                          <div className="text-xs sm:text-sm font-bold font-mono flex items-center flex-wrap gap-1.5 sm:gap-2 sm:justify-end">
+                            <span className="whitespace-nowrap" style={{ color: "var(--text)" }}>
+                              {entry.totalCorrect}/{entry.totalQuestions} ({Math.round((entry.totalCorrect / (entry.totalQuestions || 1)) * 100)}%)
+                            </span>
+                            <span
+                              className="px-2 py-0.5 rounded-md text-[11px] sm:text-xs font-bold border whitespace-nowrap"
+                              style={{
+                                color: "var(--terra)",
+                                backgroundColor: "rgba(122, 28, 46, 0.08)",
+                                borderColor: "rgba(122, 28, 46, 0.25)",
+                              }}
+                            >
+                              {entry.totalPoints} agility pts
+                            </span>
                           </div>
-
-                          {!isSprintDuel && (
-                            <ChevronDown
-                              className={cn(
-                                "w-4 h-4 text-[var(--text-dim)] transition-transform duration-200",
-                                isExpanded ? "rotate-180" : ""
-                              )}
-                            />
-                          )}
+                          <div className="text-[10px] sm:text-[11px] text-[var(--text-dim)] shrink-0">
+                            {isSprintDuel
+                              ? "Sprint Score & Speed Agility"
+                              : `${entry.daysCompleted} of ${league.durationDays} Days Completed`}
+                          </div>
                         </div>
+
+                        {!isSprintDuel && (
+                          <ChevronDown
+                            className={cn(
+                              "col-start-2 row-start-1 justify-self-end sm:order-3 w-4 h-4 text-[var(--text-dim)] transition-transform duration-200 shrink-0",
+                              isExpanded ? "rotate-180" : ""
+                            )}
+                          />
+                        )}
                       </button>
 
                       {!isSprintDuel && isExpanded && (

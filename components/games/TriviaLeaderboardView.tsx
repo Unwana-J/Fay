@@ -809,7 +809,7 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
                           key={s.id || s.username || idx}
                           id={isUser ? "challenge-board-user-row" : undefined}
                           className={cn(
-                            "p-4 flex items-center justify-between gap-3 transition-all",
+                            "p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 transition-all",
                             isUser ? "bg-[var(--olive)]/5" : "hover:bg-[var(--bg-input)]/50",
                             isHighlighted && "ring-2 ring-[#008751] bg-[var(--olive)]/20 shadow-md"
                           )}
@@ -817,20 +817,20 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
                             borderLeft: isUser ? "4px solid var(--olive)" : "4px solid transparent",
                           }}
                         >
-                          <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className="w-8 text-center shrink-0">
                               <RankTrophyBadge rank={idx + 1} />
                             </div>
 
                             <UserAvatar avatar={s.avatar} size="md" />
 
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="font-space font-bold text-sm truncate" style={{ color: "var(--text)" }}>
                                   {displayName}
                                 </span>
                                 {isUser && (
-                                  <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider bg-[var(--olive)]/20 text-[#008751]">
+                                  <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider bg-[var(--olive)]/20 text-[#008751] shrink-0">
                                     You
                                   </span>
                                 )}
@@ -841,17 +841,15 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-4 text-right shrink-0">
-                            <div>
-                              <div className="font-space font-extrabold text-sm sm:text-base flex items-center justify-end gap-2" style={{ color: "var(--text)" }}>
-                                <span>{s.score}/{s.total} ({s.pct}%)</span>
-                                <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-[var(--olive)]/10 text-[var(--olive)] border border-[var(--olive)]/25">
-                                  {calculateLeaguePoints(s.score, s.total || selectedChallenge.questionCount || 10, s.timeSpentSeconds ?? (s.total || 10) * 10)} agility pts
-                                </span>
-                              </div>
-                              <div className="text-[10px] font-semibold text-[var(--text-mute)] mt-0.5">
-                                {s.timeSpentSeconds ? `Completed in ${s.timeSpentSeconds}s` : "Accuracy & Speed Agility"}
-                              </div>
+                          <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-[var(--border-dim)]/50 sm:border-t-0 sm:pt-0 sm:flex-col sm:items-end sm:justify-center sm:gap-0.5 sm:text-right sm:shrink-0">
+                            <div className="font-space font-extrabold text-xs sm:text-base flex items-center flex-wrap gap-1.5 sm:gap-2 sm:justify-end" style={{ color: "var(--text)" }}>
+                              <span className="whitespace-nowrap">{s.score}/{s.total} ({s.pct}%)</span>
+                              <span className="text-[11px] sm:text-xs font-mono px-2 py-0.5 rounded-md bg-[var(--olive)]/10 text-[var(--olive)] border border-[var(--olive)]/25 whitespace-nowrap">
+                                {calculateLeaguePoints(s.score, s.total || selectedChallenge.questionCount || 10, s.timeSpentSeconds ?? (s.total || 10) * 10)} agility pts
+                              </span>
+                            </div>
+                            <div className="text-[10px] font-semibold text-[var(--text-mute)] shrink-0">
+                              {s.timeSpentSeconds ? `Completed in ${s.timeSpentSeconds}s` : "Accuracy & Speed Agility"}
                             </div>
                           </div>
                         </div>
@@ -873,14 +871,14 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
                       <div
                         id="challenge-board-user-row"
                         className={cn(
-                          "p-4 flex items-center justify-between gap-3 bg-[var(--olive)]/5 transition-all",
+                          "p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 bg-[var(--olive)]/5 transition-all",
                           highlightChallengeId !== null && "ring-2 ring-[#008751] bg-[var(--olive)]/20 shadow-md"
                         )}
                         style={{
                           borderLeft: "4px solid var(--olive)",
                         }}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                           <div className="w-8 text-center shrink-0">
                             <span className="font-space font-bold text-xs text-[var(--text-mute)]">
                               #{challengeUserIdx + 1}
@@ -889,12 +887,12 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
 
                           <UserAvatar avatar={userChallengeScore.avatar} size="md" />
 
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <span className="font-space font-bold text-sm truncate" style={{ color: "var(--text)" }}>
                                 {profile?.username || userChallengeScore.username}
                               </span>
-                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider bg-[var(--olive)]/20 text-[#008751]">
+                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider bg-[var(--olive)]/20 text-[#008751] shrink-0">
                                 You
                               </span>
                             </div>
@@ -904,17 +902,15 @@ export default function TriviaLeaderboardView({ onPlay }: TriviaLeaderboardViewP
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-4 text-right shrink-0">
-                          <div>
-                            <div className="font-space font-extrabold text-sm sm:text-base flex items-center justify-end gap-2" style={{ color: "var(--text)" }}>
-                              <span>{userChallengeScore.score}/{userChallengeScore.total} ({userChallengeScore.pct}%)</span>
-                              <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-[var(--olive)]/10 text-[var(--olive)] border border-[var(--olive)]/25">
-                                {calculateLeaguePoints(userChallengeScore.score, userChallengeScore.total || selectedChallenge.questionCount || 10, userChallengeScore.timeSpentSeconds ?? (userChallengeScore.total || 10) * 10)} agility pts
-                              </span>
-                            </div>
-                            <div className="text-[10px] font-semibold text-[var(--text-mute)] mt-0.5">
-                              {userChallengeScore.timeSpentSeconds ? `Completed in ${userChallengeScore.timeSpentSeconds}s` : "Accuracy & Speed Agility"}
-                            </div>
+                        <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-[var(--border-dim)]/50 sm:border-t-0 sm:pt-0 sm:flex-col sm:items-end sm:justify-center sm:gap-0.5 sm:text-right sm:shrink-0">
+                          <div className="font-space font-extrabold text-xs sm:text-base flex items-center flex-wrap gap-1.5 sm:gap-2 sm:justify-end" style={{ color: "var(--text)" }}>
+                            <span className="whitespace-nowrap">{userChallengeScore.score}/{userChallengeScore.total} ({userChallengeScore.pct}%)</span>
+                            <span className="text-[11px] sm:text-xs font-mono px-2 py-0.5 rounded-md bg-[var(--olive)]/10 text-[var(--olive)] border border-[var(--olive)]/25 whitespace-nowrap">
+                              {calculateLeaguePoints(userChallengeScore.score, userChallengeScore.total || selectedChallenge.questionCount || 10, userChallengeScore.timeSpentSeconds ?? (userChallengeScore.total || 10) * 10)} agility pts
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-semibold text-[var(--text-mute)] shrink-0">
+                            {userChallengeScore.timeSpentSeconds ? `Completed in ${userChallengeScore.timeSpentSeconds}s` : "Accuracy & Speed Agility"}
                           </div>
                         </div>
                       </div>

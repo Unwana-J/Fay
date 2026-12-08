@@ -1164,3 +1164,20 @@
   3. **Hydration-Safe Dashboard Shell (`app/page.tsx`, `store/useAppStore.ts`)**: When `!mounted && initialOnboarded`, `/` renders a matching editorial dashboard skeleton instead of `<LandingPageView />`, avoiding both the homepage flash and React hydration mismatches while preserving 100% SSR landing HTML for logged-out visitors. Store actions (`loginWithCloud`, `createAccount`, `logoutFromCloud`, `resetUserData`) also update the cookie synchronously.
 - **"Building in Public" Content Takeaway**:
   > *"When your marketing page and logged-in app share `/`, storing auth/onboarding state only in `localStorage` guarantees a landing-page flash on every refresh. Mirror a single boolean into a lightweight first-party cookie so SSR renders the app shell for returning users and the full landing page for crawlers — zero flash, zero SEO loss."*
+
+
+---
+
+## Responsive Two-Row Standings Layout on Mobile (Eliminated Leaderboard Score Overlap)
+
+- **Date / Phase**: 08 Dec 2026 — Phase 2, Mobile UI Polish
+- **The Problem / Context**:
+  On narrow mobile viewports (~375px), leaderboard rows in Cumulative Standings (`LeagueArenaClient.tsx`), Live Standings (`MathleticsLeagueClient.tsx`), and Challenge Leaderboards (`TriviaLeaderboardView.tsx`) paired a `min-w-0` identity cluster (rank badge, avatar, username, and completion subtitle) with a wide `shrink-0` score cluster (`25/40 (63%)`, `3085 agility pts` badge, day status, and expand chevron) on a single horizontal flex row. Because the `shrink-0` score cluster consumed nearly the entire card width, flexbox compressed the left cluster and caused the score text and badges to collide directly over the rank medal, avatar, and subtitle.
+- **User Insight & Guiding Philosophy**:
+  Dense competitive standings need every metric (rank, identity, accuracy, agility points, and daily status) readable at a glance on mobile without truncating numbers or colliding elements.
+- **Architectural & Product Landing**:
+  1. **Single-DOM Grid-to-Flex Standings Row (`LeagueArenaClient.tsx`, `MathleticsLeagueClient.tsx`)**: Switched each expandable standing button to a mobile CSS Grid (`grid-cols-[minmax(0,1fr)_auto]`) that places scholar identity + expand chevron on row 1 and spans the accuracy, agility points pill, and daily status cleanly across row 2 with a subtle divider—then switches back to the single-row `sm:flex` layout on `sm:` (`>= 640px`) via `sm:order-*` without duplicating DOM controls.
+  2. **Header & Share Controls Wrapping**: Updated standings card headers to stack cleanly on mobile (`flex-col sm:flex-row`) with `whitespace-nowrap shrink-0` on action buttons (`Share on X`) and tighter mobile card padding (`p-4 sm:p-6`).
+  3. **Challenge Leaderboard Parity (`TriviaLeaderboardView.tsx`)**: Applied the same mobile two-row stacking (`flex-col sm:flex-row`) to both standard and pinned user challenge rows.
+- **"Building in Public" Content Takeaway**:
+  > *"Putting a `shrink-0` metric pill cluster next to a `min-w-0` avatar + username row is a guaranteed mobile overlap trap. Use a mobile CSS Grid to put identity + chevron on row 1 and scores across row 2, then flip back to `sm:flex` with `sm:order-*`—one DOM tree, zero overlap at 320px."*
