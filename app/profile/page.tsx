@@ -30,7 +30,7 @@ import ReminderSettingsCard from "@/components/notifications/ReminderSettingsCar
 import InstallAppCard from "@/components/notifications/InstallAppCard";
 import { ACHIEVEMENTS, getLevelForXP, getNextLevel, getLevelProgress } from "@/lib/achievements";
 import { CATEGORY_ICONS, CATEGORIES } from "@/lib/topics";
-import { cn } from "@/lib/utils";
+import { cn, todayStr } from "@/lib/utils";
 import { AVATARS } from "@/lib/avatars";
 import UserAvatar from "@/components/ui/UserAvatar";
 
@@ -554,6 +554,7 @@ export default function ProfilePage() {
             <ReminderSettingsCard
               userId={profile.id || "local-scholar"}
               streak={streak.current}
+              practicedToday={streak.lastDate === todayStr()}
               categories={
                 settings.favoriteCategories?.length
                   ? settings.favoriteCategories

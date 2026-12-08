@@ -1,7 +1,8 @@
-name: Practice reminders
+name: Practice reminders (backup)
 
-# Runs the Fey reminder sender every 15 minutes.
-# GitHub may delay scheduled runs by several minutes; the sender uses a 60-minute window to absorb that.
+# Backup trigger + manual dry-run for /api/push/cron.
+# Primary 5-minute scheduler runs inside Supabase pg_cron (supabase/migrations/20261208_push_reminders_pg_cron.sql),
+# because GitHub Actions scheduled crons can be throttled to 6–13 hour gaps.
 # Required repository secret: CRON_SECRET (same value as the CRON_SECRET env var on Vercel).
 # Optional repository variable: FEY_BASE_URL (defaults to https://fey.lokinlabs.com.ng).
 

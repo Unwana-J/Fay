@@ -1085,3 +1085,25 @@
      - Added a `Calendar | Friend Streaks` tab switcher to `StreakCalendarModal` (plus `Earlier / Later` month browsing for the calendar) with a readiness checklist, incoming invites, active progress bars, 1-tap Nudge, and `/?calendar=friends` deep-linking from push notifications.
 - **"Building in Public" Content Takeaway**:
   > *"The best friend graph is the one your users already built by playing together. By auto-deriving contacts from shared Trivia leagues, Quant duels, and Classrooms, starting a 30-day Friend Streak on Fey takes one tap — no invite links, just a mutual opt-in and reminders that sound like your friend nudging you before midnight."*
+
+
+---
+
+## Self-Hosted 5-Minute Reminder Cron via Supabase `pg_cron` + Opt-In & Holdout Fixes
+
+- **Date / Phase**: 08 Dec 2026 — Phase 2, Web Push Reliability & Retention
+- **The Problem / Context**:
+  Users noticed that Fey's daily practice reminders were not arriving at their chosen time (e.g., 3:30pm). Live inspection of GitHub Actions (`push-reminders.yml`, scheduled `*/15 * * * *`) revealed that GitHub heavily throttles frequent `schedule` crons on free repositories — runs were firing only 2–3 times per day with **6 to 13 hour gaps**. Because `DAILY_WINDOW_MIN` is 60 minutes, any reminder falling in those gaps silently missed its window and never fired. In addition, three app-side issues compounded the confusion: (1) `subscribeToReminders()` stamped `last_practiced_at = now` on every opt-in (suppressing same-day reminders when enabled from `/profile`), (2) `isInReminderHoldout()` silently excluded 10% of subscriptions even when `/profile` showed `ACTIVE`, and (3) `/profile` didn't explain when today's reminder was intentionally skipped because the user had already practiced.
+- **User Insight & Guiding Philosophy**:
+  *"Why can't I build the cron job for Fey instead of outsourcing?"* Because Vercel Hobby is serverless and limits native crons to once per day, Next.js can't run its own background loop — but Fey already owns an always-on Postgres server in Supabase. Moving the 5-minute trigger into Supabase `pg_cron` + `pg_net` keeps the entire reminder pipeline self-owned, version-controlled in `supabase/migrations/`, and immune to GitHub Actions throttling with zero new vendors.
+- **Architectural & Product Landing**:
+  1. **Supabase `pg_cron` + `pg_net` Scheduler (`supabase/migrations/20261208_push_reminders_pg_cron.sql`)**:
+     - Added an idempotent SQL migration creating `public.trigger_fey_push_reminders()` (`SECURITY DEFINER`, revoked from `PUBLIC`) that reads `fey_cron_secret` (and optional `fey_base_url`) from `vault.decrypted_secrets` and POSTs `/api/push/cron` every 5 minutes (`*/5 * * * *`) via `net.http_post`.
+     - Retained `.github/workflows/push-reminders.yml` as a backup and manual `?dryRun=1` trigger.
+  2. **Accurate `last_practiced_at` on Subscribe (`lib/push-notifications.ts`, `app/api/push/subscribe/route.ts`, `components/notifications/ReminderOptInCard.tsx`, `components/notifications/ReminderSettingsCard.tsx`)**:
+     - Made `lastPracticedAt` explicit instead of defaulting to `new Date().toISOString()` on every opt-in: post-sprint opt-ins pass `now`, `/profile` passes `now` only if `streak.lastDate === todayStr()` (otherwise `null`), and background subscription syncs leave existing `last_practiced_at` untouched.
+  3. **Opt-In Holdout Gate & Transparent Schedule Copy (`lib/reminder-rules.ts`, `components/notifications/ReminderSettingsCard.tsx`, `app/profile/page.tsx`)**:
+     - Gated the 10% holdout group behind `FEY_REMINDER_HOLDOUT_ENABLED=1` so early users who explicitly enable reminders always receive them.
+     - Added a clear status line under the `/profile` time selector stating whether the next reminder arrives today or tomorrow (when the user has already practiced today).
+- **"Building in Public" Content Takeaway**:
+  > *"Never trust GitHub Actions `*/15 * * * *` for user-facing reminders — ours was silently running 6 to 13 hours late, missing every 60-minute send window. If you're on Vercel Hobby + Supabase, `pg_cron` + `pg_net` + Vault gives you an exact 5-minute cron you own inside your own database, with zero third-party cron services."*

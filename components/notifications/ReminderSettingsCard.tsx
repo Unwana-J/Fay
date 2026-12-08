@@ -26,10 +26,12 @@ export default function ReminderSettingsCard({
   userId,
   streak,
   categories,
+  practicedToday = false,
 }: {
   userId: string;
   streak: number;
   categories?: string[];
+  practicedToday?: boolean;
 }) {
   const [env, setEnv] = useState<PushEnvironment>("unsupported");
   const [permission, setPermission] = useState<NotificationPermission>("default");
@@ -60,7 +62,13 @@ export default function ReminderSettingsCard({
   async function handleEnable() {
     setBusy(true);
     setStatusNote(null);
-    const res = await subscribeToReminders({ userId, reminderMinutes, streak, categories });
+    const res = await subscribeToReminders({
+      userId,
+      reminderMinutes,
+      streak,
+      categories,
+      lastPracticedAt: practicedToday ? new Date().toISOString() : null,
+    });
     setBusy(false);
     if (res.ok) {
       setPermission("granted");
@@ -121,7 +129,13 @@ export default function ReminderSettingsCard({
     let res = await sendTestPush();
     // Auto-resync if the browser already has permission/endpoint locally but the server row is missing
     if (!res.ok && (res.status === 404 || res.status === 410)) {
-      const synced = await subscribeToReminders({ userId, reminderMinutes, streak, categories });
+      const synced = await subscribeToReminders({
+        userId,
+        reminderMinutes,
+        streak,
+        categories,
+        lastPracticedAt: practicedToday ? new Date().toISOString() : null,
+      });
       if (synced.ok && synced.stored) {
         res = await sendTestPush();
       } else if (synced.ok && !synced.stored) {
@@ -246,6 +260,14 @@ export default function ReminderSettingsCard({
               Send test
             </button>
           </div>
+
+          {!paused && (
+            <p className="text-[11px] leading-relaxed" style={{ color: "var(--text-mute)" }}>
+              {practicedToday
+                ? `You've already practiced today — next reminder arrives tomorrow around ${formatReminderTime(reminderMinutes)}.`
+                : `We'll nudge you around ${formatReminderTime(reminderMinutes)} if you haven't practiced yet.`}
+            </p>
+          )}
         </div>
       )}
 

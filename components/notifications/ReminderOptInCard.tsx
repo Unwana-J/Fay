@@ -71,7 +71,13 @@ export default function ReminderOptInCard({
 
   async function handleAccept() {
     setState("working");
-    const result = await subscribeToReminders({ userId, reminderMinutes, streak, categories });
+    const result = await subscribeToReminders({
+      userId,
+      reminderMinutes,
+      streak,
+      categories,
+      lastPracticedAt: context === "sprint" ? new Date().toISOString() : undefined,
+    });
     if (result.ok) {
       setPromptState({ status: "accepted", at: Date.now(), reminderMinutes });
       analytics.track("reminder_opt_in", { stored: result.stored, reminderMinutes, streak, presentation: "modal" });

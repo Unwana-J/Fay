@@ -191,8 +191,13 @@ function render(t: Template, ctx: TemplateContext, kind: ReminderKind): Reminder
   };
 }
 
-/** Deterministic 10% holdout group for scheduled reminders (never blocks social pushes). */
+/**
+ * Optional 10% holdout group for scheduled reminders (never blocks social pushes).
+ * Disabled by default so early users who opt in always receive their reminders;
+ * set FEY_REMINDER_HOLDOUT_ENABLED=1 when running a retention holdout experiment at scale.
+ */
 export function isInReminderHoldout(endpoint: string): boolean {
+  if (process.env.FEY_REMINDER_HOLDOUT_ENABLED !== "1") return false;
   return hash(`holdout:${endpoint}`) % 10 === 0;
 }
 

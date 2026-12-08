@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
 
   if (!supabase) return NextResponse.json({ stored: false, reason: "storage_not_configured" });
 
-  const row = {
+  const row: Record<string, unknown> = {
     endpoint: sub.endpoint,
     p256dh: sub.keys.p256dh,
     auth: sub.keys.auth,
@@ -63,13 +63,20 @@ export async function POST(req: NextRequest) {
     timezone: isValidTimezone(body.timezone) ? body.timezone : "Africa/Lagos",
     reminder_minutes: clampInt(body.reminderMinutes, 0, 24 * 60 - 1, 20 * 60),
     streak: clampInt(body.streak, 0, 100000, 0),
-    last_practiced_at: typeof body.lastPracticedAt === "string" ? body.lastPracticedAt : new Date().toISOString(),
     categories: sanitizeCategories(body.categories) ?? [],
     consecutive_ignored: 0,
     paused_at: null,
     enabled: true,
     updated_at: new Date().toISOString(),
   };
+
+  // Only record last_practiced_at when explicitly provided (e.g. after completing a sprint),
+  // so opting in from /profile without having practiced today doesn't suppress today's reminder.
+  if (typeof body.lastPracticedAt === "string") {
+    row.last_practiced_at = body.lastPracticedAt;
+  } else if (body.lastPracticedAt === null) {
+    row.last_practiced_at = null;
+  }
 
   const { error } = await supabase.from(TABLE).upsert(row, { onConflict: "endpoint" });
   if (error) {

@@ -129,6 +129,7 @@ export async function subscribeToReminders(opts: {
   reminderMinutes: number;
   streak: number;
   categories?: string[];
+  lastPracticedAt?: string | null;
 }): Promise<SubscribeResult> {
   if (getPushEnvironment() !== "supported") return { ok: false, reason: "unsupported" };
 
@@ -164,7 +165,7 @@ export async function subscribeToReminders(opts: {
         reminderMinutes: opts.reminderMinutes,
         streak: opts.streak,
         categories: opts.categories ?? [],
-        lastPracticedAt: new Date().toISOString(),
+        ...(opts.lastPracticedAt !== undefined ? { lastPracticedAt: opts.lastPracticedAt } : {}),
       }),
     });
     const json = (await res.json().catch(() => ({}))) as { stored?: boolean };
