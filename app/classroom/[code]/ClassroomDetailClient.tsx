@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { toXSafeUrl } from "@/lib/share-origin";
-import ReminderOptInCard from "@/components/notifications/ReminderOptInCard";
+import PostGameFriendStreakModal from "@/components/notifications/PostGameFriendStreakModal";
 import { useClassroomStore } from "@/store/useClassroomStore";
 import {
   type ClassroomSlot,
@@ -2557,15 +2557,16 @@ export default function ClassroomDetailClient({
       </AnimatePresence>
 
       {isMember && (
-        <ReminderOptInCard
-          context="classroom"
-          userId={profile.id || "local-scholar"}
-          streak={useAppStore.getState().streak?.current ?? 0}
-          categories={
-            useAppStore.getState().settings?.favoriteCategories?.length
+        <PostGameFriendStreakModal
+          preferredSource="Classroom"
+          fallbackReminder={{
+            context: "classroom",
+            userId: profile.id || "local-scholar",
+            streak: useAppStore.getState().streak?.current ?? 0,
+            categories: useAppStore.getState().settings?.favoriteCategories?.length
               ? useAppStore.getState().settings.favoriteCategories
-              : useAppStore.getState().settings?.enabledCategories
-          }
+              : useAppStore.getState().settings?.enabledCategories,
+          }}
         />
       )}
 

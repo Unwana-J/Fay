@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
+import PostGameFriendStreakModal from "@/components/notifications/PostGameFriendStreakModal";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -2249,6 +2250,9 @@ export default function TriviaGameClient({
   if (phase === "results") {
     return (
       <>
+        {(challenger || activeChallenge) && (
+          <PostGameFriendStreakModal preferredSource="Trivia" />
+        )}
         <ResultsScreen
           questions={questions}
           answers={answers}

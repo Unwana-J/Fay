@@ -35,7 +35,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAppStore } from "@/store/useAppStore";
-import ReminderOptInCard from "@/components/notifications/ReminderOptInCard";
+import PostGameFriendStreakModal from "@/components/notifications/PostGameFriendStreakModal";
 import { FeyLogo } from "@/components/ui/FeyLogo";
 import {
   type FriendshipLeague,
@@ -2547,11 +2547,14 @@ export default function LeagueArenaClient({
             className="rounded-3xl p-6 sm:p-8 surface border shadow-sm text-center space-y-6"
             style={{ borderColor: "var(--border)" }}
           >
-            <ReminderOptInCard
-              context="league"
-              userId={profile?.id || "local-scholar"}
-              streak={streak?.current ?? 0}
-              categories={settings?.favoriteCategories?.length ? settings.favoriteCategories : settings?.enabledCategories}
+            <PostGameFriendStreakModal
+              preferredSource="Trivia"
+              fallbackReminder={{
+                context: "league",
+                userId: profile?.id || "local-scholar",
+                streak: streak?.current ?? 0,
+                categories: settings?.favoriteCategories?.length ? settings.favoriteCategories : settings?.enabledCategories,
+              }}
             />
             <div
               className="w-16 h-16 rounded-full mx-auto flex items-center justify-center border shadow-md"

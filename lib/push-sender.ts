@@ -126,6 +126,7 @@ export async function sendSocialPushToUsers(
     excludeUserId?: string | null;
     ttlSeconds?: number;
     respectQuietHours?: boolean;
+    urgency?: "very-low" | "low" | "normal" | "high";
   } = {}
 ): Promise<{
   targeted: number;
@@ -181,7 +182,7 @@ export async function sendSocialPushToUsers(
               : payloadOrBuilder;
           return sendPushToRow(row, payload, {
             ttlSeconds: opts.ttlSeconds ?? 12 * 3600,
-            urgency: "normal",
+            urgency: opts.urgency ?? "normal",
           });
         })
       );

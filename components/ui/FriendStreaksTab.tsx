@@ -615,7 +615,7 @@ export default function FriendStreaksTab({ onIncomingCountChange, onNavigate }: 
                               <span>·</span>
                               <span className="inline-flex items-center gap-0.5 text-[var(--olive)] font-medium">
                                 <Bell size={10} />
-                                Push ready
+                                Notifications on
                               </span>
                             </>
                           )}

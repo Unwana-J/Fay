@@ -9,6 +9,7 @@ import MobileBottomNav from "@/components/ui/MobileBottomNav";
 import AuthGate from "@/components/auth/AuthGate";
 import FloatingFeedbackWidget from "@/components/feedback/FloatingFeedbackWidget";
 import CelestialAscensionOverlay from "@/components/ui/CelestialAscensionOverlay";
+import FriendStreakInviteBanner from "@/components/notifications/FriendStreakInviteBanner";
 import { useAppStore } from "@/store/useAppStore";
 import { Orbit, ShieldAlert, Sparkles } from "lucide-react";
 
@@ -161,6 +162,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             id="fey-mobile-scroll"
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain md:overflow-visible pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0"
           >
+            <FriendStreakInviteBanner />
             {children}
           </div>
         </main>

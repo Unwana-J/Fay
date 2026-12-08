@@ -181,11 +181,15 @@ export default function ReminderSettingsCard({
           <ol className="space-y-1.5" style={{ color: "var(--text)" }}>
             <li className="flex items-center gap-1.5">
               <span className="font-mono text-[10px] text-[var(--text-mute)]">1</span>
-              Tap <Share size={12} className="text-[var(--olive)]" /> <strong>Share</strong> in Safari
+              Tap <Share size={12} className="text-[var(--olive)]" /> <strong>Share</strong> in Safari or Chrome
             </li>
             <li className="flex items-center gap-1.5">
               <span className="font-mono text-[10px] text-[var(--text-mute)]">2</span>
               Tap <SquarePlus size={12} className="text-[var(--olive)]" /> <strong>Add to Home Screen</strong>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="font-mono text-[10px] text-[var(--text-mute)]">3</span>
+              Open <strong>Fey</strong> from your Home Screen to turn on notifications
             </li>
           </ol>
         </div>

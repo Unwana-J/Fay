@@ -1107,3 +1107,27 @@
      - Added a clear status line under the `/profile` time selector stating whether the next reminder arrives today or tomorrow (when the user has already practiced today).
 - **"Building in Public" Content Takeaway**:
   > *"Never trust GitHub Actions `*/15 * * * *` for user-facing reminders — ours was silently running 6 to 13 hours late, missing every 60-minute send window. If you're on Vercel Hobby + Supabase, `pg_cron` + `pg_net` + Vault gives you an exact 5-minute cron you own inside your own database, with zero third-party cron services."*
+
+
+---
+
+## Global Friend Streak Invite Banner on Login + Immediate High-Urgency Push Linking
+
+- **Date / Phase**: 08 Dec 2026 — Phase 2, Social Loop Visibility & Push Reliability
+- **The Problem / Context**:
+  Incoming Friend Streak invites were only visible if the recipient manually opened their Streak Calendar and switched to the Friend Streaks tab. In addition, if a user enabled notifications before signing in, their `push_subscriptions.user_id` could remain unlinked until they visited the Friend Streaks tab, causing instant invite push notifications to miss their device. Meanwhile, iOS Chrome users saw Safari-only setup instructions and the Friend Streaks list displayed developer jargon (`Push ready`).
+- **User Insight & Guiding Philosophy**:
+  Social invites should never hide inside a nested modal tab — the moment someone logs in (or switches back to Fey), an incoming Friend Streak invite should surface immediately as a clean banner with 1-click Accept/Decline, alongside an immediate high-urgency Web Push when the invite is sent.
+- **Architectural & Product Landing**:
+  1. **Global Login Invite Banner (`components/notifications/FriendStreakInviteBanner.tsx`, `components/ui/AppLayout.tsx`)**:
+     - Mounted at the top of the signed-in app shell so incoming Friend Streak invites appear on login (and refresh on window focus/visibility) across every page, with direct `Accept`, `Decline`, and session-scoped dismiss controls.
+     - Automatically links any already-granted browser push endpoint to `authUserId` via `PATCH /api/push/subscribe` on login so social pushes always resolve to the user's device.
+  2. **High-Urgency Social Push (`lib/push-sender.ts`, `app/api/friend-streaks/route.ts`, `app/api/push/subscribe/route.ts`)**:
+     - Added `userId` support to `PATCH /api/push/subscribe` and `urgency` support to `sendSocialPushToUsers(...)`, sending Friend Streak invite pushes with `urgency: "high"`.
+  3. **Post-Game Friend Streak Nudge + Bundled Notification Opt-In (`components/notifications/PostGameFriendStreakModal.tsx`, `LeagueArenaClient.tsx`, `MathleticsLeagueClient.tsx`, `TriviaGameClient.tsx`, `ClassroomDetailClient.tsx`)**:
+     - Added a post-game modal shown after finishing a Trivia League, Quant League, Trivia Challenge, or Classroom session with friends, pre-selecting a friend from the game just played (with `7d / 14d / 30d` goal pills, 7-day dismiss snooze, and automatic fallback to `ReminderOptInCard` when no eligible friend exists so two modals never stack).
+     - Bundled 1-tap `subscribeToReminders(...)` directly into both the post-game *"Start streak & turn on alerts"* button and the login invite banner's **Accept** button on Android/Desktop; on iPhone browser tabs, lets the streak be created immediately and displays 3-step Home Screen instructions + a 1-tap WhatsApp ping fallback when the friend hasn't enabled alerts yet, before redirecting to `/?calendar=friends`.
+  4. **Plain-Language UX Polish (`components/ui/FriendStreaksTab.tsx`, `components/notifications/ReminderSettingsCard.tsx`)**:
+     - Replaced `Push ready` with `Notifications on` and updated the iOS Home Screen instructions to cover both Safari and Chrome plus Step 3 (*"Open Fey from your Home Screen to turn on notifications"*).
+- **"Building in Public" Content Takeaway**:
+  > *"If a friend invites you to a 7-day streak and the invite only lives inside a sub-tab of a calendar modal, nobody will ever accept it. Surface social invites at the top of the app the second they log in, and link their push subscription automatically on sign-in."*

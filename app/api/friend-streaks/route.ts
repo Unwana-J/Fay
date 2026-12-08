@@ -186,12 +186,12 @@ export async function POST(req: NextRequest) {
     after(async () => {
       await sendSocialPushToUsers([partnerId], {
         title: `${myName} invited you to a ${targetDays}-day streak`,
-        body: "Tap to accept in your Streak Calendar. Any Fey sprint or game counts each day.",
+        body: "Tap to accept in Fey. Any quick sprint or game counts each day.",
         url: "/?calendar=friends",
         tag: `friend-streak-invite-${pairKey}`,
         template: "social_friend_streak_invite",
         renotify: true,
-      }, { excludeUserId: userId });
+      }, { excludeUserId: userId, urgency: "high" });
     });
 
     const pushIds = await getPushEnabledUserIds([partnerId]);

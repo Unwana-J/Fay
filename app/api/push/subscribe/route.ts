@@ -97,6 +97,9 @@ export async function PATCH(req: NextRequest) {
     updated_at: new Date().toISOString(),
   };
 
+  if (typeof body.userId === "string" && body.userId.trim().length > 0) {
+    update.user_id = body.userId.trim().slice(0, 128);
+  }
   if (typeof body.lastPracticedAt === "string") {
     update.last_practiced_at = body.lastPracticedAt;
     // Practising again resets the back-off and resumes paused reminders.
