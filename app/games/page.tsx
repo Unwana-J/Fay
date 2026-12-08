@@ -80,7 +80,7 @@ export default function GamesHub() {
   return (
     <div className="min-h-dvh p-4 sm:p-8 max-w-5xl mx-auto">
       <div className="mb-8">
-        <h1 className="font-serif text-3xl sm:text-4xl font-bold mb-2 tracking-tight" style={{ color: "var(--text)" }}>Games &amp; Arenas</h1>
+        <h1 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] mb-2" style={{ color: "var(--text)" }}>The Parlor</h1>
         <p style={{ color: "var(--text-dim)" }}>Take a break, challenge friends, or compete in daily tournament drops.</p>
       </div>
 

@@ -322,7 +322,7 @@ export default function ActiveArenasShowcase({
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-[var(--terra)] shrink-0" />
               <span className="font-space font-extrabold text-sm sm:text-base text-[var(--text)] tracking-tight truncate">
-                Live Arenas
+                Live Games
               </span>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--terra)]/15 text-[var(--terra)] font-bold border border-[var(--terra)]/30 whitespace-nowrap shrink-0">
                 {totalActiveCompetitions} Active
@@ -335,7 +335,7 @@ export default function ActiveArenasShowcase({
                   type="button"
                   onClick={handleDismissAllCompleted}
                   className="px-2.5 py-1 rounded-xl border border-[var(--border-dim)] bg-[var(--bg-input)] hover:bg-[var(--bg-base)] text-[var(--text-dim)] hover:text-[var(--text)] font-space font-bold text-[11px] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
-                  title="Close completed challenges to declutter Live Arenas"
+                  title="Close completed challenges to declutter Live Games"
                 >
                   <X size={12} />
                   <span>Close Completed ({completedActiveChallengeIds.length})</span>
@@ -480,8 +480,8 @@ export default function ActiveArenasShowcase({
                           type="button"
                           onClick={(e) => handleDismissArticulate(room.room_code, e)}
                           className="w-6 h-6 -mr-1 rounded-lg flex items-center justify-center text-[var(--text-mute)] hover:text-[var(--text)] hover:bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-dim)] transition-colors cursor-pointer"
-                          title="Remove from Live Arenas"
-                          aria-label={`Remove room ${room.room_code} from Live Arenas`}
+                          title="Remove from Live Games"
+                          aria-label={`Remove room ${room.room_code} from Live Games`}
                         >
                           <X size={13} />
                         </button>
@@ -621,7 +621,7 @@ export default function ActiveArenasShowcase({
                           type="button"
                           onClick={(e) => handleDismissChallenge(challenge.id, e)}
                           className="w-6 h-6 -mr-1 rounded-lg flex items-center justify-center text-[var(--text-mute)] hover:text-[var(--text)] hover:bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-dim)] transition-colors cursor-pointer"
-                          title="Close challenge and remove from Live Arenas"
+                          title="Close challenge and remove from Live Games"
                           aria-label={`Close ${challenge.title}`}
                         >
                           <X size={13} />
