@@ -91,6 +91,14 @@ export default function MathleticsGameClient({
   const [gameState, setGameState] = useState<"setup" | "playing" | "summary">("setup");
   const [showCreateDuelModal, setShowCreateDuelModal] = useState(false);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "leagues" || tab === "titans" || tab === "arena") {
+      setActiveTab(tab);
+    }
+  }, []);
+
   // Setup options
   const [selectedDifficulty, setSelectedDifficulty] = useState<MathleticsDifficultyFilter>(
     initialChallenge?.difficulty || "random"

@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { isInReminderHoldout, planReminder, stateAfterSend, type PushSubscriptionRow, type ReminderPlan } from "@/lib/reminder-rules";
 import { ensureWebPushConfigured, sendPushToRow, type DeliveryOutcome } from "@/lib/push-sender";
 import { dispatchScheduledLeagueDrops } from "@/lib/league-reminders";
+import { dispatchScheduledFriendStreakReminders } from "@/lib/friend-streak-reminders";
 
 /**
  * Reminder sender. Called every 15 minutes by the scheduler (.github/workflows/push-reminders.yml).
@@ -74,7 +75,10 @@ async function handle(req: NextRequest) {
     .filter((p): p is { row: PushSubscriptionRow; plan: ReminderPlan } => p.plan !== null);
 
   if (dryRun) {
-    const leagues = await dispatchScheduledLeagueDrops(rows, now, true);
+    const [leagues, friendStreaks] = await Promise.all([
+      dispatchScheduledLeagueDrops(rows, now, true),
+      dispatchScheduledFriendStreakReminders(rows, now, true),
+    ]);
     return NextResponse.json({
       scanned: rows.length,
       holdoutSkipped,
@@ -87,6 +91,7 @@ async function handle(req: NextRequest) {
         body: plan.payload.body,
       })),
       leagues,
+      friendStreaks,
     });
   }
 
@@ -103,9 +108,12 @@ async function handle(req: NextRequest) {
     });
   }
 
-  const leagues = await dispatchScheduledLeagueDrops(rows, now, false);
+  const [leagues, friendStreaks] = await Promise.all([
+    dispatchScheduledLeagueDrops(rows, now, false),
+    dispatchScheduledFriendStreakReminders(rows, now, false),
+  ]);
 
-  return NextResponse.json({ scanned: rows.length, holdoutSkipped, planned: planned.length, ...tally, leagues });
+  return NextResponse.json({ scanned: rows.length, holdoutSkipped, planned: planned.length, ...tally, leagues, friendStreaks });
 }
 
 export const GET = handle;

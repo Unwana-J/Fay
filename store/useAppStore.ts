@@ -7,6 +7,7 @@ import { todayStr, daysBetween, uid, formatDateToIso, getYesterdayStr } from "@/
 import { analytics } from "@/lib/analytics";
 import { renameLocalChallengeParticipant } from "@/lib/trivia-challenge";
 import { triggerCelestialAscension } from "@/lib/celestial-events";
+import { syncFriendStreakCheckin } from "@/lib/push-notifications";
 import {
   signUpWithEmail,
   signInWithEmail,
@@ -1239,6 +1240,7 @@ export const useAppStore = create<AppState>()(
 
         // If logged into cloud account, sync session and profile state in background
         if (state.authUserId) {
+          syncFriendStreakCheckin(state.authUserId, today, updatedStreak.current);
           syncSessionToCloud(state.authUserId, completedSession).catch(() => {});
           syncStateToCloud(state.authUserId, {
             profile: {
@@ -1439,6 +1441,7 @@ export const useAppStore = create<AppState>()(
           streak: updatedStreak,
         });
         if (state.authUserId) {
+          syncFriendStreakCheckin(state.authUserId, today, updatedStreak.current);
           syncStateToCloud(state.authUserId, {
             profile: state.profile,
             streak: updatedStreak,
@@ -1516,6 +1519,7 @@ export const useAppStore = create<AppState>()(
           streak: updatedStreak,
         });
         if (state.authUserId) {
+          syncFriendStreakCheckin(state.authUserId, today, updatedStreak.current);
           syncStateToCloud(state.authUserId, {
             profile: state.profile,
             streak: updatedStreak,
@@ -1570,6 +1574,7 @@ export const useAppStore = create<AppState>()(
           streak: updatedStreak,
         });
         if (state.authUserId) {
+          syncFriendStreakCheckin(state.authUserId, today, updatedStreak.current);
           syncStateToCloud(state.authUserId, {
             profile: state.profile,
             streak: updatedStreak,
@@ -1606,6 +1611,7 @@ export const useAppStore = create<AppState>()(
         const updatedStreak = advanceStreakState(state.streak, date);
         set({ streak: updatedStreak });
         if (state.authUserId) {
+          syncFriendStreakCheckin(state.authUserId, date, updatedStreak.current);
           syncStateToCloud(state.authUserId, {
             profile: state.profile,
             streak: updatedStreak,

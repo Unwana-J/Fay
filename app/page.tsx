@@ -298,6 +298,21 @@ export default function Dashboard() {
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [onboardingInitialMode, setOnboardingInitialMode] = useState<"create" | "signin">("create");
   const [showStreakModal, setShowStreakModal] = useState(false);
+  const [streakModalInitialTab, setStreakModalInitialTab] = useState<"calendar" | "friends">("calendar");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const cal = params.get("calendar");
+    if (cal === "friends" || cal === "1") {
+      setStreakModalInitialTab(cal === "friends" ? "friends" : "calendar");
+      setShowStreakModal(true);
+      params.delete("calendar");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      window.history.replaceState({}, "", nextUrl);
+    }
+  }, []);
   const [skippedToday, setSkippedToday] = useState<string[]>([]);
   const [spinning, setSpinning] = useState(false);
   const [focusCategory, setFocusCategory] = useState<string | null>(null);
@@ -1963,7 +1978,10 @@ export default function Dashboard() {
       <AnimatePresence>
         {showStreakModal && (
           <StreakCalendarModal
-            onClose={() => setShowStreakModal(false)}
+            onClose={() => {
+              setShowStreakModal(false);
+              setStreakModalInitialTab("calendar");
+            }}
             streakCurrent={streak.current}
             streakLongest={streak.longest}
             streakLastDate={streak.lastDate}
@@ -1973,6 +1991,7 @@ export default function Dashboard() {
             activityDates={activityDates}
             researchDates={researchDates}
             gameDates={gameDates}
+            initialTab={streakModalInitialTab}
           />
         )}
       </AnimatePresence>

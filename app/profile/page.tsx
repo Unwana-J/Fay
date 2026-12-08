@@ -93,7 +93,33 @@ export default function ProfilePage() {
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+    if (typeof window === "undefined") return;
+
+    const checkAuthParam = () => {
+      const params = new URLSearchParams(window.location.search);
+      const authParam = params.get("auth");
+      if (authParam === "login" || authParam === "register") {
+        setAuthMode(authParam);
+        setShowAuthModal(true);
+        params.delete("auth");
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+        window.history.replaceState({}, "", nextUrl);
+      }
+    };
+
+    const handleOpenAuth = (e: Event) => {
+      const mode = (e as CustomEvent<{ mode?: "login" | "register" }>).detail?.mode;
+      setAuthMode(mode === "register" ? "register" : "login");
+      setShowAuthModal(true);
+    };
+
+    checkAuthParam();
+    window.addEventListener("fey:open-auth", handleOpenAuth);
+    return () => window.removeEventListener("fey:open-auth", handleOpenAuth);
+  }, []);
 
   if (!mounted) return null;
 

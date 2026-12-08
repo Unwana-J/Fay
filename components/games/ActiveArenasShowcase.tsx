@@ -75,6 +75,7 @@ interface ActiveArenasShowcaseProps {
   onCreateLeague?: () => void;
   onCreateChallenge?: () => void;
   showParlorLinks?: boolean;
+  hideWhenEmpty?: boolean;
   className?: string;
 }
 
@@ -84,6 +85,7 @@ export default function ActiveArenasShowcase({
   onCreateLeague,
   onCreateChallenge,
   showParlorLinks = true,
+  hideWhenEmpty = false,
   className,
 }: ActiveArenasShowcaseProps) {
   const router = useRouter();
@@ -301,6 +303,10 @@ export default function ActiveArenasShowcase({
     } else {
       router.push(`/games/trivia?challenge=${encodeURIComponent(c.id)}`);
     }
+  }
+
+  if (hideWhenEmpty && totalActiveCompetitions === 0 && !showParlorLinks) {
+    return null;
   }
 
   return (
@@ -677,7 +683,7 @@ export default function ActiveArenasShowcase({
                     onClick={() => setShowAllArenas((v) => !v)}
                     className="mt-3 w-full py-2 rounded-xl border border-[var(--border-dim)] bg-[var(--bg-input)] hover:bg-[var(--bg-base)] text-[var(--text-dim)] hover:text-[var(--text)] font-space font-bold text-xs transition-colors cursor-pointer"
                   >
-                    {showAllArenas ? "Show fewer" : `Show all ${cards.length} arenas`}
+                    {showAllArenas ? "Show fewer" : `Show all ${cards.length} games`}
                   </button>
                 )}
               </>
@@ -789,6 +795,7 @@ export default function ActiveArenasShowcase({
       <NewGameActionModal
         isOpen={showActionModal}
         onClose={() => setShowActionModal(false)}
+        mode={onTabChange ? "trivia" : "hub"}
         onCreateLeague={() => {
           if (onCreateLeague) {
             onCreateLeague();
@@ -816,6 +823,10 @@ export default function ActiveArenasShowcase({
             router.push("/games/trivia?tab=solo");
           }
         }}
+        onCreateQuantLeague={() => router.push("/games/mathletics?tab=leagues")}
+        onOpenQuant={() => router.push("/games/mathletics")}
+        onOpenArticulate={() => router.push("/play")}
+        onOpenPodium={() => router.push("/podium")}
       />
 
       {/* ── Direct League Creation Modal Fallback ── */}

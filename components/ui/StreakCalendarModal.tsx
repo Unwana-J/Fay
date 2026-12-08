@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
-import { X, ShieldCheck, Flame } from "lucide-react";
+import { X, ShieldCheck, ChevronLeft, ChevronRight } from "lucide-react";
+import { SPRING_MODAL } from "@/lib/motion";
+import FriendStreaksTab from "@/components/ui/FriendStreaksTab";
 
 const WEEKDAY_HEADERS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -59,6 +61,7 @@ export default function StreakCalendarModal({
   activityDates,
   researchDates,
   gameDates,
+  initialTab = "calendar",
 }: {
   onClose: () => void;
   streakCurrent: number;
@@ -70,6 +73,7 @@ export default function StreakCalendarModal({
   activityDates: Set<string>;
   researchDates?: Set<string>;
   gameDates?: Set<string>;
+  initialTab?: "calendar" | "friends";
 }) {
   const streakDates = getStreakDates(streakCurrent, streakLastDate);
   const hasActivity = (dateStr: string) => activityDates.has(dateStr);
@@ -77,24 +81,34 @@ export default function StreakCalendarModal({
   const hasGame = (dateStr: string) => Boolean(gameDates?.has(dateStr));
   const isStreak = (dateStr: string) => streakDates.includes(dateStr);
   const [shieldMsg, setShieldMsg] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const [monthOffset, setMonthOffset] = useState(0);
+  const [activeTab, setActiveTab] = useState<"calendar" | "friends">(initialTab);
+  const [incomingInvitesCount, setIncomingInvitesCount] = useState(0);
 
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth();
 
-  // Previous month details
-  const prevMonthDate = new Date(currentYear, currentMonth - 1, 1);
-  const prevYear = prevMonthDate.getFullYear();
-  const prevMonth = prevMonthDate.getMonth();
+  // Anchor right-hand month to currentMonth + monthOffset (0 = current month)
+  const leftMonthDate = new Date(currentYear, currentMonth + monthOffset - 1, 1);
+  const rightMonthDate = new Date(currentYear, currentMonth + monthOffset, 1);
 
   const monthsToRender = [
-    { label: prevMonthDate.toLocaleDateString("en-US", { month: "long", year: "numeric" }), days: getMonthDays(prevYear, prevMonth) },
-    { label: now.toLocaleDateString("en-US", { month: "long", year: "numeric" }), days: getMonthDays(currentYear, currentMonth) },
+    {
+      key: `${leftMonthDate.getFullYear()}-${leftMonthDate.getMonth()}`,
+      label: leftMonthDate.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+      days: getMonthDays(leftMonthDate.getFullYear(), leftMonthDate.getMonth()),
+    },
+    {
+      key: `${rightMonthDate.getFullYear()}-${rightMonthDate.getMonth()}`,
+      label: rightMonthDate.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+      days: getMonthDays(rightMonthDate.getFullYear(), rightMonthDate.getMonth()),
+    },
   ];
 
   function handleAcquireShield() {
@@ -123,7 +137,7 @@ export default function StreakCalendarModal({
         initial={{ scale: 0.94, opacity: 0, y: 15 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.94, opacity: 0, y: 15 }}
-        transition={{ type: "spring", stiffness: 280, damping: 18 }}
+        transition={SPRING_MODAL}
         onClick={(e) => e.stopPropagation()}
         className="rounded-2xl sm:rounded-3xl p-6 sm:p-8 max-w-2xl w-full surface-raised shadow-2xl border border-[var(--border-dim)] my-auto"
       >
@@ -136,7 +150,7 @@ export default function StreakCalendarModal({
             </div>
             <h2 className="font-serif text-xl sm:text-2xl font-bold text-display tracking-tight text-[var(--text)]">Streak Calendar</h2>
             <p style={{ color: "var(--text-dim)" }} className="text-xs mt-1">
-              Active streak: <span className="font-bold text-[var(--terra)]">{streakCurrent} days</span> · Longest streak: <span className="font-semibold text-[var(--text)]">{streakLongest} days</span>
+              Active streak: <span className="font-bold text-[var(--terra)]">{streakCurrent} {streakCurrent === 1 ? "day" : "days"}</span> · Longest streak: <span className="font-semibold text-[var(--text)]">{streakLongest} {streakLongest === 1 ? "day" : "days"}</span>
             </p>
           </div>
           <button
@@ -148,12 +162,83 @@ export default function StreakCalendarModal({
           </button>
         </div>
 
-        <div className="print-divider mb-6" />
+        <div className="print-divider mb-4" />
+
+        {/* View switcher: Calendar | Friend Streaks */}
+        <div className="inline-flex items-center p-1 rounded-xl border border-[var(--border-dim)] bg-[var(--bg-input)] mb-5">
+          <button
+            type="button"
+            onClick={() => setActiveTab("calendar")}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+            style={{
+              background: activeTab === "calendar" ? "var(--bg-card)" : "transparent",
+              color: activeTab === "calendar" ? "var(--text)" : "var(--text-dim)",
+              boxShadow: activeTab === "calendar" ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
+            }}
+          >
+            Calendar
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("friends")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+            style={{
+              background: activeTab === "friends" ? "var(--bg-card)" : "transparent",
+              color: activeTab === "friends" ? "var(--text)" : "var(--text-dim)",
+              boxShadow: activeTab === "friends" ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
+            }}
+          >
+            <span>Friend Streaks</span>
+            {incomingInvitesCount > 0 && (
+              <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px] font-mono font-bold text-white bg-[var(--terra)]">
+                {incomingInvitesCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {activeTab === "friends" ? (
+          <FriendStreaksTab onIncomingCountChange={setIncomingInvitesCount} onNavigate={onClose} />
+        ) : (
+        <>
+        {/* Month navigation */}
+        <div className="flex items-center justify-between mb-3">
+          <button
+            type="button"
+            onClick={() => setMonthOffset((m) => m - 1)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono text-[var(--text-dim)] hover:text-[var(--text)] hover:bg-[var(--bg-input)] transition-colors cursor-pointer"
+            aria-label="Previous month"
+          >
+            <ChevronLeft size={15} />
+            <span>Earlier</span>
+          </button>
+
+          {monthOffset < 0 && (
+            <button
+              type="button"
+              onClick={() => setMonthOffset(0)}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold text-[var(--terra)] hover:bg-[var(--bg-input)] transition-colors cursor-pointer"
+            >
+              Back to current
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setMonthOffset((m) => Math.min(0, m + 1))}
+            disabled={monthOffset === 0}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono text-[var(--text-dim)] hover:text-[var(--text)] hover:bg-[var(--bg-input)] transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            aria-label="Next month"
+          >
+            <span>Later</span>
+            <ChevronRight size={15} />
+          </button>
+        </div>
 
         {/* Calendar grids */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 mb-6">
-          {monthsToRender.map((m, idx) => (
-            <div key={idx} className="space-y-3">
+          {monthsToRender.map((m) => (
+            <div key={m.key} className="space-y-3">
               <h3 className="text-center font-serif font-bold text-sm tracking-wide text-[var(--text)]">{m.label}</h3>
               <div className="grid grid-cols-7 text-center text-[10px] font-bold text-[var(--text-mute)] tracking-wider mb-1">
                 {WEEKDAY_HEADERS.map((h, i) => <div key={i}>{h}</div>)}
@@ -279,6 +364,8 @@ export default function StreakCalendarModal({
             <span style={{ color: "var(--text-dim)" }}>Both</span>
           </div>
         </div>
+        </>
+        )}
       </motion.div>
     </motion.div>,
     document.body

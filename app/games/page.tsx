@@ -84,8 +84,8 @@ export default function GamesHub() {
         <p style={{ color: "var(--text-dim)" }}>Take a break, challenge friends, or compete in daily tournament drops.</p>
       </div>
 
-      {/* ── Active Competitions & Game Creator Showcase ── */}
-      <ActiveArenasShowcase showParlorLinks={false} className="mb-10" />
+      {/* ── Active Live Games (hidden when empty so the 4 game cards sit cleanly above the fold) ── */}
+      <ActiveArenasShowcase showParlorLinks={false} hideWhenEmpty={true} className="mb-8" />
 
       {games.length === 0 && (
         <div className="surface rounded-3xl p-10 border text-center" style={{ borderColor: "var(--border-dim)" }}>

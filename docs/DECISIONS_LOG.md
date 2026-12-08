@@ -1060,3 +1060,28 @@
      - Applied the same editorial de-boxing pass to the logged-in dashboard: made **Today's Topic** the single elevated broadside card (`rounded-xl`, `#FCFBF8`, `4px` burgundy top rule), converted **Daily Quests** into a 3-row hairline notebook checklist, de-boxed **Study Stats**, **Your Parlor Stats**, **Recent Sprints**, **Achievements**, and passive Classroom/Parlor nudges onto the archival paper canvas, while keeping the 4 expressive emoji artwork game cards on **The Parlor** tab intact.
 - **"Building in Public" Content Takeaway**:
   > *"When people say your app looks 'vibe-coded,' it's rarely your color palette. It's box-in-box-in-box Tailwind cards, Lucide icons inside tinted rounded squares, and 4 pills per card. Swapping half our boxes for alternating paper bands, hairline rules, and lighter serif display type made Fey feel hand-built in one afternoon."*
+
+
+---
+
+## Friend Streaks: Zero-Link Mutual Accountability Pacts & Peer-Voice Notifications
+
+- **Date / Phase**: 08 Dec 2026 — Phase 2, Social Retention & Web Push Loop
+- **The Problem / Context**:
+  Fey's existing Web Push reminders were strictly solo ("Your daily topic is ready") or tied to single-event games. Meanwhile, friends who already played Trivia Challenges, Trivia Leagues, Quant Leagues, or Classrooms together had no way to keep each other accountable across days without manually pasting WhatsApp links every time.
+- **User Insight & Guiding Philosophy**:
+  If you've already played a game or shared a Classroom with someone on Fey, they should automatically appear as a contact. Starting a 7-, 14-, or 30-day **Friend Streak** should require zero link-sharing — just a mutual opt-in, an account, and notifications enabled — with any Fey activity (Speaking Sprint, Trivia, Quant, or Articulate) counting for the day, and reminders written in a warm, encouraging peer voice that turns slightly more pressing late at night before quiet hours.
+- **Architectural & Product Landing**:
+  1. **Schema (`supabase/migrations/20261208_friend_streaks.sql`)**:
+     - Added `public.friend_streaks` with deterministic `pair_key`, mutual `pending → active` opt-in, `target_days` (`7 | 14 | 30`), per-player local activity dates, 12-hour manual nudge rate-limiting, and per-window scheduled push tracking.
+  2. **Auto-Contacts & Core Rules (`lib/friend-streaks.ts`, `app/api/friend-streaks/route.ts`)**:
+     - Automatically derives contacts from shared history across `league_scores`, `mathletics_scores`, `trivia_scores`, and `classrooms`, enriched with `user_profiles` and live Web Push readiness (`getPushEnabledUserIds`).
+     - Supports `invite`, `accept`, `decline`, `end`, `nudge` (12h cooldown), and automatic `checkin` (capped at 5 active Friend Streaks per user).
+     - Fires instant non-blocking peer pushes via `after(...)` when a friend invites, accepts, plays first today, or locks in a shared day.
+  3. **Scheduled Peer-Voice Cron (`lib/friend-streak-reminders.ts`, `app/api/push/cron/route.ts`)**:
+     - Wired into the existing 15-minute reminder cron with two timezone-aware windows respecting `22:00–08:00` quiet hours: an encouraging afternoon nudge (`14:00–17:30`) and a slightly pressing evening nudge (`20:30–21:45`), capped at 1 Friend Streak push per user per window.
+  4. **Universal Activity Check-In & Streak Calendar UI (`store/useAppStore.ts`, `lib/push-notifications.ts`, `components/ui/FriendStreaksTab.tsx`, `components/ui/StreakCalendarModal.tsx`, `app/page.tsx`)**:
+     - Hooked `syncFriendStreakCheckin` (deduplicated once per user per local day) into all 5 `advanceStreakState` call sites so any Fey activity counts automatically.
+     - Added a `Calendar | Friend Streaks` tab switcher to `StreakCalendarModal` (plus `Earlier / Later` month browsing for the calendar) with a readiness checklist, incoming invites, active progress bars, 1-tap Nudge, and `/?calendar=friends` deep-linking from push notifications.
+- **"Building in Public" Content Takeaway**:
+  > *"The best friend graph is the one your users already built by playing together. By auto-deriving contacts from shared Trivia leagues, Quant duels, and Classrooms, starting a 30-day Friend Streak on Fey takes one tap — no invite links, just a mutual opt-in and reminders that sound like your friend nudging you before midnight."*

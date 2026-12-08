@@ -11,6 +11,7 @@
 
 const PROMPT_STATE_KEY = "fey:reminder-prompt";
 const SUBSCRIPTION_ENDPOINT_KEY = "fey:push-endpoint";
+const FRIEND_STREAK_CHECKIN_KEY = "fey:friend-streak-checkin";
 const SNOOZE_DAYS = 7;
 
 export type ReminderPromptStatus = "accepted" | "dismissed" | "denied";
@@ -201,6 +202,49 @@ export function syncPracticeActivity(streak: number, categories?: string[]) {
     }),
   }).catch(() => {
     /* offline — next sprint will resync */
+  });
+}
+
+/**
+ * Notify active Friend Streaks that the user completed a Fey activity today.
+ * Deduplicated per user + local date in localStorage so repeated rounds on the
+ * same day don't spam the API. Fire-and-forget.
+ */
+export function syncFriendStreakCheckin(userId: string | null | undefined, today: string, streak?: number) {
+  if (typeof window === "undefined" || !userId) return;
+  const cleanId = userId.trim();
+  if (!cleanId) return;
+
+  if (typeof streak === "number") {
+    syncPracticeActivity(streak);
+  }
+
+  const stamp = `${cleanId}:${today}`;
+  try {
+    if (localStorage.getItem(FRIEND_STREAK_CHECKIN_KEY) === stamp) return;
+    localStorage.setItem(FRIEND_STREAK_CHECKIN_KEY, stamp);
+  } catch {
+    /* ignore storage errors */
+  }
+
+  fetch("/api/friend-streaks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    keepalive: true,
+    body: JSON.stringify({
+      action: "checkin",
+      userId: cleanId,
+      today,
+    }),
+  }).catch(() => {
+    // Allow retry on next activity if offline
+    try {
+      if (localStorage.getItem(FRIEND_STREAK_CHECKIN_KEY) === stamp) {
+        localStorage.removeItem(FRIEND_STREAK_CHECKIN_KEY);
+      }
+    } catch {
+      /* ignore */
+    }
   });
 }
 
