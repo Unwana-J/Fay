@@ -1144,7 +1144,7 @@
   Any notification tag (including composite UUID pair keys) must be safe for delivery at the shared transport layer rather than relying on every caller to remember RFC 8030 header constraints.
 - **Architectural & Product Landing**:
   1. **Shared Topic Sanitizer (`lib/push-sender.ts`)**: Added `toWebPushTopic(tag)` which keeps valid short tags (`^[A-Za-z0-9_-]{1,32}$`) verbatim and deterministically SHA-256 `base64url`-hashes anything longer or containing invalid characters into 32 compliant characters.
-  2. **High-Urgency Nudges (`app/api/friend-streaks/route.ts`)**: Upgraded manual `nudge` pushes to `urgency: "high"` for immediate device wake-up.
+  2. **High-Urgency, Quiet-Hours-Exempt Manual Friend Actions (`app/api/friend-streaks/route.ts`)**: Upgraded manual `invite`, `accept`, and `nudge` pushes to `urgency: "high"` with `respectQuietHours: false` so direct friend taps (such as a late-night pre-midnight streak nudge) deliver immediately like a chat message, while all automated cron reminders continue to respect `22:00–08:00` quiet hours.
 - **"Building in Public" Content Takeaway**:
   > *"The sneakiest Web Push bug: RFC 8030 limits the `Topic` header to 32 URL-safe Base64 characters. Pass a UUID-based tag like `friend-streak-nudge-<uuid>::<uuid>` and `web-push` throws before making a single network call. Hash long tags into 32 `base64url` chars inside your shared sender once, and every notification across the app works."*
 

@@ -191,7 +191,7 @@ export async function POST(req: NextRequest) {
         tag: `friend-streak-invite-${pairKey}`,
         template: "social_friend_streak_invite",
         renotify: true,
-      }, { excludeUserId: userId, urgency: "high" });
+      }, { excludeUserId: userId, urgency: "high", respectQuietHours: false });
     });
 
     const pushIds = await getPushEnabledUserIds([partnerId]);
@@ -245,7 +245,7 @@ export async function POST(req: NextRequest) {
         tag: `friend-streak-accept-${typed.pair_key}`,
         template: "social_friend_streak_accept",
         renotify: true,
-      }, { excludeUserId: userId });
+      }, { excludeUserId: userId, urgency: "high", respectQuietHours: false });
     });
 
     const pushIds = await getPushEnabledUserIds([partnerId]);
@@ -321,7 +321,7 @@ export async function POST(req: NextRequest) {
       tag: `friend-streak-nudge-${typed.pair_key}`,
       template: "social_friend_streak_nudge",
       renotify: true,
-    }, { excludeUserId: userId, urgency: "high" });
+    }, { excludeUserId: userId, urgency: "high", respectQuietHours: false });
 
     return NextResponse.json({
       ok: true,
