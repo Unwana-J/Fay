@@ -34,6 +34,7 @@ import LandingPageView from "@/components/marketing/LandingPageView";
 import OnboardingModal from "@/components/auth/OnboardingModal";
 import InstallAppCard from "@/components/notifications/InstallAppCard";
 import InstalledReminderCard from "@/components/notifications/InstalledReminderCard";
+import { useInitialOnboarded } from "@/components/ui/AppLayout";
 
 const DAYS_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -238,6 +239,7 @@ const tabContentVariants = {
 /* ─── Dashboard ──────────────────────────────────────────────────── */
 export default function Dashboard() {
   const router = useRouter();
+  const initialOnboarded = useInitialOnboarded();
   const {
     profile,
     streak,
@@ -396,6 +398,27 @@ export default function Dashboard() {
       }
     }
   }, [fetchFeatures]);
+
+  if (!mounted && initialOnboarded) {
+    return (
+      <div
+        aria-busy="true"
+        aria-label="Loading dashboard"
+        className="min-h-full md:min-h-dvh p-4 sm:p-8 max-w-5xl mx-auto animate-pulse"
+      >
+        <div className="mb-6 space-y-2.5">
+          <div className="h-3.5 w-36 rounded bg-[var(--bg-card)] border border-[var(--border-dim)]" />
+          <div className="h-9 w-72 max-w-full rounded-lg bg-[var(--bg-card)] border border-[var(--border-dim)]" />
+          <div className="h-4 w-96 max-w-full rounded bg-[var(--bg-card)] border border-[var(--border-dim)]" />
+        </div>
+        <div className="h-56 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-dim)] mb-5" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="h-40 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-dim)]" />
+          <div className="h-40 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-dim)]" />
+        </div>
+      </div>
+    );
+  }
 
   if (!mounted || !isOnboarded) {
     return (

@@ -72,15 +72,19 @@ export const metadata: Metadata = {
   },
 };
 
+import { cookies } from "next/headers";
 import AppLayout from "@/components/ui/AppLayout";
 import { PostHogProvider } from "@/components/analytics/PostHogProvider";
 import ServiceWorkerRegistrar from "@/components/notifications/ServiceWorkerRegistrar";
+import { ONBOARDED_COOKIE_NAME } from "@/lib/onboarding-cookie";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = await cookies();
+  const initialOnboarded = cookieStore.get(ONBOARDED_COOKIE_NAME)?.value === "1";
   return (
     <html lang="en">
       <head>
@@ -102,7 +106,7 @@ export default function RootLayout({
         style={{ background: "var(--bg-base)", color: "var(--text)" }}
       >
         <PostHogProvider>
-          <AppLayout>{children}</AppLayout>
+          <AppLayout initialOnboarded={initialOnboarded}>{children}</AppLayout>
         </PostHogProvider>
         <ServiceWorkerRegistrar />
       </body>

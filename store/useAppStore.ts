@@ -8,6 +8,7 @@ import { analytics } from "@/lib/analytics";
 import { renameLocalChallengeParticipant } from "@/lib/trivia-challenge";
 import { triggerCelestialAscension } from "@/lib/celestial-events";
 import { syncFriendStreakCheckin } from "@/lib/push-notifications";
+import { setOnboardedCookie } from "@/lib/onboarding-cookie";
 import {
   signUpWithEmail,
   signInWithEmail,
@@ -836,6 +837,7 @@ export const useAppStore = create<AppState>()(
             claimedQuestIds: mergedQuests,
             settings: mergedSettings,
           });
+          setOnboardedCookie(true);
 
           // Immediately push the merged state back to Supabase so all other devices see it
           syncStateToCloud(res.user.id, {
@@ -921,6 +923,7 @@ export const useAppStore = create<AppState>()(
           claimPromptDismissed: false,
           isClaimAccountModalOpen: false,
         });
+        setOnboardedCookie(false);
         analytics.track("account_logged_out_cloud", {});
       },
 
@@ -966,6 +969,7 @@ export const useAppStore = create<AppState>()(
             enabledCategories: interests.length > 0 ? interests : s.settings.enabledCategories,
           },
         }));
+        setOnboardedCookie(true);
         analytics.identify(profileId, {
           username: username.trim(),
           bio: bio?.trim(),
@@ -979,6 +983,7 @@ export const useAppStore = create<AppState>()(
 
       resetUserData: () => {
         analytics.reset();
+        setOnboardedCookie(false);
         set({
           isOnboarded: false,
           authEmail: null,

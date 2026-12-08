@@ -1147,3 +1147,20 @@
   2. **High-Urgency Nudges (`app/api/friend-streaks/route.ts`)**: Upgraded manual `nudge` pushes to `urgency: "high"` for immediate device wake-up.
 - **"Building in Public" Content Takeaway**:
   > *"The sneakiest Web Push bug: RFC 8030 limits the `Topic` header to 32 URL-safe Base64 characters. Pass a UUID-based tag like `friend-streak-nudge-<uuid>::<uuid>` and `web-push` throws before making a single network call. Hash long tags into 32 `base64url` chars inside your shared sender once, and every notification across the app works."*
+
+
+---
+
+## Cookie-Backed SSR Onboarding Hint (Eliminated Landing Page Flash on Refresh)
+
+- **Date / Phase**: 08 Dec 2026 — Phase 2, Perceived Performance & Polish
+- **The Problem / Context**:
+  Both the public marketing landing page (`<LandingPageView />`) and the signed-in dashboard share the `/` route, while `isOnboarded` lives only in `localStorage` via Zustand `persist`. Because Next.js SSR cannot read `localStorage`, both `app/page.tsx` and `components/ui/AppLayout.tsx` guarded initial render with `if (!mounted || !isOnboarded)` and fell back to the standalone landing page. On every browser refresh of `/`, signed-in scholars saw a brief flash of the public homepage (and missing sidebar) before client hydration swapped in the dashboard.
+- **User Insight & Guiding Philosophy**:
+  Returning scholars should never feel logged out when they hit refresh, while logged-out visitors and search crawlers should still receive full server-rendered landing page HTML at `/`.
+- **Architectural & Product Landing**:
+  1. **Lightweight First-Party Cookie Mirror (`lib/onboarding-cookie.ts`)**: Added `ONBOARDED_COOKIE_NAME = "fey_onboarded"` and `setOnboardedCookie(onboarded)` (`SameSite=Lax`, 1-year `max-age`, `Secure` on HTTPS).
+  2. **SSR Cookie Read (`app/layout.tsx`, `components/ui/AppLayout.tsx`)**: Made `RootLayout` read `cookies()` and pass `initialOnboarded` into `AppLayout` (and expose it via `useInitialOnboarded()` context). When `initialOnboarded` is `true`, `AppLayout` renders the full app shell (Sidebar + MobileBottomNav) on SSR and first paint, and syncs the cookie automatically in `useEffect` whenever `isOnboarded` changes (backfilling existing onboarded users and clearing on logout/localStorage reset).
+  3. **Hydration-Safe Dashboard Shell (`app/page.tsx`, `store/useAppStore.ts`)**: When `!mounted && initialOnboarded`, `/` renders a matching editorial dashboard skeleton instead of `<LandingPageView />`, avoiding both the homepage flash and React hydration mismatches while preserving 100% SSR landing HTML for logged-out visitors. Store actions (`loginWithCloud`, `createAccount`, `logoutFromCloud`, `resetUserData`) also update the cookie synchronously.
+- **"Building in Public" Content Takeaway**:
+  > *"When your marketing page and logged-in app share `/`, storing auth/onboarding state only in `localStorage` guarantees a landing-page flash on every refresh. Mirror a single boolean into a lightweight first-party cookie so SSR renders the app shell for returning users and the full landing page for crawlers — zero flash, zero SEO loss."*

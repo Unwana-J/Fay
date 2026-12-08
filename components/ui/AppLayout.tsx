@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MotionConfig } from "framer-motion";
@@ -11,9 +11,22 @@ import FloatingFeedbackWidget from "@/components/feedback/FloatingFeedbackWidget
 import CelestialAscensionOverlay from "@/components/ui/CelestialAscensionOverlay";
 import FriendStreakInviteBanner from "@/components/notifications/FriendStreakInviteBanner";
 import { useAppStore } from "@/store/useAppStore";
+import { setOnboardedCookie } from "@/lib/onboarding-cookie";
 import { Orbit, ShieldAlert, Sparkles } from "lucide-react";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+const InitialOnboardedContext = createContext(false);
+
+export function useInitialOnboarded() {
+  return useContext(InitialOnboardedContext);
+}
+
+export default function AppLayout({
+  children,
+  initialOnboarded = false,
+}: {
+  children: React.ReactNode;
+  initialOnboarded?: boolean;
+}) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -25,6 +38,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
+    setOnboardedCookie(isOnboarded);
+  }, [mounted, isOnboarded]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -54,26 +72,30 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   // Standalone routes (public shared notes, public landing page, root landing for un-onboarded visitors & admin portal)
-  const isRootLanding = pathname === "/" && (!mounted || !isOnboarded);
+  const effectiveOnboarded = mounted ? isOnboarded : initialOnboarded;
+  const isRootLanding = pathname === "/" && !effectiveOnboarded;
   const isPublicLanding = pathname === "/about" || isRootLanding;
   const isStandalone = pathname?.startsWith("/note/") || pathname?.startsWith("/admin") || isPublicLanding;
 
   if (isStandalone) {
     return (
-      <MotionConfig reducedMotion="user">
-        <AuthGate>
-          <main className="min-h-dvh flex flex-col w-full">
-            {children}
-          </main>
-          {!isPublicLanding && <FloatingFeedbackWidget />}
-          <CelestialAscensionOverlay />
-        </AuthGate>
-      </MotionConfig>
+      <InitialOnboardedContext.Provider value={initialOnboarded}>
+        <MotionConfig reducedMotion="user">
+          <AuthGate>
+            <main className="min-h-dvh flex flex-col w-full">
+              {children}
+            </main>
+            {!isPublicLanding && <FloatingFeedbackWidget />}
+            <CelestialAscensionOverlay />
+          </AuthGate>
+        </MotionConfig>
+      </InitialOnboardedContext.Provider>
     );
   }
 
   return (
-    <MotionConfig reducedMotion="user">
+    <InitialOnboardedContext.Provider value={initialOnboarded}>
+      <MotionConfig reducedMotion="user">
       <AuthGate>
         <div className="flex h-dvh md:h-auto md:min-h-dvh w-full max-w-full overflow-hidden md:overflow-x-clip">
           {/* Mobile overlay backdrop — smooth opacity fade in sync with drawer */}
@@ -171,6 +193,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <CelestialAscensionOverlay />
         </div>
       </AuthGate>
-    </MotionConfig>
+      </MotionConfig>
+    </InitialOnboardedContext.Provider>
   );
 }
