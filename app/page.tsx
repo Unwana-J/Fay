@@ -641,11 +641,11 @@ export default function Dashboard() {
             <motion.div
               whileHover="hover"
               whileTap={{ scale: 0.985 }}
-              className="p-5 sm:p-6 rounded-2xl border-[1.5px] h-full flex flex-col justify-between transition-[border-color,transform] duration-150 cursor-pointer relative overflow-hidden bg-[var(--bg-card)] hover:-translate-y-0.5 select-none"
+              className="p-5 sm:p-6 rounded-xl border h-full flex flex-col justify-between transition-[border-color,transform] duration-150 cursor-pointer relative overflow-hidden bg-[var(--bg-card)] hover:-translate-y-0.5 select-none shadow-[0_8px_24px_-16px_rgba(22,25,13,0.12)]"
               style={{ borderColor: "var(--border)" }}
             >
               {/* Playful Emoji Illustration Area (matching /games hub) */}
-              <div className="absolute right-0 top-0 bottom-0 w-1/2 overflow-hidden rounded-r-2xl pointer-events-none">
+              <div className="absolute right-0 top-0 bottom-0 w-1/2 overflow-hidden rounded-r-xl pointer-events-none">
                 <div
                   className="absolute -right-10 -top-10 w-48 h-48 rounded-full blur-xl opacity-15 transition-opacity duration-200 group-hover:opacity-30"
                   style={{ backgroundColor: game.color }}
@@ -767,9 +767,9 @@ export default function Dashboard() {
           {/* Lead Headline & Compact Epigraph */}
           <div>
             <h1
-              className="font-serif font-bold leading-tight tracking-tight text-[var(--text)]"
+              className="font-serif font-normal leading-tight tracking-[-0.02em] text-[var(--text)]"
               style={{
-                fontSize: "clamp(1.65rem, 3.6vw, 2.4rem)",
+                fontSize: "clamp(1.75rem, 3.6vw, 2.5rem)",
                 fontFamily: "var(--font-serif), 'Lora', Georgia, serif",
               }}
             >
@@ -909,18 +909,12 @@ export default function Dashboard() {
             {/* Clean non-nested 2x2 Parlor Game Grid */}
             {renderParlorCards()}
 
-            {/* Parlor Activity Ledger (Real stats from user's game history) */}
-            <div
-              className="surface rounded-2xl p-4 sm:p-5 border-[1.5px]"
-              style={{ borderColor: "var(--border)" }}
-            >
-              <div className="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <Trophy size={15} className="text-[var(--gold)]" />
-                  <span className="font-serif font-bold text-sm sm:text-base text-[var(--text)]">
-                    Your Parlor Stats
-                  </span>
-                </div>
+            {/* Parlor Stats — De-boxed hairline editorial strip */}
+            <div className="pt-5 border-t" style={{ borderColor: "var(--border)" }}>
+              <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
+                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-mute)]">
+                  Your Parlor Stats
+                </span>
                 <Link
                   href="/games"
                   className="text-xs font-mono font-semibold text-[var(--olive)] hover:underline inline-flex items-center gap-1"
@@ -930,22 +924,22 @@ export default function Dashboard() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-                <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)]">
-                  <div className="text-[11px] font-medium text-[var(--text-mute)] mb-1">Total Rounds</div>
-                  <div className="font-mono text-xl font-bold text-[var(--text)]">{totalParlorRounds}</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-4 gap-x-6 sm:divide-x divide-[var(--border-dim)]">
+                <div>
+                  <div className="text-xs text-[var(--text-mute)] mb-0.5">Total Rounds</div>
+                  <div className="font-mono text-2xl font-semibold text-[var(--text)]">{totalParlorRounds}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)]">
-                  <div className="text-[11px] font-medium text-[var(--text-mute)] mb-1">Naija Trivia</div>
-                  <div className="font-mono text-xl font-bold text-[var(--olive)]">{triviaHistory.length}</div>
+                <div className="sm:pl-6">
+                  <div className="text-xs text-[var(--text-mute)] mb-0.5">Naija Trivia</div>
+                  <div className="font-mono text-2xl font-semibold text-[var(--olive)]">{triviaHistory.length}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)]">
-                  <div className="text-[11px] font-medium text-[var(--text-mute)] mb-1">Quant Duels</div>
-                  <div className="font-mono text-xl font-bold text-emerald-700">{mathleticsHistory.length}</div>
+                <div className="sm:pl-6">
+                  <div className="text-xs text-[var(--text-mute)] mb-0.5">Quant Duels</div>
+                  <div className="font-mono text-2xl font-semibold text-emerald-700">{mathleticsHistory.length}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)]">
-                  <div className="text-[11px] font-medium text-[var(--text-mute)] mb-1">Articulate</div>
-                  <div className="font-mono text-xl font-bold text-[var(--terra)]">{articulateHistory.length}</div>
+                <div className="sm:pl-6">
+                  <div className="text-xs text-[var(--text-mute)] mb-0.5">Articulate</div>
+                  <div className="font-mono text-2xl font-semibold text-[var(--terra)]">{articulateHistory.length}</div>
                 </div>
               </div>
             </div>
@@ -958,30 +952,18 @@ export default function Dashboard() {
           animate="visible"
           exit="exit"
         >
-          {/* ── Day 0 Welcome Orientation Banner (Only inside Study tab for new scholars) ── */}
+          {/* ── Day 0 Welcome Note (Quiet editorial margin note — doesn't compete with the Hero card) ── */}
           {sessions.length === 0 && (
             <div
-              className="rounded-2xl p-4 sm:p-5 mb-5 border-[1.5px] bg-[var(--bg-card)] flex items-start gap-3.5"
-              style={{ borderColor: "var(--border)" }}
+              className="pl-4 py-1 mb-5 border-l-2"
+              style={{ borderColor: "var(--terra)" }}
             >
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border-[1.5px] mt-0.5"
-                style={{
-                  background: "var(--bg-panel)",
-                  borderColor: "var(--border)",
-                  color: "var(--terra)",
-                }}
-              >
-                <FeyLogo size={20} />
+              <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--olive)] mb-0.5">
+                Welcome, {profile.username || "Scholar"} · First Vocal Sprint
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-semibold text-[var(--olive)] mb-0.5">
-                  Welcome, {profile.username || "Scholar"} · First Vocal Sprint
-                </div>
-                <p className="text-xs sm:text-sm leading-relaxed text-[var(--text-dim)]">
-                  Pick today&apos;s topic below, sketch your key points in 15 minutes, and explain them simply in your own voice under 90 seconds.
-                </p>
-              </div>
+              <p className="text-xs sm:text-sm leading-relaxed text-[var(--text-dim)]">
+                Pick today&apos;s topic below, sketch your key points in 15 minutes, and explain them simply in your own voice under 90 seconds.
+              </p>
             </div>
           )}
           {/* ── Top-of-Dashboard 7-Day Schedule Strip (Above the Hero Card!) ── */}
@@ -1041,10 +1023,15 @@ export default function Dashboard() {
             }
           />
 
-          {/* ── The Centerpiece: Today's Feynman Inquiry (High-Impact Active Workspace) ── */}
+          {/* ── The Centerpiece: Today's Feynman Inquiry (The one elevated broadside card) ── */}
           <motion.div
             variants={cardVariants}
-            className="surface-hero rounded-2xl p-5 sm:p-8 md:p-9 mb-6 relative overflow-hidden"
+            className="rounded-xl p-5 sm:p-8 md:p-9 mb-8 relative overflow-hidden border shadow-[0_14px_36px_-18px_rgba(22,25,13,0.14)]"
+            style={{
+              background: "#FCFBF8",
+              borderColor: "var(--border)",
+              borderTop: "4px solid var(--terra)",
+            }}
           >
         {activeSession ? (
           /* Resume in-progress session */
@@ -1263,7 +1250,7 @@ export default function Dashboard() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
-                className="font-serif font-bold mb-3 tracking-tight text-[var(--text)]"
+                className="font-serif font-medium mb-3 tracking-[-0.015em] text-[var(--text)]"
                 style={{
                   fontSize: "clamp(1.5rem, 3.2vw, 2.25rem)",
                   lineHeight: 1.25,
@@ -1342,22 +1329,22 @@ export default function Dashboard() {
         )}
       </motion.div>
 
-      {/* ── Active Classroom Circle Surfacing (or Friend Challenge Invitation) ── */}
+      {/* ── Active Classroom Circle Surfacing (or quiet hairline invitation) ── */}
       {featuredClassroomInfo ? (
         <motion.div
           variants={cardVariants}
-          className="rounded-2xl p-5 mb-6 border-[1.5px] surface flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="rounded-xl p-4 sm:p-5 mb-8 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--bg-card)]"
           style={{
             borderColor: featuredClassroomInfo.actionable ? "var(--olive)" : "var(--border)",
           }}
         >
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[var(--olive)]/12 text-[var(--olive)]">
-                <Users size={11} />
-                <span>Classroom · Topic {featuredClassroomInfo.unlockedSlot} of {featuredClassroomInfo.classroom.totalTopics}</span>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--olive)]">
+                Classroom · Topic {featuredClassroomInfo.unlockedSlot} of {featuredClassroomInfo.classroom.totalTopics}
               </span>
-              <span className="text-xs font-serif font-bold" style={{ color: "var(--text)" }}>
+              <span className="text-[var(--text-mute)]">·</span>
+              <span className="text-xs font-serif font-semibold" style={{ color: "var(--text)" }}>
                 {featuredClassroomInfo.classroom.title}
               </span>
             </div>
@@ -1370,9 +1357,9 @@ export default function Dashboard() {
           <Link
             href={`/classroom/${featuredClassroomInfo.classroom.code}`}
             className={cn(
-              "px-4 py-2.5 rounded-xl text-xs font-mono font-bold whitespace-nowrap shrink-0 text-center transition-transform active:scale-[0.98]",
+              "px-4 py-2.5 rounded-lg text-xs font-mono font-bold whitespace-nowrap shrink-0 text-center transition-transform active:scale-[0.98]",
               featuredClassroomInfo.actionable
-                ? "btn-terra"
+                ? "btn-terra !rounded-lg"
                 : "border border-[var(--olive)] text-[var(--olive)] hover:bg-[var(--olive)] hover:text-white"
             )}
           >
@@ -1384,27 +1371,22 @@ export default function Dashboard() {
       ) : (
         <motion.div
           variants={cardVariants}
-          className="rounded-2xl p-4 sm:p-5 mb-6 border-[1.5px] surface flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          style={{ borderColor: "var(--border)" }}
+          className="py-4 mb-8 border-y flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          style={{ borderColor: "var(--border-dim)" }}
         >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center border border-[var(--olive)]/30 bg-[var(--olive)]/10 shrink-0">
-              <Users size={16} className="text-[var(--olive)]" />
+          <div className="min-w-0">
+            <div className="text-sm font-serif font-medium" style={{ color: "var(--text)" }}>
+              Start a 7-Day Friend Classroom
             </div>
-            <div>
-              <div className="text-xs sm:text-sm font-serif font-bold" style={{ color: "var(--text)" }}>
-                Start a 7-Day Friend Classroom
-              </div>
-              <div className="text-xs" style={{ color: "var(--text-dim)" }}>
-                Pick shared topics with close friends, speak daily, and unlock each other&apos;s voice takes.
-              </div>
+            <div className="text-xs mt-0.5" style={{ color: "var(--text-dim)" }}>
+              Pick shared topics with close friends, speak daily, and unlock each other&apos;s voice takes.
             </div>
           </div>
           <Link
             href="/classroom"
-            className="px-4 py-2 rounded-xl border border-[var(--olive)] text-xs font-mono font-bold text-[var(--olive)] hover:bg-[var(--olive)] hover:text-white whitespace-nowrap shrink-0 text-center transition-colors"
+            className="font-mono text-xs uppercase tracking-[0.1em] underline underline-offset-4 text-[var(--olive)] hover:text-[var(--terra)] whitespace-nowrap shrink-0 transition-colors"
           >
-            Open Classroom
+            Open Classroom →
           </Link>
         </motion.div>
       )}
@@ -1584,29 +1566,28 @@ export default function Dashboard() {
         </motion.div>
       )}
 
-      {/* ── Daily Vows (3 Daily Quests) ── */}
+      {/* ── Daily Quests (De-boxed editorial notebook checklist) ── */}
       <motion.div
         variants={cardVariants}
-        className="surface rounded-2xl p-5 mb-6 border-[1.5px]"
+        className="mb-8 pt-6 border-t"
         style={{ borderColor: "var(--border)" }}
       >
-        <div className="flex items-center justify-between mb-3.5 flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <ScrollText size={16} className="text-[var(--olive)]" />
-            <span className="font-serif font-bold text-sm sm:text-base text-[var(--text)]">
+        <div className="flex items-baseline justify-between mb-4 flex-wrap gap-2">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="font-serif font-medium text-lg text-[var(--text)]">
               Daily Quests
-            </span>
-            <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--bg-input)] text-[var(--text-dim)] border border-[var(--border-dim)]">
+            </h2>
+            <span className="font-mono text-[11px] text-[var(--text-mute)]">
               Resets at midnight
             </span>
           </div>
 
-          <div className="text-xs font-semibold text-[var(--text-dim)]">
-            {dailyQuests.filter((q) => q.completed).length}/{dailyQuests.length} Fulfilled
-          </div>
+          <span className="font-mono text-xs text-[var(--text-dim)]">
+            {dailyQuests.filter((q) => q.completed).length}/{dailyQuests.length} fulfilled
+          </span>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-3">
+        <div className="divide-y border-y" style={{ borderColor: "var(--border-dim)" }}>
           {dailyQuests.map((quest) => {
             const isDone = quest.completed;
             const isClaimed = quest.claimed;
@@ -1614,40 +1595,26 @@ export default function Dashboard() {
             return (
               <div
                 key={quest.id}
-                className="p-3.5 rounded-xl border-[1.5px] flex flex-col justify-between transition-all"
-                style={{
-                  background: isClaimed
-                    ? "var(--bg-input)/30"
-                    : isDone
-                    ? "rgba(166, 124, 30, 0.08)"
-                    : "var(--bg-card)",
-                  borderColor: isDone ? "var(--gold)" : "var(--border)",
-                }}
+                className="py-3.5 flex items-center justify-between gap-4"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <div className="w-7 h-7 rounded-lg flex items-center justify-center border border-[var(--border)] bg-[var(--bg-input)]/40">
-                      {quest.key === "daily-speech" && <Mic size={14} className="text-[var(--terra)]" />}
-                      {quest.key === "vocal-conviction" && <Zap size={14} className="text-[var(--gold)]" />}
-                      {quest.key === "clarity-mastery" && <CheckCircle2 size={14} className="text-[var(--olive)]" />}
-                      {!["daily-speech", "vocal-conviction", "clarity-mastery"].includes(quest.key) && <Sparkles size={14} className="text-[var(--olive)]" />}
-                    </div>
-                    <span className="tag tag-gold font-mono text-[10px] px-1.5 py-0.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="text-sm font-serif font-medium" style={{ color: "var(--text)" }}>
+                      {quest.title}
+                    </span>
+                    <span className="font-mono text-[11px]" style={{ color: "var(--gold)" }}>
                       +{quest.rewardXP} XP
                     </span>
                   </div>
-                  <div className="text-xs font-serif font-bold mb-1" style={{ color: "var(--text)" }}>
-                    {quest.title}
-                  </div>
-                  <p className="text-[11px] leading-relaxed mb-3 text-[var(--text-dim)]">
+                  <p className="text-xs mt-0.5 text-[var(--text-dim)]">
                     {quest.description}
                   </p>
                 </div>
 
                 {/* Status & Claim Button */}
-                <div className="pt-2 border-t flex items-center justify-between" style={{ borderColor: "var(--border-dim)" }}>
-                  <span className="text-xs font-mono text-[var(--text-mute)]">
-                    {quest.current}/{quest.target} {quest.key === "vocal-conviction" ? "sec" : "done"}
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="text-xs font-mono text-[var(--text-mute)] hidden sm:inline">
+                    {quest.current}/{quest.target} {quest.key === "vocal-conviction" ? "s" : ""}
                   </span>
 
                   {isClaimed ? (
@@ -1655,7 +1622,7 @@ export default function Dashboard() {
                       initial={{ opacity: 0, scale: 0.9, y: 3 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                      className="text-xs font-bold text-[var(--olive-br)] flex items-center gap-1"
+                      className="text-xs font-mono font-semibold text-[var(--olive-br)]"
                     >
                       ✓ Claimed
                     </motion.span>
@@ -1665,13 +1632,15 @@ export default function Dashboard() {
                       onClick={() => {
                         claimQuestXP(quest.id, quest.rewardXP);
                       }}
-                      className="px-2.5 py-1 rounded-md text-xs font-bold text-white transition-[opacity,transform] duration-150 shadow-none hover:opacity-90 active:scale-95 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-95 cursor-pointer"
                       style={{ background: "var(--gold)" }}
                     >
                       Claim +{quest.rewardXP} XP
                     </button>
                   ) : (
-                    <span className="text-xs font-medium text-[var(--text-mute)]">In Progress</span>
+                    <span className="text-xs font-mono text-[var(--text-mute)]">
+                      {quest.current}/{quest.target}
+                    </span>
                   )}
                 </div>
               </div>
@@ -1680,18 +1649,18 @@ export default function Dashboard() {
         </div>
       </motion.div>
 
-      {/* ── Consolidated Study Stats ── */}
+      {/* ── Consolidated Study Stats (De-boxed hairline strip directly on paper) ── */}
       <motion.div
         variants={cardVariants}
-        className="surface rounded-2xl p-4 sm:p-5 mb-6 border-[1.5px]"
-        style={{ borderColor: "var(--border)" }}
+        className="py-5 mb-8 border-y"
+        style={{ borderColor: "var(--border-dim)" }}
       >
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)] text-left">
-            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-y-5 gap-x-6 md:divide-x divide-[var(--border-dim)]">
+          <div className="text-left">
+            <span className="text-xs text-[var(--text-mute)] block mb-1">
               Completed Sprints
             </span>
-            <span className="font-mono text-2xl font-bold" style={{ color: "var(--text)" }}>
+            <span className="font-mono text-2xl font-semibold" style={{ color: "var(--text)" }}>
               {sessions.length}
             </span>
             <span className="text-[11px] text-[var(--text-mute)] block mt-0.5">
@@ -1699,11 +1668,11 @@ export default function Dashboard() {
             </span>
           </div>
 
-          <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)] text-left">
-            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1">
+          <div className="md:pl-6 text-left">
+            <span className="text-xs text-[var(--text-mute)] block mb-1">
               Research Time
             </span>
-            <span className="font-mono text-2xl font-bold" style={{ color: "var(--text)" }}>
+            <span className="font-mono text-2xl font-semibold" style={{ color: "var(--text)" }}>
               {totalResearchMin >= 60
                 ? `${Math.floor(totalResearchMin / 60)}h ${totalResearchMin % 60}m`
                 : `${totalResearchMin}m`}
@@ -1713,11 +1682,11 @@ export default function Dashboard() {
             </span>
           </div>
 
-          <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)] text-left">
-            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1">
+          <div className="md:pl-6 text-left">
+            <span className="text-xs text-[var(--text-mute)] block mb-1">
               Speaking Time
             </span>
-            <span className="font-mono text-2xl font-bold" style={{ color: "var(--text)" }}>
+            <span className="font-mono text-2xl font-semibold" style={{ color: "var(--text)" }}>
               {Math.round(totalSpeakSec / 60)}m
             </span>
             <span className="text-[11px] text-[var(--text-mute)] block mt-0.5">
@@ -1725,11 +1694,11 @@ export default function Dashboard() {
             </span>
           </div>
 
-          <div className="p-3 rounded-xl bg-[var(--bg-base)] border border-[var(--border-dim)] text-left">
-            <span className="text-xs font-semibold text-[var(--text-dim)] block mb-1">
+          <div className="md:pl-6 text-left">
+            <span className="text-xs text-[var(--text-mute)] block mb-1">
               Total XP
             </span>
-            <span className="font-mono text-2xl font-bold" style={{ color: "var(--gold)" }}>
+            <span className="font-mono text-2xl font-semibold" style={{ color: "var(--gold)" }}>
               {profile.xp.toLocaleString()}
             </span>
             <span className="text-[11px] text-[var(--text-mute)] block mt-0.5">
@@ -1824,20 +1793,16 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* ── Recent sessions + Achievements ── */}
-      <div className="grid lg:grid-cols-2 gap-4">
+      {/* ── Recent sessions + Achievements (De-boxed editorial columns) ── */}
+      <div className="grid lg:grid-cols-2 gap-8 pt-6 border-t" style={{ borderColor: "var(--border)" }}>
         {/* Recent sessions */}
-        <motion.div
-          variants={cardVariants}
-          className="surface rounded-2xl p-5 border-[1.5px]"
-          style={{ borderColor: "var(--border)" }}
-        >
-          <div className="flex items-center justify-between mb-4">
-            <span className="font-serif font-semibold text-sm" style={{ color: "var(--text)" }}>
+        <motion.div variants={cardVariants} className="min-w-0">
+          <div className="flex items-baseline justify-between mb-4">
+            <h2 className="font-serif font-medium text-lg" style={{ color: "var(--text)" }}>
               Recent Sprints
-            </span>
+            </h2>
             <Link href="/classroom?tab=recordings">
-              <span className="text-xs font-semibold hover:underline cursor-pointer" style={{ color: "var(--terra)" }}>
+              <span className="font-mono text-xs hover:underline cursor-pointer" style={{ color: "var(--terra)" }}>
                 View in Classroom →
               </span>
             </Link>
@@ -1907,15 +1872,11 @@ export default function Dashboard() {
         </motion.div>
 
         {/* Achievements */}
-        <motion.div
-          variants={cardVariants}
-          className="surface rounded-2xl p-5 border-[1.5px]"
-          style={{ borderColor: "var(--border)" }}
-        >
-          <div className="flex items-center justify-between mb-4">
-            <span className="font-serif font-semibold text-sm" style={{ color: "var(--text)" }}>
+        <motion.div variants={cardVariants} className="min-w-0">
+          <div className="flex items-baseline justify-between mb-4">
+            <h2 className="font-serif font-medium text-lg" style={{ color: "var(--text)" }}>
               Achievements
-            </span>
+            </h2>
             <span className="text-xs font-mono font-medium" style={{ color: "var(--text-mute)" }}>
               {profile.unlockedAchievements.length}/{ACHIEVEMENTS.length}
             </span>
@@ -1954,24 +1915,19 @@ export default function Dashboard() {
         </motion.div>
       </div>
 
-          {/* ── Tabbed Footer Companion Callout ── */}
+          {/* ── Quiet Hairline Footer Companion Callout ── */}
           {activeParlorCount > 0 && (
             <motion.div
               variants={cardVariants}
-              className="mt-6 p-4 sm:p-5 rounded-2xl border flex items-center justify-between gap-4 flex-wrap surface"
+              className="mt-10 pt-6 border-t flex items-center justify-between gap-4 flex-wrap"
               style={{ borderColor: "var(--border-dim)" }}
             >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center border border-[var(--border)] bg-[var(--bg-input)]/50 shrink-0">
-                  <Gamepad2 size={20} className="text-[var(--gold)]" />
+              <div>
+                <div className="font-serif font-medium text-base" style={{ color: "var(--text)" }}>
+                  Want to practice with peers?
                 </div>
-                <div>
-                  <div className="font-serif font-bold text-sm" style={{ color: "var(--text)" }}>
-                    Want to practice with peers?
-                  </div>
-                  <div className="text-xs" style={{ color: "var(--text-dim)" }}>
-                    Head to The Parlor for party slides, multiplayer word guessing, speed trivia & mental math.
-                  </div>
+                <div className="text-xs mt-0.5" style={{ color: "var(--text-dim)" }}>
+                  Head to The Parlor for party slides, multiplayer word guessing, speed trivia &amp; mental math.
                 </div>
               </div>
               <button
@@ -1981,7 +1937,7 @@ export default function Dashboard() {
                   document.getElementById("fey-mobile-scroll")?.scrollTo({ top: 0, behavior: "smooth" });
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="btn-terra !text-xs !py-2 !px-3.5 flex items-center gap-1 cursor-pointer font-mono"
+                className="font-mono text-xs uppercase tracking-[0.1em] underline underline-offset-4 text-[var(--terra)] hover:opacity-80 flex items-center gap-1 cursor-pointer transition-opacity"
               >
                 <span>Enter The Parlor</span>
                 <ChevronRight size={13} />
