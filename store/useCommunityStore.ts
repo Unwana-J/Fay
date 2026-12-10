@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
+import { safeLocalStorage } from "@/lib/safe-storage";
 import {
   type ResearchRoom,
   type RoomSubmission,
@@ -223,6 +224,7 @@ export const useCommunityStore = create<CommunityState>()(
     {
       name: "fey-community-store",
       version: 2,
+      storage: createJSONStorage(() => safeLocalStorage),
       migrate: (persistedState: any, fromVersion: number) => {
         let state = { ...persistedState };
         // Purge dummy mock rooms from v1

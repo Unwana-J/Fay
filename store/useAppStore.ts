@@ -1,6 +1,8 @@
 import type { Cue } from "@/lib/research-types";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
+import { safeLocalStorage } from "@/lib/safe-storage";
+import { saveSessionAudio, loadAllSessionAudio } from "@/lib/audio-idb";
 import { type Topic, type Difficulty, DIFFICULTY_XP } from "@/lib/topics";
 import { checkNewAchievements, type AchievementStats } from "@/lib/achievements";
 import { todayStr, daysBetween, uid, formatDateToIso, getYesterdayStr } from "@/lib/utils";
@@ -840,6 +842,11 @@ export const useAppStore = create<AppState>()(
             claimedQuestIds: mergedQuests,
             settings: mergedSettings,
           });
+          for (const s of mergedSessions) {
+            if (s.audioBase64 && s.audioBase64.startsWith("data:")) {
+              saveSessionAudio(s.id, s.audioBase64).catch(() => {});
+            }
+          }
           setOnboardedCookie(true);
 
           // Immediately push the merged state back to Supabase so all other devices see it
@@ -1220,6 +1227,10 @@ export const useAppStore = create<AppState>()(
         const newAchievementIds = newAchievements.map((a) => a.id);
         const achievementXP = newAchievements.reduce((a, ach) => a + ach.xpReward, 0);
 
+        if (completedSession.audioBase64 && completedSession.audioBase64.startsWith("data:")) {
+          saveSessionAudio(completedSession.id, completedSession.audioBase64).catch(() => {});
+        }
+
         set({
           sessions: newSessions,
           activeSession: null,
@@ -1386,6 +1397,9 @@ export const useAppStore = create<AppState>()(
       },
 
       updateSessionAudio: (sessionId, audioBase64, speakingSeconds) => {
+        if (audioBase64 && audioBase64.startsWith("data:")) {
+          saveSessionAudio(sessionId, audioBase64).catch(() => {});
+        }
         set((s) => ({
           sessions: s.sessions.map((sess) =>
             sess.id === sessionId
@@ -1749,6 +1763,23 @@ export const useAppStore = create<AppState>()(
     {
       name: "fey-app-store",
       version: 11,
+      storage: createJSONStorage(() => safeLocalStorage),
+      partialize: (state) => {
+        const rest = { ...state };
+        delete (rest as Partial<AppState>).isFeedbackPromptOpen;
+        delete (rest as Partial<AppState>).isSafetyModalOpen;
+        delete (rest as Partial<AppState>).safetyModalContext;
+        return {
+          ...rest,
+          sessions: Array.isArray(state.sessions)
+            ? state.sessions.map((s) =>
+                s.audioBase64 && s.audioBase64.startsWith("data:")
+                  ? { ...s, audioBase64: undefined }
+                  : s
+              )
+            : [],
+        };
+      },
       onRehydrateStorage: () => (state) => {
         if (state) {
           state.streak = reconcileStreakState(state);
@@ -1764,6 +1795,37 @@ export const useAppStore = create<AppState>()(
             if (state.profile) {
               state.profile.hasClaimedAccount = true;
             }
+          }
+
+          // Migrate any legacy inline data: audio from localStorage into IndexedDB,
+          // then rehydrate persisted recordings from IndexedDB back into memory.
+          if (typeof window !== "undefined") {
+            const legacyAudioSessions = (state.sessions || []).filter(
+              (s) => s.audioBase64 && s.audioBase64.startsWith("data:")
+            );
+            const migratePromise = Promise.all(
+              legacyAudioSessions.map((s) =>
+                saveSessionAudio(s.id, s.audioBase64!).catch(() => {})
+              )
+            );
+            migratePromise
+              .then(() => loadAllSessionAudio())
+              .then((audioMap) => {
+                const keys = Object.keys(audioMap);
+                if (keys.length === 0) return;
+                useAppStore.setState((curr) => {
+                  let changed = false;
+                  const nextSessions = curr.sessions.map((s) => {
+                    if (!s.audioBase64 && audioMap[s.id]) {
+                      changed = true;
+                      return { ...s, audioBase64: audioMap[s.id] };
+                    }
+                    return s;
+                  });
+                  return changed ? { sessions: nextSessions } : curr;
+                });
+              })
+              .catch(() => {});
           }
         }
       },

@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
+import { safeLocalStorage } from "@/lib/safe-storage";
 import {
   type Classroom,
   type ClassroomSubmission,
@@ -624,12 +625,23 @@ export const useClassroomStore = create<ClassroomStoreState>()(
     {
       name: "fey-classroom-store",
       version: 1,
-      partialize: (state) => ({
-        classrooms: state.classrooms,
-        submissionsByCode: state.submissionsByCode,
-        nudgedAtByKey: state.nudgedAtByKey,
-        lastSyncedAt: state.lastSyncedAt,
-      }),
+      storage: createJSONStorage(() => safeLocalStorage),
+      partialize: (state) => {
+        const slimSubmissions: Record<string, ClassroomSubmission[]> = {};
+        for (const [code, list] of Object.entries(state.submissionsByCode || {})) {
+          slimSubmissions[code] = (list || []).map((sub) =>
+            sub.audioUrl && sub.audioUrl.startsWith("data:")
+              ? { ...sub, audioUrl: undefined }
+              : sub
+          );
+        }
+        return {
+          classrooms: state.classrooms,
+          submissionsByCode: slimSubmissions,
+          nudgedAtByKey: state.nudgedAtByKey,
+          lastSyncedAt: state.lastSyncedAt,
+        };
+      },
     }
   )
 );

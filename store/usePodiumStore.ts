@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
+import { safeLocalStorage } from "@/lib/safe-storage";
 import { type PodiumTopic, type PodiumDeck, type SlideStyle, type SlideLayout, type PodiumSlide } from "@/lib/podium-types";
 import { getRandomTopic } from "@/lib/podium-topics";
 import { encodePodiumDeck } from "@/lib/podium-share";
@@ -478,6 +479,7 @@ export const usePodiumStore = create<PodiumState>()(
     }),
     {
       name: "fey-podium-store",
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: (state) => ({
         savedDecks: state.savedDecks,
         slideStyle: state.slideStyle,
