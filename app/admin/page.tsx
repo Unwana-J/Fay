@@ -20,21 +20,17 @@ import {
   Copy,
   Check,
   Sliders,
-  Smartphone,
   Globe,
-  Radio,
   RotateCcw,
   Eye,
   EyeOff,
-  Gamepad2,
-  Swords,
-  Trophy,
   Flag,
 } from "lucide-react";
 import AnswerContestsAdminPanel from "@/components/trivia/AnswerContestsAdminPanel";
 import AdminOverviewTab, { type OverviewApiPayload } from "@/components/admin/AdminOverviewTab";
 import AdminScholarsTab from "@/components/admin/AdminScholarsTab";
 import BanScholarDialog from "@/components/admin/BanScholarDialog";
+import FeatureControlsPanel from "@/components/admin/FeatureControlsPanel";
 import { useAppStore } from "@/store/useAppStore";
 import { useFeatureStore } from "@/store/useFeatureStore";
 import { FEATURE_DEFINITIONS, type FeatureFlags } from "@/lib/feature-flags";
@@ -1090,132 +1086,11 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <div className="surface border rounded-2xl overflow-hidden shadow-sm" style={{ borderColor: "var(--border-dim)" }}>
-              <div className="p-5 border-b flex items-center justify-between" style={{ borderColor: "var(--border-dim)" }}>
-                <div>
-                  <h3 className="font-serif text-base font-bold" style={{ color: "var(--text)" }}>
-                    Platform Feature Switches
-                  </h3>
-                  <p className="text-xs" style={{ color: "var(--text-mute)" }}>
-                    Control game availability, local modes, and module visibility.
-                  </p>
-                </div>
-                <Link
-                  href="/play"
-                  target="_blank"
-                  className="px-3 py-1.5 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 hover:bg-[var(--bg-input)]"
-                  style={{ borderColor: "var(--border-dim)", color: "var(--olive)" }}
-                >
-                  <span>Open /play</span>
-                  <ExternalLink size={12} />
-                </Link>
-              </div>
-
-              <div className="divide-y" style={{ borderColor: "var(--border-dim)" }}>
-                {FEATURE_DEFINITIONS.map((def) => {
-                  const isEnabled = features?.[def.key] ?? true;
-                  const isUpdating = featureUpdatingKey === def.key;
-
-                  return (
-                    <div
-                      key={def.key}
-                      className="p-5 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
-                    >
-                      <div className="flex items-start gap-4">
-                        <div
-                          className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border"
-                          style={{
-                            background: isEnabled
-                              ? "rgba(68, 78, 44, 0.12)"
-                              : "rgba(122, 28, 46, 0.1)",
-                            borderColor: isEnabled ? "var(--olive)" : "var(--terra)",
-                            color: isEnabled ? "var(--olive)" : "var(--terra)",
-                          }}
-                        >
-                          {def.iconName === "smartphone" && <Smartphone size={22} />}
-                          {def.iconName === "globe" && <Globe size={22} />}
-                          {def.iconName === "presentation" && <Sparkles size={22} />}
-                          {def.iconName === "help-circle" && <Gamepad2 size={22} />}
-                          {def.iconName === "radio" && <Radio size={22} />}
-                          {def.iconName === "swords" && <Swords size={22} />}
-                          {def.iconName === "trophy" && <Trophy size={22} />}
-                          {def.iconName === "bar-chart" && <BarChart3 size={22} />}
-                        </div>
-
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="font-serif font-bold text-base text-[var(--text)]">
-                              {def.name}
-                            </h4>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[var(--bg-input)] text-[var(--text-mute)]">
-                              {def.route}
-                            </span>
-                          </div>
-
-                          <p className="text-xs text-[var(--text-dim)] max-w-2xl leading-relaxed">
-                            {def.description}
-                          </p>
-                          <p
-                            className="text-[11px] font-mono mt-0.5"
-                            style={{ color: isEnabled ? "var(--olive)" : "var(--terra)" }}
-                          >
-                            {isEnabled
-                              ? `● ${def.userImpact}`
-                              : "○ Disabled: hidden from end users."}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 self-end md:self-center shrink-0">
-                        <span
-                          className="text-xs font-mono font-bold px-2.5 py-1 rounded-full border"
-                          style={
-                            isEnabled
-                              ? {
-                                  background: "rgba(68, 78, 44, 0.12)",
-                                  color: "var(--olive)",
-                                  borderColor: "rgba(68, 78, 44, 0.3)",
-                                }
-                              : {
-                                  background: "rgba(181, 58, 58, 0.12)",
-                                  color: "var(--red)",
-                                  borderColor: "rgba(181, 58, 58, 0.3)",
-                                }
-                          }
-                        >
-                          {isEnabled ? "ACTIVE" : "HIDDEN"}
-                        </span>
-
-                        <button
-                          type="button"
-                          disabled={isUpdating}
-                          onClick={() => handleToggleFeature(def.key, isEnabled)}
-                          className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                            isEnabled ? "bg-[var(--olive)]" : "bg-neutral-600"
-                          } ${isUpdating ? "opacity-60 cursor-wait" : ""}`}
-                          aria-label={`Toggle ${def.name}`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out flex items-center justify-center ${
-                              isEnabled ? "translate-x-6" : "translate-x-0"
-                            }`}
-                          >
-                            {isUpdating ? (
-                              <RefreshCw size={12} className="animate-spin text-neutral-600" />
-                            ) : isEnabled ? (
-                              <Check size={12} className="text-[var(--olive)] font-bold" />
-                            ) : (
-                              <EyeOff size={12} className="text-neutral-500" />
-                            )}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <FeatureControlsPanel
+              features={features}
+              featureUpdatingKey={featureUpdatingKey}
+              onToggleFeature={handleToggleFeature}
+            />
           </div>
         )}
       </div>

@@ -27,10 +27,41 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   enableTriviaLeaderboard: true,
 };
 
+export type FeatureSectionId = "games" | "study_rooms";
+
+export interface FeatureSectionMeta {
+  id: FeatureSectionId;
+  title: string;
+  subtitle: string;
+  route: string;
+  routeLabel: string;
+}
+
+export const FEATURE_SECTIONS: FeatureSectionMeta[] = [
+  {
+    id: "games",
+    title: "Games",
+    subtitle: "Party games, trivia modes, mental arenas, and AI slide decks.",
+    route: "/games",
+    routeLabel: "Open /games",
+  },
+  {
+    id: "study_rooms",
+    title: "Study Rooms & Classrooms",
+    subtitle: "Collaborative study circles, classrooms, and peer audio takes.",
+    route: "/classroom",
+    routeLabel: "Open /classroom",
+  },
+];
+
 export interface FeatureDefinition {
   key: keyof FeatureFlags;
   name: string;
   category: "Party Games" | "Game Sub-Menus & Modes" | "Community";
+  section: FeatureSectionId;
+  groupLabel?: string;
+  groupRoute?: string;
+  parentKey?: keyof FeatureFlags;
   description: string;
   route: string;
   userImpact: string;
@@ -43,6 +74,9 @@ export const FEATURE_DEFINITIONS: FeatureDefinition[] = [
     key: "enablePassThePhone",
     name: "Pass-the-Phone (Local Articulate)",
     category: "Party Games",
+    section: "games",
+    groupLabel: "Articulate",
+    groupRoute: "/play",
     description: "Allows groups to pass a single smartphone around for local turn-based word describing on /play.",
     route: "/play",
     userImpact: "When disabled, the 'Pass-the-Phone (Local)' button is completely hidden from all users. Only Online Rooms are accessible.",
@@ -53,44 +87,30 @@ export const FEATURE_DEFINITIONS: FeatureDefinition[] = [
     key: "enableOnlineArticulate",
     name: "Online Articulate Rooms",
     category: "Party Games",
+    section: "games",
+    groupLabel: "Articulate",
+    groupRoute: "/play",
     description: "Allows players to host and join real-time multiplayer Articulate rooms with 4-letter join codes.",
     route: "/play & /play/room/[code]",
     userImpact: "Controls online multiplayer room creation and match joining.",
     iconName: "globe",
   },
   {
-    key: "enablePodium",
-    name: "The Podium (AI Slide Deck)",
-    category: "Party Games",
-    description: "Impromptu controversial hot-take spinner with Gemini-generated 5-slide party presentations.",
-    route: "/podium",
-    userImpact: "When disabled, completely hidden from Dashboard & Games hub. Direct visits to /podium show an editorial 'Under Revamp' maintenance page.",
-    iconName: "presentation",
-    isPrimary: true,
-  },
-  {
     key: "enableTrivia",
     name: "Naija Trivia Arcade",
     category: "Party Games",
+    section: "games",
     description: "1,000+ Nigerian intellectual quizzes, head-to-head shareable challenge links, and multi-day friendship leagues.",
     route: "/games/trivia",
     userImpact: "Controls access to the Naija Trivia Arcade across the dashboard and games hub.",
     iconName: "help-circle",
   },
   {
-    key: "enableMathletics",
-    name: "Quant Arena",
-    category: "Party Games",
-    description: "Rapid mental arithmetic, algebra, probability, and geometry challenges with 25-second rounds.",
-    route: "/games/mathletics",
-    userImpact: "Controls access to the Quant Arena across the dashboard and games hub.",
-    iconName: "trophy",
-    isPrimary: true,
-  },
-  {
     key: "enableTriviaChallenges",
     name: "1v1 Trivia Challenges",
     category: "Game Sub-Menus & Modes",
+    section: "games",
+    parentKey: "enableTrivia",
     description: "Head-to-head challenge links (?challenge=...) and the '1v1' challenge creation lounge in Naija Trivia.",
     route: "/games/trivia (1v1 Tab)",
     userImpact: "When disabled, hides the '1v1' menu tab, challenge CTA banners, and share-challenge buttons during revamping.",
@@ -101,6 +121,8 @@ export const FEATURE_DEFINITIONS: FeatureDefinition[] = [
     key: "enableTriviaLeagues",
     name: "Trivia Friendship Leagues",
     category: "Game Sub-Menus & Modes",
+    section: "games",
+    parentKey: "enableTrivia",
     description: "Multi-day tournament leagues where groups of friends compete on identical daily question seeds.",
     route: "/games/trivia (Leagues Tab)",
     userImpact: "When disabled, hides the Leagues menu tab and locks league lobby creation during maintenance.",
@@ -110,15 +132,40 @@ export const FEATURE_DEFINITIONS: FeatureDefinition[] = [
     key: "enableTriviaLeaderboard",
     name: "Trivia Scholar Leaderboards",
     category: "Game Sub-Menus & Modes",
+    section: "games",
+    parentKey: "enableTrivia",
     description: "Global live leaderboards comparing player scores against Nigerian intellectual titans.",
     route: "/games/trivia (Ranks Tab)",
     userImpact: "When disabled, hides the 'Top / Ranks' tab from the trivia menu.",
     iconName: "bar-chart",
   },
   {
+    key: "enableMathletics",
+    name: "Quant Arena",
+    category: "Party Games",
+    section: "games",
+    description: "Rapid mental arithmetic, algebra, probability, and geometry challenges with 25-second rounds.",
+    route: "/games/mathletics",
+    userImpact: "Controls access to the Quant Arena across the dashboard and games hub.",
+    iconName: "trophy",
+    isPrimary: true,
+  },
+  {
+    key: "enablePodium",
+    name: "The Podium (AI Slide Deck)",
+    category: "Party Games",
+    section: "games",
+    description: "Impromptu controversial hot-take spinner with Gemini-generated 5-slide party presentations.",
+    route: "/podium",
+    userImpact: "When disabled, completely hidden from Dashboard & Games hub. Direct visits to /podium show an editorial 'Under Revamp' maintenance page.",
+    iconName: "presentation",
+    isPrimary: true,
+  },
+  {
     key: "enableCommunitySalons",
     name: "Speak-to-Unlock Classrooms",
     category: "Community",
+    section: "study_rooms",
     description: "Small-circle study classrooms where scholars record 90-second vocal takes to unlock peer perspectives.",
     route: "/classroom",
     userImpact: "Controls access to Classrooms, public topic primers, and peer audio circles.",

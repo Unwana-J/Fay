@@ -1276,3 +1276,19 @@
   4. **Completion Lock Recovery (`app/session/[id]/page.tsx`)**: Wrapped `completeSession(...)` in `try/catch` inside `handleReflectionDone` so any unexpected failure resets `isCompletingRef.current = false` instead of deadlocking the **Continue** button.
 - **"Building in Public" Content Takeaway**:
   > *"Storing Base64 audio in Zustand's default `localStorage` works great during demos—until your most engaged users record their 5th sprint, hit the 5MB origin quota, and their 'Continue' button silently dies. Keep text state in `localStorage`, offload audio blobs to IndexedDB, and wrap `setItem` in a quota-resilient adapter that never throws into a click handler."*
+
+
+---
+
+## Hierarchical Admin Feature Controls (Games Sub-Trees & Study Rooms Grouping)
+
+- **Date / Phase**: 10 Dec 2026 — Phase 2, Admin Operations & Feature Flag UX
+- **The Problem / Context**:
+  The `/admin` Feature Controls tab rendered all 9 platform feature flags in a single flat list (`Platform Feature Switches`), mixing standalone games, sub-modes (e.g. `1v1 Trivia Challenges`, `Trivia Friendship Leagues`, `Trivia Scholar Leaderboards`), Articulate's local vs. online modes, and Classrooms together with no visual hierarchy or sectioning.
+- **User Insight & Guiding Philosophy**:
+  Operational feature flags should mirror the product's mental model: **Games** grouped with all toggleable game modes and sub-menus clearly nested under their parent game, followed by **Study Rooms & Classrooms** in its own dedicated section.
+- **Architectural & Product Landing**:
+  1. **Data-Driven Section & Parent Metadata (`lib/feature-flags.ts`)**: Added `FEATURE_SECTIONS` (`games`, `study_rooms`) plus `section`, `groupLabel`/`groupRoute`, and `parentKey` fields to `FeatureDefinition` so any new feature flag automatically renders in the right section and hierarchy.
+  2. **Grouped Feature Controls Component (`components/admin/FeatureControlsPanel.tsx`, `app/admin/page.tsx`)**: Extracted the switches UI into a dedicated panel rendering separate **Games** and **Study Rooms & Classrooms** cards with live `X / Y ACTIVE` badges and quick-open route links. Within **Games**, Articulate's local and online modes sit inside an indented Articulate sub-group, and Naija Trivia Arcade's 3 sub-modes nest directly beneath the parent Trivia switch with a muted `Parent hidden` badge whenever the parent switch is off.
+- **"Building in Public" Content Takeaway**:
+  > *"Flat feature-flag lists don't scale past five switches. Adding `section` and `parentKey` metadata directly onto your flag definitions lets your admin UI render real product hierarchy—and immediately show when child modes are shadowed by a disabled parent switch."*
