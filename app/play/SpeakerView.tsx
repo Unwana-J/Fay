@@ -10,7 +10,7 @@ import { useFeyVoice } from "@/lib/useFeyVoice";
 import { useAIReferee } from "@/lib/useAIReferee";
 import { useSpeechInput } from "@/lib/useSpeechInput";
 import AIJudgePanel from "@/components/ui/AIJudgePanel";
-import { playBuzzerSound, warmUpAudio } from "@/lib/sound";
+import { playBuzzerSound, playSfx, warmUpAudio } from "@/lib/sound";
 
 export default function SpeakerView({ onTimeUp }: { onTimeUp: (elapsed: number) => void }) {
   const {
@@ -135,7 +135,13 @@ export default function SpeakerView({ onTimeUp }: { onTimeUp: (elapsed: number) 
     if (isPaused || timeLeft <= 0) return;
 
     const interval = setInterval(() => {
-      setTimeLeft((prev) => Math.max(0, prev - 1));
+      setTimeLeft((prev) => {
+        const next = Math.max(0, prev - 1);
+        if (next <= 5 && next >= 1) {
+          playSfx("tick");
+        }
+        return next;
+      });
     }, 1000);
 
     return () => clearInterval(interval);
@@ -188,6 +194,7 @@ export default function SpeakerView({ onTimeUp }: { onTimeUp: (elapsed: number) 
   const handleCorrect = () => {
     setFeedback("correct");
     setTimeout(() => setFeedback(null), 150);
+    playSfx("correct", { combo: correctInCurrentTurn.length + 1 });
     announce({ type: "correct" });
     recordCorrect();
   };
@@ -195,6 +202,7 @@ export default function SpeakerView({ onTimeUp }: { onTimeUp: (elapsed: number) 
   const handleCorrectForTeam = (team: TeamId) => {
     setFeedback("correct");
     setTimeout(() => setFeedback(null), 150);
+    playSfx("correct", { combo: correctInCurrentTurn.length + 1 });
     announce({ type: "correct" });
     recordCorrectForTeam(team);
   };
@@ -202,6 +210,7 @@ export default function SpeakerView({ onTimeUp }: { onTimeUp: (elapsed: number) 
   const handleSkip = () => {
     setFeedback("skip");
     setTimeout(() => setFeedback(null), 150);
+    playSfx("pass");
     announce({ type: "skip" });
     recordSkip();
   };

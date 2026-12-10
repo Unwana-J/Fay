@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef, use } from "r
 import { useAppStore } from "@/store/useAppStore";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { ArticulateRoom, RoomPlayer, BuzzerSoundType, isRoomSnapshotFresh, calculateMatchPlayTime } from "@/lib/articulate-room";
-import { playBuzzerSound, warmUpAudio } from "@/lib/sound";
+import { playBuzzerSound, playSfx, warmUpAudio } from "@/lib/sound";
 import RoomLobby from "./components/RoomLobby";
 import SpectatorLounge from "./components/SpectatorLounge";
 import RoomSpeakerView from "./components/RoomSpeakerView";
@@ -994,6 +994,7 @@ export default function ArticulateRoomPage({
   };
 
   const handleScoreWord = () => {
+    playSfx("correct", { combo: (room?.round_words_scored?.length || 0) + 1 });
     const curRound = room?.current_turn?.roundNumber;
     if (room) {
       const currentWord = room.deck?.[room.current_word_index];
@@ -1020,6 +1021,7 @@ export default function ArticulateRoomPage({
   };
 
   const handlePassWord = () => {
+    playSfx("pass");
     const curRound = room?.current_turn?.roundNumber;
     if (room) {
       const currentWord = room.deck?.[room.current_word_index];

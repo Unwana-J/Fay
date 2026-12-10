@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import FeyLogo from "@/components/ui/FeyLogo";
 import UserAvatar from "@/components/ui/UserAvatar";
 import StreakCalendarModal from "@/components/ui/StreakCalendarModal";
+import SoundToggle from "@/components/ui/SoundToggle";
 
 const NAV_ITEMS = [
   { href: "/",              label: "Dashboard",     icon: LayoutDashboard },
@@ -263,6 +264,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
               <div className="text-xs font-bold truncate" style={{ color: "var(--text)" }}>{profile.username}</div>
               <div className="text-[10px] truncate" style={{ color: "var(--text-mute)" }}>{level.title} · Lv {level.level}</div>
             </div>
+            <SoundToggle />
           </div>
 
           {/* Elegant Streak Trigger */}

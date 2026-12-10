@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { MathView } from "@/components/math/MathView";
+import { playSfx } from "@/lib/sound";
 import { computeWallClockRemaining } from "@/lib/quiz-session-guard";
 import {
   MATHLETICS_CATEGORIES,
@@ -402,7 +403,13 @@ export default function MathleticsGameClient({
     }
 
     const timer = setInterval(() => {
-      setTimeLeft((prev) => prev - 1);
+      setTimeLeft((prev) => {
+        const next = prev - 1;
+        if (next <= 5 && next >= 1) {
+          playSfx("tick");
+        }
+        return next;
+      });
     }, 1000);
 
     return () => clearInterval(timer);
@@ -426,6 +433,14 @@ export default function MathleticsGameClient({
       const speedRatio = Math.max(0, timeLeft / questionTimerSeconds);
       bonus = Math.round(speedRatio * 50);
       setAgilityScore((prev) => prev + 100 + bonus);
+      let streak = 1;
+      for (let i = userAnswers.length - 1; i >= 0; i--) {
+        if (userAnswers[i].isCorrect) streak += 1;
+        else break;
+      }
+      playSfx("correct", { combo: streak });
+    } else {
+      playSfx("wrong");
     }
 
     setUserAnswers((prev) => {
@@ -450,6 +465,7 @@ export default function MathleticsGameClient({
     setIsTimerActive(false);
     setSelectedOption(-1); // -1 indicates timeout
     setIsAnswerRevealed(true);
+    playSfx("wrong");
 
     const currentQ = questions[currentIndex];
     setUserAnswers((prev) => {
@@ -504,6 +520,7 @@ export default function MathleticsGameClient({
     const totalQuestions = questions.length || 10;
     const correctCount = userAnswers.filter((a) => a.isCorrect).length;
     const pct = Math.round((correctCount / totalQuestions) * 100);
+    playSfx(pct >= 80 ? "victory" : "complete");
 
     const gradeLabel =
       pct >= 90

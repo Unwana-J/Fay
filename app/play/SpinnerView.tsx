@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion, useAnimation, AnimatePresence } from "framer-motion";
 import { HelpCircle, RefreshCcw } from "lucide-react";
 import { FeyLogo } from "@/components/ui/FeyLogo";
 import { useFeyVoice } from "@/lib/useFeyVoice";
+import { playSfx } from "@/lib/sound";
 import { type TeamId } from "@/store/useGameStore";
 
 interface SpinnerViewProps {
@@ -26,6 +27,14 @@ export default function SpinnerView({ activeTeam, teamColor, onComplete }: Spinn
   const [result, setResult] = useState<string | null>(null);
   const controls = useAnimation();
   const { announce } = useFeyVoice();
+  const tickTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      tickTimersRef.current.forEach(clearTimeout);
+      tickTimersRef.current = [];
+    };
+  }, []);
 
   const options: SpinnerOption[] = [
     { 
@@ -88,11 +97,27 @@ export default function SpinnerView({ activeTeam, teamColor, onComplete }: Spinn
     const degPerWedge = 360 / options.length;
     const targetDeg = 1800 + (360 - winningIndex * degPerWedge) - 90;
 
+    // Schedule decelerating wooden peg ticks across the 4.5s ease-out spin
+    tickTimersRef.current.forEach(clearTimeout);
+    tickTimersRef.current = [];
+    const totalTicks = 28;
+    for (let i = 0; i < totalTicks; i++) {
+      const progress = i / (totalTicks - 1);
+      // Cubic-out spacing: fast ticks at the start, widening intervals near the stop
+      const delayMs = Math.round(Math.pow(progress, 2.2) * 4250);
+      tickTimersRef.current.push(
+        setTimeout(() => {
+          playSfx("spinTick");
+        }, delayMs)
+      );
+    }
+
     await controls.start({
       rotate: targetDeg,
       transition: { duration: 4.5, ease: [0.15, 0.85, 0.35, 1] }
     });
 
+    playSfx("spinLand");
     setResult(targetOption.label);
     setIsSpinning(false);
     announce({ type: "spinResult", modifier: targetOption.label });

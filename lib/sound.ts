@@ -3,9 +3,45 @@ import { BuzzerSoundType } from "./articulate-room";
 // Persistent shared AudioContext singleton to eliminate cold-start OS hardware delay
 let sharedAudioCtx: AudioContext | null = null;
 
+// ─── Global Sound Preference ─────────────────────────────────────────────────
+const SOUND_STORAGE_KEY = "fey-sound-enabled";
+let cachedSoundEnabled: boolean | null = null;
+const soundListeners = new Set<(enabled: boolean) => void>();
+
+export function isSoundEnabled(): boolean {
+  if (typeof window === "undefined") return true;
+  if (cachedSoundEnabled !== null) return cachedSoundEnabled;
+  try {
+    const raw = window.localStorage.getItem(SOUND_STORAGE_KEY);
+    cachedSoundEnabled = raw === null ? true : raw === "true";
+  } catch {
+    cachedSoundEnabled = true;
+  }
+  return cachedSoundEnabled;
+}
+
+export function setSoundEnabled(enabled: boolean): void {
+  cachedSoundEnabled = enabled;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(SOUND_STORAGE_KEY, String(enabled));
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+  soundListeners.forEach((fn) => fn(enabled));
+}
+
+export function subscribeSoundEnabled(listener: (enabled: boolean) => void): () => void {
+  soundListeners.add(listener);
+  return () => {
+    soundListeners.delete(listener);
+  };
+}
+
 export function getAudioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
-  const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
   if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
     try {
@@ -43,6 +79,276 @@ if (typeof window !== "undefined") {
   });
 }
 
+// ─── Semantic Fey Sound Palette ──────────────────────────────────────────────
+// Warm C-major-9 / pentatonic acoustic palette: soft envelopes + low-pass filtering
+// to match Fey's classical, tactile editorial identity without arcade harshness.
+
+export type SoundEffect =
+  | "correct"
+  | "wrong"
+  | "tick"
+  | "spinTick"
+  | "spinLand"
+  | "pass"
+  | "complete"
+  | "victory"
+  | "claim"
+  | "click";
+
+export interface PlaySfxOptions {
+  /** Streak / combo count (1-based) to gently step pitch upward on consecutive hits */
+  combo?: number;
+  /** Play even if muted (e.g., audio preview) */
+  force?: boolean;
+}
+
+// Pentatonic ladder (C5, D5, E5, G5, A5, C6) for pleasant streak pitch escalation
+const COMBO_SEMITONE_STEPS = [0, 2, 4, 7, 9, 12];
+
+function scheduleWarmNote(
+  ctx: AudioContext,
+  opts: {
+    freq: number;
+    endFreq?: number;
+    startTime: number;
+    duration: number;
+    gain: number;
+    type?: OscillatorType;
+    filterFreq?: number;
+    attack?: number;
+  }
+) {
+  const {
+    freq,
+    endFreq,
+    startTime,
+    duration,
+    gain: peakGain,
+    type = "sine",
+    filterFreq = 2600,
+    attack = 0.008,
+  } = opts;
+
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const gainNode = ctx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, startTime);
+  if (endFreq && endFreq !== freq) {
+    osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
+  }
+
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(filterFreq, startTime);
+  filter.Q.setValueAtTime(0.7, startTime);
+
+  gainNode.gain.setValueAtTime(0.0001, startTime);
+  gainNode.gain.linearRampToValueAtTime(peakGain, startTime + attack);
+  gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+  osc.connect(filter);
+  filter.connect(gainNode);
+  gainNode.connect(ctx.destination);
+
+  osc.start(startTime);
+  osc.stop(startTime + duration + 0.02);
+}
+
+/**
+ * Plays a curated, brand-aligned Fey sound effect via Web Audio synthesis.
+ * Automatically respects the global mute preference.
+ */
+export function playSfx(effect: SoundEffect, options?: PlaySfxOptions): void {
+  if (typeof window === "undefined") return;
+  if (!options?.force && !isSoundEnabled()) return;
+
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const run = () => {
+      const now = ctx.currentTime;
+
+      switch (effect) {
+        case "correct": {
+          // Warm two-note ascending marimba/bell chime; gently steps up with combo
+          const comboIdx = Math.max(0, Math.min((options?.combo ?? 1) - 1, COMBO_SEMITONE_STEPS.length - 1));
+          const mult = Math.pow(2, COMBO_SEMITONE_STEPS[comboIdx] / 12);
+          const root = 523.25 * mult; // C5 base
+          const third = 659.25 * mult; // E5 base
+
+          scheduleWarmNote(ctx, { freq: root, startTime: now, duration: 0.14, gain: 0.15, type: "triangle", filterFreq: 2200 });
+          scheduleWarmNote(ctx, { freq: third, startTime: now + 0.065, duration: 0.24, gain: 0.16, type: "sine", filterFreq: 2800 });
+          scheduleWarmNote(ctx, { freq: third * 2, startTime: now + 0.065, duration: 0.18, gain: 0.04, type: "sine", filterFreq: 3200 });
+          break;
+        }
+
+        case "wrong": {
+          // Soft, low muted wooden thud — clear feedback without arcade harshness
+          scheduleWarmNote(ctx, {
+            freq: 210,
+            endFreq: 148,
+            startTime: now,
+            duration: 0.16,
+            gain: 0.18,
+            type: "triangle",
+            filterFreq: 520,
+            attack: 0.005,
+          });
+          scheduleWarmNote(ctx, {
+            freq: 155,
+            endFreq: 118,
+            startTime: now + 0.045,
+            duration: 0.17,
+            gain: 0.12,
+            type: "sine",
+            filterFreq: 400,
+            attack: 0.006,
+          });
+          break;
+        }
+
+        case "tick": {
+          // Subtle wooden metronome tick for countdown urgency
+          scheduleWarmNote(ctx, {
+            freq: 980,
+            endFreq: 680,
+            startTime: now,
+            duration: 0.042,
+            gain: 0.09,
+            type: "triangle",
+            filterFreq: 1600,
+            attack: 0.002,
+          });
+          break;
+        }
+
+        case "spinTick": {
+          // Tactile wooden peg click for spinner deceleration
+          scheduleWarmNote(ctx, {
+            freq: 720,
+            endFreq: 420,
+            startTime: now,
+            duration: 0.03,
+            gain: 0.08,
+            type: "triangle",
+            filterFreq: 1400,
+            attack: 0.002,
+          });
+          break;
+        }
+
+        case "spinLand": {
+          // Warm resonant lock-in chord (G4 + D5 + B5)
+          const notes = [392.0, 587.33, 987.77];
+          notes.forEach((freq, idx) => {
+            scheduleWarmNote(ctx, {
+              freq,
+              startTime: now + idx * 0.04,
+              duration: 0.42,
+              gain: idx === 2 ? 0.08 : 0.13,
+              type: idx === 0 ? "triangle" : "sine",
+              filterFreq: 2600,
+            });
+          });
+          break;
+        }
+
+        case "pass": {
+          // Soft paper-swipe / muted descending tap for skipping a card
+          scheduleWarmNote(ctx, {
+            freq: 420,
+            endFreq: 290,
+            startTime: now,
+            duration: 0.09,
+            gain: 0.11,
+            type: "sine",
+            filterFreq: 1100,
+            attack: 0.004,
+          });
+          break;
+        }
+
+        case "complete": {
+          // Uplifting 3-note editorial arpeggio (C5 → E5 → G5)
+          const chord = [523.25, 659.25, 783.99];
+          chord.forEach((freq, idx) => {
+            scheduleWarmNote(ctx, {
+              freq,
+              startTime: now + idx * 0.085,
+              duration: 0.36,
+              gain: 0.14,
+              type: "sine",
+              filterFreq: 2800,
+            });
+          });
+          break;
+        }
+
+        case "victory": {
+          // Celebratory 4-note warm brass/bell fanfare (C5 → E5 → G5 → C6)
+          const fanfare = [
+            { freq: 523.25, t: 0, dur: 0.24, gain: 0.14 },
+            { freq: 659.25, t: 0.09, dur: 0.26, gain: 0.14 },
+            { freq: 783.99, t: 0.18, dur: 0.3, gain: 0.15 },
+            { freq: 1046.5, t: 0.28, dur: 0.65, gain: 0.17 },
+          ];
+          fanfare.forEach(({ freq, t, dur, gain }) => {
+            scheduleWarmNote(ctx, {
+              freq,
+              startTime: now + t,
+              duration: dur,
+              gain,
+              type: "triangle",
+              filterFreq: 2800,
+            });
+            scheduleWarmNote(ctx, {
+              freq: freq * 1.5,
+              startTime: now + t,
+              duration: dur * 0.75,
+              gain: gain * 0.22,
+              type: "sine",
+              filterFreq: 3400,
+            });
+          });
+          break;
+        }
+
+        case "claim": {
+          // Crisp antique-gold bell chime for XP / Daily Vow claims
+          scheduleWarmNote(ctx, { freq: 659.25, startTime: now, duration: 0.22, gain: 0.13, type: "sine", filterFreq: 3000 });
+          scheduleWarmNote(ctx, { freq: 987.77, startTime: now + 0.075, duration: 0.42, gain: 0.14, type: "sine", filterFreq: 3200 });
+          break;
+        }
+
+        case "click": {
+          // Ultra-subtle tactile tap (e.g., when enabling sound)
+          scheduleWarmNote(ctx, {
+            freq: 620,
+            endFreq: 740,
+            startTime: now,
+            duration: 0.055,
+            gain: 0.09,
+            type: "sine",
+            filterFreq: 1800,
+            attack: 0.003,
+          });
+          break;
+        }
+      }
+    };
+
+    if (ctx.state === "suspended") {
+      ctx.resume().then(run).catch(run);
+    } else {
+      run();
+    }
+  } catch {
+    // Ignore audio restrictions gracefully
+  }
+}
+
 /**
  * Lightweight browser AudioContext tone generator for quiz and game feedback.
  */
@@ -51,7 +357,7 @@ export function playAudioTone(
   type: OscillatorType = "sine",
   durationSeconds: number = 0.15
 ) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !isSoundEnabled()) return;
 
   try {
     const ctx = getAudioContext();
@@ -97,7 +403,7 @@ export function playAudioTone(
  * - "arcade": Retro 8-bit downward chiptune game over zap
  */
 export function playBuzzerSound(soundType: BuzzerSoundType = "classic") {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !isSoundEnabled()) return;
 
   try {
     const ctx = getAudioContext();

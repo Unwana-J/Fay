@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { useGameStore } from "@/store/useGameStore";
 import { useAppStore } from "@/store/useAppStore";
+import { playSfx } from "@/lib/sound";
 import { Trophy, ArrowLeft, RotateCcw, Medal, Brain, ShieldCheck, Flame } from "lucide-react";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -17,6 +18,10 @@ export default function GameOver({
 }) {
   const { turnsHistory, resetGame, getActiveTeams, getScore } = useGameStore();
   const { profile, openClaimAccountPrompt } = useAppStore();
+
+  useEffect(() => {
+    playSfx("victory");
+  }, []);
 
   const activeTeams = getActiveTeams();
 

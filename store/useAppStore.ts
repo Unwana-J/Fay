@@ -9,6 +9,7 @@ import { renameLocalChallengeParticipant } from "@/lib/trivia-challenge";
 import { triggerCelestialAscension } from "@/lib/celestial-events";
 import { syncFriendStreakCheckin } from "@/lib/push-notifications";
 import { setOnboardedCookie } from "@/lib/onboarding-cookie";
+import { setSoundEnabled } from "@/lib/sound";
 import {
   signUpWithEmail,
   signInWithEmail,
@@ -413,6 +414,7 @@ export interface AppState {
     speakingSec: number;
     mode: "roulette" | "path";
     alwaysSkipReflection?: boolean;
+    soundEnabled?: boolean;
   };
 
   // Custom topics
@@ -645,6 +647,7 @@ export const useAppStore = create<AppState>()(
         speakingSec: 60,
         mode: "roulette",
         alwaysSkipReflection: false,
+        soundEnabled: true,
       },
       customTopics: [],
       seenTriviaQuestionIds: [],
@@ -1364,8 +1367,12 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      updateSettings: (data) =>
-        set((s) => ({ settings: { ...s.settings, ...data } })),
+      updateSettings: (data) => {
+        if (typeof data.soundEnabled === "boolean") {
+          setSoundEnabled(data.soundEnabled);
+        }
+        set((s) => ({ settings: { ...s.settings, ...data } }));
+      },
 
       toggleFavoriteTopic: (topicId) => {
         const favs = get().settings.favoriteTopics || [];
@@ -1745,6 +1752,9 @@ export const useAppStore = create<AppState>()(
       onRehydrateStorage: () => (state) => {
         if (state) {
           state.streak = reconcileStreakState(state);
+          if (typeof state.settings?.soundEnabled === "boolean") {
+            setSoundEnabled(state.settings.soundEnabled);
+          }
           if (
             state.authUserId ||
             state.authEmail ||

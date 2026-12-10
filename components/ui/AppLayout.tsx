@@ -10,6 +10,7 @@ import AuthGate from "@/components/auth/AuthGate";
 import FloatingFeedbackWidget from "@/components/feedback/FloatingFeedbackWidget";
 import CelestialAscensionOverlay from "@/components/ui/CelestialAscensionOverlay";
 import FriendStreakInviteBanner from "@/components/notifications/FriendStreakInviteBanner";
+import SoundToggle from "@/components/ui/SoundToggle";
 import { useAppStore } from "@/store/useAppStore";
 import { setOnboardedCookie } from "@/lib/onboarding-cookie";
 import { Orbit, ShieldAlert, Sparkles } from "lucide-react";
@@ -168,6 +169,7 @@ export default function AppLayout({
                 <Sparkles size={12} className="text-amber-500" />
                 <span className="text-[11px]">Pulse</span>
               </button>
+              <SoundToggle />
               <button
                 onClick={() => openSafetyModal()}
                 className="p-1.5 rounded-full border border-[var(--border-dim)] hover:bg-[var(--bg-input)] active:scale-95 transition-colors text-[var(--terra)] cursor-pointer"

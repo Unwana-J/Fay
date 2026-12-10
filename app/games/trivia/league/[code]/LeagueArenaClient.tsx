@@ -60,7 +60,7 @@ import {
 import ContestAnswerButton from "@/components/trivia/ContestAnswerButton";
 import { getDisplayOptionOrder, TRIVIA_QUESTIONS, type TriviaQuestion } from "@/lib/trivia-questions";
 import { computeWallClockRemaining } from "@/lib/quiz-session-guard";
-import { playAudioTone } from "@/lib/sound";
+import { playSfx } from "@/lib/sound";
 import confetti from "canvas-confetti";
 import UserAvatar from "@/components/ui/UserAvatar";
 import { todayStr, cn } from "@/lib/utils";
@@ -734,7 +734,7 @@ export default function LeagueArenaClient({
         }),
       });
 
-      playAudioTone(880, "sine", 0.2);
+      playSfx("claim");
       setAttemptFeedback(`🎉 Drop ${targetDay} unlocked! All scholars can now play Drop ${targetDay}.`);
     } catch (err) {
       console.error("Failed to unlock drop:", err);
@@ -790,7 +790,7 @@ export default function LeagueArenaClient({
         }),
       });
 
-      playAudioTone(880, "sine", 0.2);
+      playSfx("claim");
       setAttemptFeedback(
         `Added +${count} bonus questions to Drop ${targetDay}! Drop ${targetDay} is now reopened for all scholars.`
       );
@@ -833,7 +833,7 @@ export default function LeagueArenaClient({
       if (pending > 0 && !seenBonusKeys.current.has(key)) {
         seenBonusKeys.current.add(key);
         setBonusPrompt({ day, count: pending, seconds: 5 });
-        playAudioTone(880, "sine", 0.2);
+        playSfx("claim");
         break;
       }
     }
@@ -1005,7 +1005,7 @@ export default function LeagueArenaClient({
 
     setSelectedAnswer(-1);
     setIsAnswerRevealed(true);
-    playAudioTone(220, "sawtooth", 0.25);
+    playSfx("wrong");
 
     setQuestionResults((prev) => {
       const next = [
@@ -1177,10 +1177,15 @@ export default function LeagueArenaClient({
 
     const isCorrect = isAnswerAccepted(currentQ, index);
     if (isCorrect) {
+      let streak = 1;
+      for (let i = questionResults.length - 1; i >= 0; i--) {
+        if (questionResults[i].correct) streak += 1;
+        else break;
+      }
       setCorrectCount((c) => c + 1);
-      playAudioTone(880, "sine", 0.15);
+      playSfx("correct", { combo: streak });
     } else {
-      playAudioTone(220, "sawtooth", 0.25);
+      playSfx("wrong");
     }
 
     setQuestionResults((prev) => {

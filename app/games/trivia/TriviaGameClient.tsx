@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import PostGameFriendStreakModal from "@/components/notifications/PostGameFriendStreakModal";
+import { playSfx } from "@/lib/sound";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -897,6 +898,7 @@ function GameScreen({
   });
   const [timeLeft, setTimeLeft] = useState(() => initialState?.timeLeft ?? totalSeconds);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const comboRef = useRef(0);
 
   const persistRun = useCallback(
     (nextAnswers: (number | null)[], nextIdx: number) => {
@@ -936,7 +938,11 @@ function GameScreen({
           onComplete(answers, 0);
           return 0;
         }
-        return t - 1;
+        const next = t - 1;
+        if (next <= 5 && next >= 1) {
+          playSfx("tick");
+        }
+        return next;
       });
     }, 1000);
     return () => clearInterval(timerRef.current!);
@@ -956,7 +962,15 @@ function GameScreen({
       persistRun(newAnswers, reviewMode === "instant" ? current : Math.min(questions.length - 1, current + 1));
       if (reviewMode === "instant") {
         setRevealed(true);
+        if (isAnswerAccepted(q, idx)) {
+          comboRef.current += 1;
+          playSfx("correct", { combo: comboRef.current });
+        } else {
+          comboRef.current = 0;
+          playSfx("wrong");
+        }
       } else {
+        playSfx("click");
         setTimeout(() => advance(newAnswers), 600);
       }
     },
@@ -2071,6 +2085,7 @@ export default function TriviaGameClient({
     const correct = finalAnswers.filter((a, i) => a !== null && activeQuestions[i] && isAnswerAccepted(activeQuestions[i], a)).length;
     const total = activeQuestions.length || 1;
     const pct = Math.round((correct / total) * 100);
+    playSfx(pct >= 80 ? "victory" : "complete");
 
     // Handle 1-Shot Redemption Round completion (capped score recovery, no leaderboard overwrite)
     if (isRedemptionRound && preRedemptionSnapshot) {

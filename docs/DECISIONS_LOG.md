@@ -1203,3 +1203,23 @@
   4. **Passcode Visibility & Feature Controls Refresh (`app/admin/page.tsx`, `lib/feature-flags.ts`, `components/admin/GamesEngagementPanel.tsx`)**: Added an accessible `Eye`/`EyeOff` show/hide toggle to the passcode field, updated `enableCommunitySalons` copy/route to Speak-to-Unlock Classrooms (`/classroom`), stripped emoji/legacy "Math" labels, and made the Feature Controls tab badge and summary card reflect all switches dynamically.
 - **"Building in Public" Content Takeaway**:
   > *"When you use append-only fallback rows in an existing Postgres table to ship fast without waiting on migrations, your admin analytics will silently count internal sync rows as real user sessions unless you filter them out at the telemetry layer too."*
+
+
+---
+
+## Unified Editorial Sound Engine, Global Mute Toggle & Tier 1 Game Audio
+
+- **Date / Phase**: 10 Dec 2026 — Phase 2, Tactile Polish & Game Feel
+- **The Problem / Context**:
+  User feedback requested sound effects across Fey. While `lib/sound.ts` already provided a zero-latency Web Audio buzzer synthesizer for Articulate and raw `playAudioTone` beeps (`880Hz sine` / `220Hz sawtooth`) for Trivia League, solo Trivia, Mathletics, and Articulate's card/spinner/victory interactions were completely silent—and there was no global mute control for users playing in quiet environments.
+- **User Insight & Guiding Philosophy**:
+  Sound in Fey should match its classical, distraction-free editorial brand—warm pentatonic chimes, soft wooden ticks, and muted thuds rather than harsh arcade oscillators—while respecting user silence preferences and never spoiling hidden answers in end-of-round review modes.
+- **Architectural & Product Landing**:
+  1. **Semantic Web Audio Palette (`lib/sound.ts`)**: Added `playSfx(effect, options)` with low-pass-filtered warm envelopes across a shared C-major-9 / pentatonic palette (`correct` with combo pitch escalation, `wrong`, `tick`, `spinTick`, `spinLand`, `pass`, `complete`, `victory`, `claim`, `click`). Zero audio asset downloads and `< 2ms` latency via the pre-warmed `AudioContext`.
+  2. **Global Mute State & Toggle (`store/useAppStore.ts`, `components/ui/SoundToggle.tsx`, `components/ui/AppLayout.tsx`, `components/ui/Sidebar.tsx`)**: Added persisted `settings.soundEnabled` (default `true`) synced to `lib/sound.ts` so every `playSfx`, `playAudioTone`, and `playBuzzerSound` call respects mute automatically. Surfaced a clean Lucide `Volume2`/`VolumeX` toggle in both the mobile top bar and desktop sidebar.
+  3. **Tier 1 Game Wiring (`TriviaGameClient.tsx`, `LeagueArenaClient.tsx`, `MathleticsGameClient.tsx`, `SpinnerView.tsx`, `SpeakerView.tsx`, `GameOver.tsx`, `app/play/room/[code]/page.tsx`)**:
+     - **Solo Trivia & Mathletics**: Combo-escalating `correct` chimes, muted `wrong` thuds, neutral `click` in end-of-round review mode (avoiding answer spoilers), 5-second countdown `tick`, and `complete` / `victory` (>=80%) chimes.
+     - **Trivia League**: Replaced raw `880Hz sine` and `220Hz sawtooth` tones with semantic `correct`, `wrong`, and `claim` chimes.
+     - **Articulate**: Added decelerating cubic-out wooden peg `spinTick` + `spinLand` lock-in chord on `SpinnerView`, `correct`/`pass` card feedback + 5s urgency ticks in `SpeakerView` & online rooms, and `victory` fanfare on `GameOver`.
+- **"Building in Public" Content Takeaway**:
+  > *"You don't need 2MB of MP3 assets to make a web game feel tactile. A single low-pass-filtered Web Audio pentatonic palette gives you `< 2ms` combo chimes, wooden countdown ticks, and decelerating spinner clicks—just remember to play a neutral tap instead of a right/wrong chime when answers are hidden until the end of the quiz."*
