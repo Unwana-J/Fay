@@ -1181,3 +1181,25 @@
   3. **Challenge Leaderboard Parity (`TriviaLeaderboardView.tsx`)**: Applied the same mobile two-row stacking (`flex-col sm:flex-row`) to both standard and pinned user challenge rows.
 - **"Building in Public" Content Takeaway**:
   > *"Putting a `shrink-0` metric pill cluster next to a `min-w-0` avatar + username row is a guaranteed mobile overlap trap. Use a mobile CSS Grid to put identity + chevron on row 1 and scores across row 2, then flip back to `sm:flex` with `sm:order-*`—one DOM tree, zero overlap at 320px."*
+
+
+---
+
+## Admin Console Overhaul: Clean Telemetry, Social/Retention Health, Query Deduplication & Passcode Visibility
+
+- **Date / Phase**: 10 Dec 2026 — Phase 2, Operations & Observability
+- **The Problem / Context**:
+  Over ~45 commits since the last admin console update, Fey shipped Speak-to-Unlock Classrooms, Friend Streaks, Web Push + `pg_cron` reminders, and first-party `/s` short links—none of which were visible in `/admin`. Meanwhile, four silent data/UX bugs had accumulated:
+  1. `league_scores` queries in `lib/admin-engagement.ts` did not filter out `__LEAGUE_SYNC__` (`day_number <= 0`) rows or embedded `classroom_state` / `classroom_submission` fallback rows, inflating Trivia League round counts.
+  2. `topScholars` was sliced to 30 rows before being passed to `AdminScholarsTab`, causing scholars ranked #31+ to show `0 hrs` / `0 rounds` in both the table and CSV export.
+  3. `/admin` fired 4 separate API calls (`overview`, `feedback`, `safety/report`, `users`) even though `/api/admin/overview` already queried those tables (and queried `user_profiles` twice), while `pendingContests` stayed `0` until the Answer Contests tab was manually opened.
+  4. The admin login input had no show/hide password toggle, and Feature Controls still referenced legacy `/community` ("Community Audio Salons"), raw emoji copy, and a hardcoded `enablePassThePhone` badge.
+- **User Insight & Guiding Philosophy**:
+  An operations console must reflect the product as it actually exists today—never silently double-counting internal sync rows or hiding new retention loops—and should be effortless to sign into and inspect on mobile or desktop.
+- **Architectural & Product Landing**:
+  1. **Accurate Engagement & Full Scholar Lookup (`lib/admin-engagement.ts`, `components/admin/AdminScholarsTab.tsx`)**: Filtered out `__LEAGUE_SYNC__` / `day_number <= 0` and `classroom_state` rows from `league_scores` and `mathletics_scores`; extracted dedicated + fallback Classroom submissions into a 5th `classroom` engagement pillar; returned a compact `scholarStatsById` map for all scholars so `AdminScholarsTab` and CSV exports are accurate past rank #30.
+  2. **Social, Retention & System Health Panel (`components/admin/PlatformHealthPanel.tsx`, `components/admin/AdminOverviewTab.tsx`)**: Added live telemetry cards for Classrooms (total/active/public/voice takes), Friend Streaks (active/pending/completed/longest/nudges today), Web Push & Cron Health (active devices, last push timestamp, 24h send count, paused & 3+ ignored devices), `/s` Short Links breakdown, and Live Games count.
+  3. **Single-Pass Overview Hydration & Contest Badge (`app/api/admin/overview/route.ts`, `app/admin/page.tsx`)**: Passed preloaded `users` into `getAdminEngagement(range, users)` to eliminate duplicate `user_profiles` reads; included `feedbackList`, `incidentList`, `userList`, and `contests.pending` in `/api/admin/overview` so `/admin` hydrates in one request and displays pending contest counts immediately.
+  4. **Passcode Visibility & Feature Controls Refresh (`app/admin/page.tsx`, `lib/feature-flags.ts`, `components/admin/GamesEngagementPanel.tsx`)**: Added an accessible `Eye`/`EyeOff` show/hide toggle to the passcode field, updated `enableCommunitySalons` copy/route to Speak-to-Unlock Classrooms (`/classroom`), stripped emoji/legacy "Math" labels, and made the Feature Controls tab badge and summary card reflect all switches dynamically.
+- **"Building in Public" Content Takeaway**:
+  > *"When you use append-only fallback rows in an existing Postgres table to ship fast without waiting on migrations, your admin analytics will silently count internal sync rows as real user sessions unless you filter them out at the telemetry layer too."*

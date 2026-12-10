@@ -10,7 +10,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import type { AdminUserItem } from "@/lib/admin-data";
-import type { TopScholarRow } from "@/lib/admin-engagement";
+import type { ScholarActivityBrief, TopScholarRow } from "@/lib/admin-engagement";
 
 type UserFilter = "all" | "registered" | "guest" | "active" | "banned" | "deactivated";
 type UserSort = "xp" | "hours" | "streak" | "recent";
@@ -18,6 +18,7 @@ type UserSort = "xp" | "hours" | "streak" | "recent";
 interface Props {
   users: AdminUserItem[];
   topScholars: TopScholarRow[];
+  scholarStatsById?: Record<string, ScholarActivityBrief>;
   onModerate: (
     userId: string,
     action: "ban" | "unban" | "deactivate" | "activate",
@@ -29,6 +30,7 @@ interface Props {
 export default function AdminScholarsTab({
   users,
   topScholars,
+  scholarStatsById,
   onModerate,
   onRequestBan,
 }: Props) {
@@ -48,9 +50,13 @@ export default function AdminScholarsTab({
   const enrichedAndSorted = useMemo(() => {
     const list = users
       .map((u) => {
-        const match =
+        const fullMatch =
+          scholarStatsById?.[u.id] ||
+          scholarStatsById?.[`name:${u.username.trim().toLowerCase()}`];
+        const topMatch =
           statsByIdOrName.get(u.id) ||
           statsByIdOrName.get(u.username.toLowerCase());
+        const match = fullMatch || topMatch;
         const lastActiveIso = match?.lastActiveIso || u.lastActiveIso || u.createdAt;
         return {
           ...u,
@@ -86,7 +92,7 @@ export default function AdminScholarsTab({
     });
 
     return list;
-  }, [users, statsByIdOrName, userFilter, userSort, userSearch]);
+  }, [users, scholarStatsById, statsByIdOrName, userFilter, userSort, userSearch]);
 
   const exportCsv = () => {
     const header = [

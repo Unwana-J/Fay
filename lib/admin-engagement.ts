@@ -1,11 +1,13 @@
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { getArticulateStats, type ArticulateStats } from "@/lib/articulate-matches";
 import { calculateMatchPlayTime, type ArticulateRoom } from "@/lib/articulate-room";
+import type { AdminUserItem } from "@/lib/admin-data";
 
 export type AdminRange = "7d" | "30d" | "all";
+export type AdminGameKey = "articulate" | "trivia" | "mathletics" | "sprint" | "classroom";
 
 export interface GameEngagementSummary {
-  game: "articulate" | "trivia" | "mathletics" | "sprint";
+  game: AdminGameKey;
   label: string;
   playerHours: number;
   gameHours: number;
@@ -28,6 +30,7 @@ export interface DailyActivityPoint {
     trivia: number;
     mathletics: number;
     sprint: number;
+    classroom: number;
   };
 }
 
@@ -48,17 +51,64 @@ export interface TopScholarRow {
     trivia: number;
     mathletics: number;
     articulate: number;
+    classroom: number;
   };
   sessionsByGame: {
     sprint: number;
     trivia: number;
     mathletics: number;
     articulate: number;
+    classroom: number;
   };
   triviaAccuracyPct: number | null;
   triviaPoints: number;
   mathleticsPoints: number;
   lastActiveIso: string | null;
+}
+
+export interface ScholarActivityBrief {
+  totalHours: number;
+  totalSessions: number;
+  lastActiveIso: string | null;
+}
+
+export interface PlatformHealthSummary {
+  classrooms: {
+    total: number;
+    active: number;
+    publicCount: number;
+    submissions: number;
+    uniqueSpeakers: number;
+    takesInRange: number;
+  };
+  friendStreaks: {
+    total: number;
+    active: number;
+    pending: number;
+    completed: number;
+    longestActive: number;
+    longestEver: number;
+    nudgedToday: number;
+  };
+  push: {
+    totalDevices: number;
+    activeDevices: number;
+    pausedDevices: number;
+    highIgnoreDevices: number;
+    sentLast24h: number;
+    lastSentIso: string | null;
+    holdoutEnabled: boolean;
+  };
+  shortLinks: {
+    total: number;
+    inRange: number;
+    byTarget: { label: string; count: number }[];
+  };
+  liveGames: {
+    activeTriviaLeagues: number;
+    activeQuantLeagues: number;
+    activeArticulateRooms: number;
+  };
 }
 
 export interface CategoryBreakdownItem {
@@ -86,7 +136,9 @@ export interface AdminEngagementData {
   articulateMilestone: ArticulateStats;
   dailyTrend: DailyActivityPoint[];
   topScholars: TopScholarRow[];
+  scholarStatsById: Record<string, ScholarActivityBrief>;
   topCategories: CategoryBreakdownItem[];
+  platformHealth: PlatformHealthSummary;
 }
 
 const PAGE = 1000;
@@ -154,13 +206,16 @@ interface RawTriviaScoreRow {
 }
 
 interface RawLeagueScoreRow {
+  league_code?: string | null;
   user_id?: string | null;
   username?: string | null;
   avatar?: string | null;
+  day_number?: number | null;
   score?: number | null;
   total_questions?: number | null;
   points?: number | null;
   duration_seconds?: number | null;
+  question_results?: unknown;
   created_at?: string | null;
 }
 
@@ -168,12 +223,59 @@ interface RawMathScoreRow {
   user_id?: string | null;
   username?: string | null;
   avatar?: string | null;
+  day_number?: number | null;
   score?: number | null;
   total_questions?: number | null;
   points?: number | null;
   agility_score?: number | null;
   duration_seconds?: number | null;
   created_at?: string | null;
+}
+
+interface RawClassroomRow {
+  code: string;
+  status?: string | null;
+  members?: unknown;
+  created_at?: string | null;
+}
+
+interface RawClassroomSubmissionRow {
+  classroom_code?: string | null;
+  slot_number?: number | null;
+  user_id?: string | null;
+  username?: string | null;
+  avatar?: string | null;
+  category?: string | null;
+  duration_seconds?: number | null;
+  submitted_at?: string | null;
+}
+
+interface RawFriendStreakRow {
+  status?: string | null;
+  current_streak?: number | null;
+  longest_streak?: number | null;
+  user_a_last_nudged_at?: string | null;
+  user_b_last_nudged_at?: string | null;
+}
+
+interface RawPushSubscriptionRow {
+  enabled?: boolean | null;
+  paused_at?: string | null;
+  consecutive_ignored?: number | null;
+  last_sent_at?: string | null;
+  last_daily_sent_at?: string | null;
+  last_risk_sent_at?: string | null;
+}
+
+interface RawShortLinkRow {
+  target_path?: string | null;
+  created_at?: string | null;
+}
+
+interface RawLeagueMetaRow {
+  code?: string | null;
+  end_date?: string | null;
+  daily_seed_map?: Record<string, unknown> | null;
 }
 
 interface RawArticulateMatchRow {
@@ -199,9 +301,32 @@ interface RawArticulateRoomRow {
   updated_at?: string | null;
 }
 
-export async function getAdminEngagement(range: AdminRange = "all"): Promise<AdminEngagementData> {
+function classifyShortLinkTarget(path?: string | null): string {
+  const p = (path || "").toLowerCase();
+  if (p.startsWith("/classroom")) return "Classrooms";
+  if (p.startsWith("/games/trivia") && p.includes("league")) return "Trivia Leagues";
+  if (p.startsWith("/games/trivia")) return "Trivia Challenges";
+  if (p.startsWith("/games/mathletics")) return "Quant";
+  if (p.startsWith("/play")) return "Articulate";
+  if (p.startsWith("/podium")) return "The Podium";
+  if (p.startsWith("/note")) return "Vocal Notes";
+  return "Other";
+}
+
+function isSyncRow(userId?: string | null, username?: string | null, dayNumber?: number | null): boolean {
+  if (typeof dayNumber === "number" && dayNumber <= 0) return true;
+  if (username === "__LEAGUE_SYNC__") return true;
+  if (typeof userId === "string" && userId.startsWith("__league_sync_")) return true;
+  return false;
+}
+
+export async function getAdminEngagement(
+  range: AdminRange = "all",
+  preloadedUsers?: AdminUserItem[]
+): Promise<AdminEngagementData> {
   const nowMs = Date.now();
   const dayMs = 24 * 3600 * 1000;
+  const todayDateStr = new Date(nowMs).toISOString().slice(0, 10);
   const windowDays = range === "7d" ? 7 : range === "30d" ? 30 : null;
   const currentStartMs = windowDays ? nowMs - windowDays * dayMs : 0;
   const prevStartMs = windowDays ? nowMs - windowDays * 2 * dayMs : null;
@@ -215,12 +340,34 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
     mathScores,
     articulateMatches,
     articulateRooms,
+    dedicatedClassrooms,
+    dedicatedClassroomSubs,
+    friendStreaks,
+    pushSubscriptions,
+    shortLinks,
+    triviaLeagues,
+    quantLeagues,
   ] = await Promise.all([
     getArticulateStats(),
-    fetchAllRows<RawProfileRow>(
-      "user_profiles",
-      "id, username, email, avatar, xp, streak, is_banned, is_deactivated, created_at, updated_at"
-    ),
+    preloadedUsers
+      ? Promise.resolve<RawProfileRow[]>(
+          preloadedUsers.map((u) => ({
+            id: u.id,
+            username: u.username,
+            email: u.email ?? null,
+            avatar: u.avatar,
+            xp: u.xp,
+            streak: { current: u.streakCurrent, longest: u.streakLongest },
+            is_banned: u.isBanned,
+            is_deactivated: u.isDeactivated,
+            created_at: u.createdAt,
+            updated_at: u.lastActiveIso ?? u.createdAt,
+          }))
+        )
+      : fetchAllRows<RawProfileRow>(
+          "user_profiles",
+          "id, username, email, avatar, xp, streak, is_banned, is_deactivated, created_at, updated_at"
+        ),
     fetchAllRows<RawSprintRow>(
       "completed_sessions",
       "user_id, category, research_minutes, speaking_seconds, xp_earned, created_at"
@@ -231,11 +378,11 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
     ),
     fetchAllRows<RawLeagueScoreRow>(
       "league_scores",
-      "user_id, username, avatar, score, total_questions, points, duration_seconds, created_at"
+      "league_code, user_id, username, avatar, day_number, score, total_questions, points, duration_seconds, question_results, created_at"
     ),
     fetchAllRows<RawMathScoreRow>(
       "mathletics_scores",
-      "user_id, username, avatar, score, total_questions, points, agility_score, duration_seconds, created_at"
+      "user_id, username, avatar, day_number, score, total_questions, points, agility_score, duration_seconds, created_at"
     ),
     fetchAllRows<RawArticulateMatchRow>(
       "articulate_matches",
@@ -245,6 +392,22 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
       "articulate_rooms",
       "room_code, host_id, host_name, status, settings, teams, current_turn, active_players, created_at, updated_at"
     ),
+    fetchAllRows<RawClassroomRow>("classrooms", "code, status, members, created_at"),
+    fetchAllRows<RawClassroomSubmissionRow>(
+      "classroom_submissions",
+      "classroom_code, slot_number, user_id, username, avatar, category, duration_seconds, submitted_at"
+    ),
+    fetchAllRows<RawFriendStreakRow>(
+      "friend_streaks",
+      "status, current_streak, longest_streak, user_a_last_nudged_at, user_b_last_nudged_at"
+    ),
+    fetchAllRows<RawPushSubscriptionRow>(
+      "push_subscriptions",
+      "enabled, paused_at, consecutive_ignored, last_sent_at, last_daily_sent_at, last_risk_sent_at"
+    ),
+    fetchAllRows<RawShortLinkRow>("short_links", "target_path, created_at"),
+    fetchAllRows<RawLeagueMetaRow>("friendship_leagues", "code, end_date, daily_seed_map"),
+    fetchAllRows<RawLeagueMetaRow>("mathletics_leagues", "code, end_date"),
   ]);
 
   // ─── Scholar Identity Resolution ───────────────────────────────────────────
@@ -296,8 +459,8 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
       streakLongest: 0,
       totalHours: 0,
       totalSessions: 0,
-      hoursByGame: { sprint: 0, trivia: 0, mathletics: 0, articulate: 0 },
-      sessionsByGame: { sprint: 0, trivia: 0, mathletics: 0, articulate: 0 },
+      hoursByGame: { sprint: 0, trivia: 0, mathletics: 0, articulate: 0, classroom: 0 },
+      sessionsByGame: { sprint: 0, trivia: 0, mathletics: 0, articulate: 0, classroom: 0 },
       triviaAccuracyPct: null,
       triviaPoints: 0,
       mathleticsPoints: 0,
@@ -353,7 +516,7 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
       label,
       totalHours: 0,
       sessions: 0,
-      byGame: { articulate: 0, trivia: 0, mathletics: 0, sprint: 0 },
+      byGame: { articulate: 0, trivia: 0, mathletics: 0, sprint: 0, classroom: 0 },
     });
   }
 
@@ -368,11 +531,12 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
     players: Set<string>;
   };
 
-  const buckets: Record<"articulate" | "trivia" | "mathletics" | "sprint", Bucket> = {
+  const buckets: Record<AdminGameKey, Bucket> = {
     articulate: { playerSec: 0, gameSec: 0, prevPlayerSec: 0, sessions: 0, prevSessions: 0, exactSessions: 0, players: new Set() },
     trivia: { playerSec: 0, gameSec: 0, prevPlayerSec: 0, sessions: 0, prevSessions: 0, exactSessions: 0, players: new Set() },
     mathletics: { playerSec: 0, gameSec: 0, prevPlayerSec: 0, sessions: 0, prevSessions: 0, exactSessions: 0, players: new Set() },
     sprint: { playerSec: 0, gameSec: 0, prevPlayerSec: 0, sessions: 0, prevSessions: 0, exactSessions: 0, players: new Set() },
+    classroom: { playerSec: 0, gameSec: 0, prevPlayerSec: 0, sessions: 0, prevSessions: 0, exactSessions: 0, players: new Set() },
   };
 
   const activePlayersInRange = new Set<string>();
@@ -381,7 +545,7 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
   const categoryMap = new Map<string, { sessions: number; seconds: number }>();
 
   const recordEvent = (
-    game: "articulate" | "trivia" | "mathletics" | "sprint",
+    game: AdminGameKey,
     whenIso: string | null | undefined,
     gameSec: number,
     playerSec: number,
@@ -453,8 +617,30 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
     }
   }
 
-  // 2. Trivia League Rounds (exact duration_seconds)
+  // 2. Trivia League Rounds (exact duration_seconds; exclude sync & classroom fallback rows)
+  const fallbackClassroomSubs: RawClassroomSubmissionRow[] = [];
   for (const ls of leagueScores) {
+    const qr = ls.question_results;
+    const embedded = (Array.isArray(qr) ? qr[0] : qr) as Record<string, unknown> | undefined;
+    if (embedded && typeof embedded === "object") {
+      if (embedded._kind === "classroom_state") continue;
+      if (embedded._kind === "classroom_submission") {
+        fallbackClassroomSubs.push({
+          classroom_code: String(ls.league_code || embedded.classroomCode || ""),
+          slot_number: Number(embedded.slotNumber) || Math.abs(Number(ls.day_number)) || 1,
+          user_id: String(embedded.userId || ls.user_id || ""),
+          username: String(embedded.username || ls.username || "Scholar"),
+          avatar: typeof embedded.avatar === "string" ? embedded.avatar : ls.avatar,
+          category: typeof embedded.category === "string" ? embedded.category : undefined,
+          duration_seconds: Number(embedded.durationSeconds || ls.duration_seconds) || 0,
+          submitted_at: typeof embedded.submittedAt === "string" ? embedded.submittedAt : ls.created_at,
+        });
+        continue;
+      }
+    }
+
+    if (isSyncRow(ls.user_id, ls.username, ls.day_number)) continue;
+
     const totalQ = Math.max(1, Number(ls.total_questions) || 5);
     const hasExact = typeof ls.duration_seconds === "number" && ls.duration_seconds > 0;
     const sec = hasExact ? Math.min(1800, Math.max(5, Number(ls.duration_seconds))) : totalQ * 18;
@@ -501,8 +687,9 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
     }
   }
 
-  // 4. Mathletics Rounds (exact duration_seconds)
+  // 4. Mathletics / Quant Rounds (exact duration_seconds; exclude sync rows)
   for (const ms of mathScores) {
+    if (isSyncRow(ms.user_id, ms.username, ms.day_number)) continue;
     const totalQ = Math.max(1, Number(ms.total_questions) || 10);
     const hasExact = typeof ms.duration_seconds === "number" && ms.duration_seconds > 0;
     const sec = hasExact ? Math.min(1800, Math.max(5, Number(ms.duration_seconds))) : totalQ * 15;
@@ -661,9 +848,196 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
     recordEvent("articulate", whenIso, seconds, seconds * pCount, hasMatch, pKeys);
   }
 
+  // 6. Speak-to-Unlock Classrooms (dedicated table + deduplicated fallback submissions)
+  const seenClassroomSubKeys = new Set<string>();
+  const allClassroomSubs: RawClassroomSubmissionRow[] = [];
+  for (const sub of [...dedicatedClassroomSubs, ...fallbackClassroomSubs]) {
+    const key = `${(sub.classroom_code || "").toUpperCase()}|${sub.slot_number || 0}|${sub.user_id || sub.username || ""}`;
+    if (seenClassroomSubKeys.has(key)) continue;
+    seenClassroomSubKeys.add(key);
+    allClassroomSubs.push(sub);
+  }
+
+  const classroomSpeakerSet = new Set<string>();
+  let classroomTakesInRange = 0;
+  for (const sub of allClassroomSubs) {
+    const hasExact = typeof sub.duration_seconds === "number" && sub.duration_seconds > 0;
+    const sec = hasExact ? Math.min(1800, Math.max(10, Number(sub.duration_seconds))) : 90;
+    const ts = sub.submitted_at ? new Date(sub.submitted_at).getTime() : nowMs;
+    const inRange = !Number.isFinite(ts) || ts >= currentStartMs;
+
+    const scholar = ensureScholar(sub.user_id, sub.username, sub.avatar);
+    const pKey = scholar?.id || sub.user_id || normalizeName(sub.username) || "";
+    if (pKey) classroomSpeakerSet.add(pKey);
+    if (inRange) classroomTakesInRange += 1;
+    recordEvent("classroom", sub.submitted_at, sec, sec, hasExact, pKey ? [pKey] : []);
+
+    if (scholar && inRange) {
+      scholar.hoursByGame.classroom += sec / 3600;
+      scholar.totalHours += sec / 3600;
+      scholar.sessionsByGame.classroom += 1;
+      scholar.totalSessions += 1;
+      bumpLastActive(scholar, sub.submitted_at);
+    }
+
+    if (sub.category && inRange) {
+      const cat = sub.category.trim();
+      const prev = categoryMap.get(cat) || { sessions: 0, seconds: 0 };
+      prev.sessions += 1;
+      prev.seconds += sec;
+      categoryMap.set(cat, prev);
+    }
+  }
+
+  // ─── Platform Health & Social Retention Summaries ─────────────────────────
+  const classroomCodeMap = new Map<string, { active: boolean; isPublic: boolean }>();
+  for (const c of dedicatedClassrooms) {
+    const code = (c.code || "").toUpperCase();
+    if (!code) continue;
+    const members = Array.isArray(c.members) ? (c.members as Array<Record<string, unknown>>) : [];
+    const isPublic = members.some((m) => Boolean(m?.classroomPublic));
+    classroomCodeMap.set(code, { active: c.status !== "completed", isPublic });
+  }
+  let activeTriviaLeagues = 0;
+  for (const tl of triviaLeagues) {
+    const seedMap = tl.daily_seed_map;
+    if (seedMap && seedMap._kind === "classroom" && seedMap._classroom) {
+      const code = (tl.code || "").toUpperCase();
+      if (code && !classroomCodeMap.has(code)) {
+        const cObj = seedMap._classroom as Record<string, unknown>;
+        classroomCodeMap.set(code, {
+          active: cObj.status !== "completed",
+          isPublic: Boolean(cObj.isPublic),
+        });
+      }
+      continue;
+    }
+    if (tl.end_date && tl.end_date >= todayDateStr) {
+      activeTriviaLeagues += 1;
+    }
+  }
+  const activeQuantLeagues = quantLeagues.filter(
+    (ql) => ql.end_date && ql.end_date >= todayDateStr
+  ).length;
+  const activeArticulateRooms = articulateRooms.filter((r) => {
+    if (r.status === "game_over") return false;
+    const updated = r.updated_at ? new Date(r.updated_at).getTime() : 0;
+    return Number.isFinite(updated) && updated >= todayMidnightMs;
+  }).length;
+
+  let activeClassrooms = 0;
+  let publicClassrooms = 0;
+  for (const info of classroomCodeMap.values()) {
+    if (info.active) activeClassrooms += 1;
+    if (info.isPublic) publicClassrooms += 1;
+  }
+
+  // Friend Streaks summary
+  let fsActive = 0;
+  let fsPending = 0;
+  let fsCompleted = 0;
+  let fsLongestActive = 0;
+  let fsLongestEver = 0;
+  let fsNudgedToday = 0;
+  for (const fs of friendStreaks) {
+    if (fs.status === "active") {
+      fsActive += 1;
+      fsLongestActive = Math.max(fsLongestActive, Number(fs.current_streak) || 0);
+    } else if (fs.status === "pending") {
+      fsPending += 1;
+    } else if (fs.status === "completed") {
+      fsCompleted += 1;
+    }
+    fsLongestEver = Math.max(fsLongestEver, Number(fs.longest_streak) || 0);
+    const nudgeA = fs.user_a_last_nudged_at ? new Date(fs.user_a_last_nudged_at).getTime() : 0;
+    const nudgeB = fs.user_b_last_nudged_at ? new Date(fs.user_b_last_nudged_at).getTime() : 0;
+    if (nudgeA >= todayMidnightMs || nudgeB >= todayMidnightMs) {
+      fsNudgedToday += 1;
+    }
+  }
+
+  // Push & Cron Health summary
+  let pushActive = 0;
+  let pushPaused = 0;
+  let pushHighIgnore = 0;
+  let pushSentLast24h = 0;
+  let pushLastSentMs = 0;
+  for (const ps of pushSubscriptions) {
+    const isEnabled = ps.enabled !== false;
+    const isPaused = Boolean(ps.paused_at);
+    if (isEnabled && !isPaused) pushActive += 1;
+    else pushPaused += 1;
+    if ((Number(ps.consecutive_ignored) || 0) >= 3) pushHighIgnore += 1;
+
+    const latestForRow = Math.max(
+      ps.last_sent_at ? new Date(ps.last_sent_at).getTime() : 0,
+      ps.last_daily_sent_at ? new Date(ps.last_daily_sent_at).getTime() : 0,
+      ps.last_risk_sent_at ? new Date(ps.last_risk_sent_at).getTime() : 0
+    );
+    if (Number.isFinite(latestForRow) && latestForRow > 0) {
+      if (latestForRow >= todayMidnightMs) pushSentLast24h += 1;
+      if (latestForRow > pushLastSentMs) pushLastSentMs = latestForRow;
+    }
+  }
+
+  // Short Links summary
+  let shortLinksInRange = 0;
+  const shortLinkTargets = new Map<string, number>();
+  for (const sl of shortLinks) {
+    const ts = sl.created_at ? new Date(sl.created_at).getTime() : nowMs;
+    if (!Number.isFinite(ts) || ts >= currentStartMs) {
+      shortLinksInRange += 1;
+    }
+    const label = classifyShortLinkTarget(sl.target_path);
+    shortLinkTargets.set(label, (shortLinkTargets.get(label) || 0) + 1);
+  }
+  const shortLinksByTarget = Array.from(shortLinkTargets.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  const platformHealth: PlatformHealthSummary = {
+    classrooms: {
+      total: classroomCodeMap.size,
+      active: activeClassrooms,
+      publicCount: publicClassrooms,
+      submissions: allClassroomSubs.length,
+      uniqueSpeakers: classroomSpeakerSet.size,
+      takesInRange: classroomTakesInRange,
+    },
+    friendStreaks: {
+      total: friendStreaks.length,
+      active: fsActive,
+      pending: fsPending,
+      completed: fsCompleted,
+      longestActive: fsLongestActive,
+      longestEver: fsLongestEver,
+      nudgedToday: fsNudgedToday,
+    },
+    push: {
+      totalDevices: pushSubscriptions.length,
+      activeDevices: pushActive,
+      pausedDevices: pushPaused,
+      highIgnoreDevices: pushHighIgnore,
+      sentLast24h: pushSentLast24h,
+      lastSentIso: pushLastSentMs > 0 ? new Date(pushLastSentMs).toISOString() : null,
+      holdoutEnabled: process.env.FEY_REMINDER_HOLDOUT_ENABLED === "1",
+    },
+    shortLinks: {
+      total: shortLinks.length,
+      inRange: shortLinksInRange,
+      byTarget: shortLinksByTarget,
+    },
+    liveGames: {
+      activeTriviaLeagues,
+      activeQuantLeagues,
+      activeArticulateRooms,
+    },
+  };
+
   // ─── Build Per-Game Summaries ──────────────────────────────────────────────
   const buildSummary = (
-    key: "articulate" | "trivia" | "mathletics" | "sprint",
+    key: AdminGameKey,
     label: string,
     note?: string
   ): GameEngagementSummary => {
@@ -700,6 +1074,11 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
     ),
     buildSummary("mathletics", "Quant", "Timed mental math duels and marathons."),
     buildSummary(
+      "classroom",
+      "Classrooms",
+      "Speak-to-Unlock voice takes submitted in study circles."
+    ),
+    buildSummary(
       "sprint",
       "Feynman Vocal Sprints",
       "Deep reading + 90-second vocal synthesis sessions."
@@ -710,26 +1089,31 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
     buckets.articulate.playerSec +
     buckets.trivia.playerSec +
     buckets.mathletics.playerSec +
+    buckets.classroom.playerSec +
     buckets.sprint.playerSec;
   const totalGameSec =
     buckets.articulate.gameSec +
     buckets.trivia.gameSec +
     buckets.mathletics.gameSec +
+    buckets.classroom.gameSec +
     buckets.sprint.gameSec;
   const prevTotalPlayerSec =
     buckets.articulate.prevPlayerSec +
     buckets.trivia.prevPlayerSec +
     buckets.mathletics.prevPlayerSec +
+    buckets.classroom.prevPlayerSec +
     buckets.sprint.prevPlayerSec;
   const totalSessions =
     buckets.articulate.sessions +
     buckets.trivia.sessions +
     buckets.mathletics.sessions +
+    buckets.classroom.sessions +
     buckets.sprint.sessions;
   const prevTotalSessions =
     buckets.articulate.prevSessions +
     buckets.trivia.prevSessions +
     buckets.mathletics.prevSessions +
+    buckets.classroom.prevSessions +
     buckets.sprint.prevSessions;
 
   const playerHours = round1(totalPlayerSec / 3600);
@@ -759,6 +1143,7 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
           trivia: round1(s.hoursByGame.trivia),
           mathletics: round1(s.hoursByGame.mathletics),
           articulate: round1(s.hoursByGame.articulate),
+          classroom: round1(s.hoursByGame.classroom),
         },
         sessionsByGame: s.sessionsByGame,
         triviaAccuracyPct: accuracy,
@@ -769,6 +1154,20 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
     })
     .filter((s) => s.totalSessions > 0 || s.xp > 0 || s.isRegistered)
     .sort((a, b) => b.totalHours - a.totalHours || b.xp - a.xp);
+
+  const scholarStatsById: Record<string, ScholarActivityBrief> = {};
+  for (const s of topScholars) {
+    const brief: ScholarActivityBrief = {
+      totalHours: s.totalHours,
+      totalSessions: s.totalSessions,
+      lastActiveIso: s.lastActiveIso,
+    };
+    scholarStatsById[s.id] = brief;
+    const norm = normalizeName(s.username);
+    if (norm && !scholarStatsById[`name:${norm}`]) {
+      scholarStatsById[`name:${norm}`] = brief;
+    }
+  }
 
   const topCategories: CategoryBreakdownItem[] = Array.from(categoryMap.entries())
     .map(([category, v]) => ({
@@ -798,6 +1197,8 @@ export async function getAdminEngagement(range: AdminRange = "all"): Promise<Adm
     articulateMilestone,
     dailyTrend: Array.from(dailyMap.values()),
     topScholars: topScholars.slice(0, 30),
+    scholarStatsById,
     topCategories,
+    platformHealth,
   };
 }

@@ -24,6 +24,7 @@ import {
   Globe,
   Radio,
   RotateCcw,
+  Eye,
   EyeOff,
   Gamepad2,
   Swords,
@@ -54,6 +55,7 @@ export default function AdminPage() {
   const [authChecking, setAuthChecking] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [passcode, setPasscode] = useState("");
+  const [showPasscode, setShowPasscode] = useState(false);
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState("");
 
@@ -112,12 +114,9 @@ export default function AdminPage() {
     let cancelled = false;
     Promise.all([
       fetch(`/api/admin/overview?range=${range}`, { cache: "no-store" }),
-      fetch("/api/feedback", { cache: "no-store" }),
-      fetch("/api/safety/report", { cache: "no-store" }),
-      fetch("/api/admin/users", { cache: "no-store" }),
       fetchFeatureFlags(),
     ])
-      .then(async ([overviewRes, feedbackRes, safetyRes, usersRes]) => {
+      .then(async ([overviewRes]) => {
         if (cancelled) return;
         if (overviewRes.status === 401) {
           setIsAuthenticated(false);
@@ -125,19 +124,15 @@ export default function AdminPage() {
         }
         if (overviewRes.ok) {
           const o = await overviewRes.json();
-          if (!cancelled && o.success) setOverviewData(o.data);
-        }
-        if (feedbackRes.ok) {
-          const f = await feedbackRes.json();
-          if (!cancelled && f.success) setFeedbackList(f.items);
-        }
-        if (safetyRes.ok) {
-          const s = await safetyRes.json();
-          if (!cancelled && s.success) setIncidentList(s.incidents);
-        }
-        if (usersRes.ok) {
-          const u = await usersRes.json();
-          if (!cancelled && u.success) setUserList(u.users);
+          if (!cancelled && o.success && o.data) {
+            setOverviewData(o.data);
+            if (Array.isArray(o.data.feedbackList)) setFeedbackList(o.data.feedbackList);
+            if (Array.isArray(o.data.incidentList)) setIncidentList(o.data.incidentList);
+            if (Array.isArray(o.data.userList)) setUserList(o.data.userList);
+            if (typeof o.data.contests?.pending === "number") {
+              setPendingContests(o.data.contests.pending);
+            }
+          }
         }
       })
       .catch((err) => {
@@ -167,6 +162,7 @@ export default function AdminPage() {
       if (res.ok && data.authenticated) {
         setIsAuthenticated(true);
         setPasscode("");
+        setShowPasscode(false);
       } else {
         setAuthError(data.error || "Invalid administrative passcode.");
       }
@@ -326,19 +322,31 @@ export default function AdminPage() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <input
-                type="password"
-                placeholder="Enter admin passcode"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                className="w-full text-center text-sm font-mono tracking-widest rounded-xl p-3 border focus:outline-none focus:ring-1 focus:ring-[var(--olive)]"
-                style={{
-                  background: "var(--bg-input)",
-                  borderColor: "var(--border-dim)",
-                  color: "var(--text)",
-                }}
-                autoFocus
-              />
+              <div className="relative">
+                <input
+                  type={showPasscode ? "text" : "password"}
+                  placeholder="Enter admin passcode"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  className="w-full text-center text-sm font-mono tracking-widest rounded-xl py-3 px-10 border focus:outline-none focus:ring-1 focus:ring-[var(--olive)]"
+                  style={{
+                    background: "var(--bg-input)",
+                    borderColor: "var(--border-dim)",
+                    color: "var(--text)",
+                  }}
+                  autoComplete="current-password"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPasscode((prev) => !prev)}
+                  aria-label={showPasscode ? "Hide passcode" : "Show passcode"}
+                  aria-pressed={showPasscode}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[var(--text-mute)] hover:text-[var(--text)] hover:bg-[var(--bg-card)] transition-colors cursor-pointer"
+                >
+                  {showPasscode ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
               {authError && (
                 <p className="text-[11px] font-mono mt-1.5" style={{ color: "var(--red)" }}>
                   {authError}
@@ -369,6 +377,8 @@ export default function AdminPage() {
   }
 
   const pendingIncidentsCount = incidentList.filter((i) => i.status === "pending").length;
+  const activeFeatureCount = FEATURE_DEFINITIONS.filter((def) => features?.[def.key] ?? true).length;
+  const hiddenFeatureCount = FEATURE_DEFINITIONS.length - activeFeatureCount;
 
   return (
     <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text)] pb-16">
@@ -521,12 +531,12 @@ export default function AdminPage() {
             <span
               className="px-1.5 py-0.2 rounded-full text-[10px] font-bold"
               style={
-                features?.enablePassThePhone === false
+                hiddenFeatureCount > 0
                   ? { background: "rgba(166, 124, 30, 0.2)", color: "var(--gold)" }
                   : { background: "var(--bg-input)", color: "var(--text-dim)" }
               }
             >
-              {features?.enablePassThePhone === false ? "Local: OFF" : "Live"}
+              {hiddenFeatureCount > 0 ? `${hiddenFeatureCount} Hidden` : "All Live"}
             </span>
           </button>
 
@@ -936,6 +946,7 @@ export default function AdminPage() {
           <AdminScholarsTab
             users={userList}
             topScholars={overviewData?.engagement?.topScholars || []}
+            scholarStatsById={overviewData?.engagement?.scholarStatsById}
             onModerate={handleModerateUser}
             onRequestBan={(u) => {
               setSelectedUserToBan(u);
@@ -951,34 +962,31 @@ export default function AdminPage() {
               <div
                 className="surface border rounded-2xl p-5"
                 style={{
-                  borderColor:
-                    features?.enablePassThePhone === false ? "var(--terra)" : "var(--border-dim)",
+                  borderColor: hiddenFeatureCount > 0 ? "var(--gold)" : "var(--border-dim)",
                 }}
               >
                 <div
                   className="flex items-center justify-between text-xs font-mono uppercase mb-2"
                   style={{ color: "var(--text-mute)" }}
                 >
-                  <span>Pass-the-Phone (Local Articulate)</span>
-                  <Smartphone
+                  <span>Platform Status</span>
+                  <Globe
                     size={14}
-                    className={
-                      features?.enablePassThePhone ? "text-[var(--olive)]" : "text-[var(--terra)]"
-                    }
+                    style={{ color: hiddenFeatureCount > 0 ? "var(--gold)" : "var(--olive)" }}
                   />
                 </div>
                 <div
                   className="font-mono text-2xl font-bold flex items-center gap-2"
                   style={{
-                    color: features?.enablePassThePhone ? "var(--olive)" : "var(--terra)",
+                    color: hiddenFeatureCount > 0 ? "var(--gold)" : "var(--olive)",
                   }}
                 >
-                  {features?.enablePassThePhone ? "ACTIVE" : "HIDDEN"}
+                  {hiddenFeatureCount === 0 ? "ALL LIVE" : `${hiddenFeatureCount} HIDDEN`}
                 </div>
                 <div className="text-xs mt-1" style={{ color: "var(--text-dim)" }}>
-                  {features?.enablePassThePhone
-                    ? "Visible on /play alongside Online Room"
-                    : "Hidden on /play (Online Rooms only)"}
+                  {hiddenFeatureCount === 0
+                    ? "Every game and module is visible to scholars"
+                    : `${hiddenFeatureCount} switch(es) currently turned off`}
                 </div>
               </div>
 
@@ -991,11 +999,10 @@ export default function AdminPage() {
                   <Sliders size={14} className="text-[var(--olive)]" />
                 </div>
                 <div className="font-mono text-2xl font-bold" style={{ color: "var(--olive)" }}>
-                  {Object.values(features || {}).filter(Boolean).length} / {FEATURE_DEFINITIONS.length}
+                  {activeFeatureCount} / {FEATURE_DEFINITIONS.length}
                 </div>
                 <div className="text-xs mt-1" style={{ color: "var(--text-dim)" }}>
-                  {FEATURE_DEFINITIONS.length - Object.values(features || {}).filter(Boolean).length}{" "}
-                  module(s) currently hidden
+                  {hiddenFeatureCount} module(s) currently hidden
                 </div>
               </div>
 

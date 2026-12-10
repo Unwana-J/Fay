@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  BookOpen,
   Crown,
   Flame,
   Gamepad2,
@@ -40,6 +41,7 @@ function gameIcon(game: GameEngagementSummary["game"]) {
   if (game === "articulate") return <Users size={15} />;
   if (game === "trivia") return <Gamepad2 size={15} />;
   if (game === "mathletics") return <Swords size={15} />;
+  if (game === "classroom") return <BookOpen size={15} />;
   return <Mic size={15} />;
 }
 
@@ -98,7 +100,7 @@ export default function GamesEngagementPanel({
           <div>
             <h3 className="font-serif text-base font-bold">Hours Played by Game</h3>
             <p className="text-xs" style={{ color: "var(--text-dim)" }}>
-              Breakdown across Articulate, Trivia, Quant, and Feynman Sprints for the selected period.
+              Breakdown across Articulate, Trivia, Quant, Classrooms, and Feynman Sprints for the selected period.
             </p>
           </div>
           <span className="text-[11px] font-mono" style={{ color: "var(--text-mute)" }}>
@@ -107,7 +109,7 @@ export default function GamesEngagementPanel({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {engagement.games.map((g) => {
             const sharePct =
               engagement.totals.playerHours > 0
@@ -319,7 +321,7 @@ export default function GamesEngagementPanel({
               <h3 className="font-serif text-base font-bold">Top Scholars</h3>
             </div>
             <p className="text-xs mt-0.5" style={{ color: "var(--text-dim)" }}>
-              Cross-game scholar rankings combining Sprints, Trivia, Quant, and Articulate.
+              Cross-game scholar rankings combining Sprints, Classrooms, Trivia, Quant, and Articulate.
             </p>
           </div>
 
@@ -385,7 +387,7 @@ export default function GamesEngagementPanel({
                   <th className="py-3 px-4">Scholar</th>
                   <th className="py-3 px-4">Hours Played</th>
                   <th className="py-3 px-4">Activity Breakdown</th>
-                  <th className="py-3 px-4">Trivia / Math</th>
+                  <th className="py-3 px-4">Trivia / Quant</th>
                   <th className="py-3 px-4">XP & Streak</th>
                   <th className="py-3 px-4 text-right">Last Active</th>
                 </tr>
@@ -470,7 +472,15 @@ export default function GamesEngagementPanel({
                             className="px-2 py-0.5 rounded border"
                             style={{ borderColor: "var(--border-dim)" }}
                           >
-                            Math: {s.sessionsByGame.mathletics} ({fmtHours(s.hoursByGame.mathletics)}h)
+                            Quant: {s.sessionsByGame.mathletics} ({fmtHours(s.hoursByGame.mathletics)}h)
+                          </span>
+                        )}
+                        {s.sessionsByGame.classroom > 0 && (
+                          <span
+                            className="px-2 py-0.5 rounded border"
+                            style={{ borderColor: "var(--border-dim)" }}
+                          >
+                            Classrooms: {s.sessionsByGame.classroom} ({fmtHours(s.hoursByGame.classroom)}h)
                           </span>
                         )}
                         {s.sessionsByGame.sprint > 0 && (

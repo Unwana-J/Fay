@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import ArticulateMilestoneCard from "@/components/admin/ArticulateMilestoneCard";
 import GamesEngagementPanel from "@/components/admin/GamesEngagementPanel";
+import PlatformHealthPanel from "@/components/admin/PlatformHealthPanel";
 import type { FeedbackItem, IncidentReportItem, AdminUserItem } from "@/lib/admin-data";
 import type { AdminEngagementData, AdminRange } from "@/lib/admin-engagement";
 
@@ -42,6 +43,13 @@ export interface OverviewApiPayload {
     registered: number;
     guest: number;
   };
+  contests?: {
+    total: number;
+    pending: number;
+  };
+  feedbackList?: FeedbackItem[];
+  incidentList?: IncidentReportItem[];
+  userList?: AdminUserItem[];
   engagement: AdminEngagementData;
   posthog: {
     configured: boolean;
@@ -315,6 +323,9 @@ export default function AdminOverviewTab({
           </div>
         </div>
       </div>
+
+      {/* ── Social, Retention & System Health ── */}
+      <PlatformHealthPanel health={engagement?.platformHealth} />
 
       {/* ── Articulate All-Time Milestone Card ── */}
       <ArticulateMilestoneCard initialStats={engagement?.articulateMilestone} />

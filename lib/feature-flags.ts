@@ -7,7 +7,7 @@ export interface FeatureFlags {
   enablePodium: boolean; // The Podium slide deck game on /podium
   enableTrivia: boolean; // Naija Trivia Arcade on /games/trivia
   enableMathletics: boolean; // Mathletics Mental Arena on /games/mathletics
-  enableCommunitySalons: boolean; // Community Audio Salons on /community
+  enableCommunitySalons: boolean; // Speak-to-Unlock Classrooms on /classroom
 
   // Game Sub-Menus & Modes (Revamp / Temporary Maintenance Controls)
   enableTriviaChallenges: boolean; // 1v1 Head-to-Head Challenges in Trivia
@@ -103,7 +103,7 @@ export const FEATURE_DEFINITIONS: FeatureDefinition[] = [
     category: "Game Sub-Menus & Modes",
     description: "Multi-day tournament leagues where groups of friends compete on identical daily question seeds.",
     route: "/games/trivia (Leagues Tab)",
-    userImpact: "When disabled, hides the '🏆 Leagues' menu tab and locks league lobby creation during maintenance.",
+    userImpact: "When disabled, hides the Leagues menu tab and locks league lobby creation during maintenance.",
     iconName: "trophy",
   },
   {
@@ -117,17 +117,17 @@ export const FEATURE_DEFINITIONS: FeatureDefinition[] = [
   },
   {
     key: "enableCommunitySalons",
-    name: "Community Audio Salons",
+    name: "Speak-to-Unlock Classrooms",
     category: "Community",
-    description: "Peer vocal articulation rooms and shared public voice dispatches.",
-    route: "/community",
-    userImpact: "Controls access to community vocal deliberation rooms.",
+    description: "Small-circle study classrooms where scholars record 90-second vocal takes to unlock peer perspectives.",
+    route: "/classroom",
+    userImpact: "Controls access to Classrooms, public topic primers, and peer audio circles.",
     iconName: "radio",
   },
 ];
 
 // In-memory runtime cache for server-side persistence across requests
-let globalFlagsCache: FeatureFlags = { ...DEFAULT_FEATURE_FLAGS };
+const globalFlagsCache: FeatureFlags = { ...DEFAULT_FEATURE_FLAGS };
 let hasInitializedFromDb = false;
 
 /**
@@ -143,7 +143,7 @@ export async function getFeatureFlags(): Promise<FeatureFlags> {
       if (!error && data && data.length > 0) {
         data.forEach((row: { key: string; enabled: boolean }) => {
           if (row.key in globalFlagsCache) {
-            (globalFlagsCache as any)[row.key] = Boolean(row.enabled);
+            globalFlagsCache[row.key as keyof FeatureFlags] = Boolean(row.enabled);
           }
         });
         hasInitializedFromDb = true;
@@ -193,7 +193,7 @@ export async function updateMultipleFeatureFlags(
 ): Promise<FeatureFlags> {
   Object.entries(updates).forEach(([key, val]) => {
     if (key in globalFlagsCache && typeof val === "boolean") {
-      (globalFlagsCache as any)[key] = val;
+      globalFlagsCache[key as keyof FeatureFlags] = val;
     }
   });
 

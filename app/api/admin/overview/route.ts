@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAllFeedback, getAllIncidents, getAllUsers } from "@/lib/admin-data";
 import { getAdminEngagement, type AdminRange } from "@/lib/admin-engagement";
+import { listContests } from "@/lib/trivia-contests";
 import { isAdminAuthorized } from "@/lib/admin-auth";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
@@ -16,12 +17,14 @@ export async function GET(req: NextRequest) {
     const range: AdminRange =
       rangeParam === "7d" || rangeParam === "30d" ? rangeParam : "all";
 
-    const [feedback, incidents, users, engagement] = await Promise.all([
+    const [feedback, incidents, users, contests] = await Promise.all([
       getAllFeedback(),
       getAllIncidents(),
       getAllUsers(),
-      getAdminEngagement(range),
+      listContests().catch(() => []),
     ]);
+    const engagement = await getAdminEngagement(range, users);
+    const pendingContests = contests.filter((c) => c.status === "pending").length;
 
     // Rating distribution
     const ratingCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -87,6 +90,13 @@ export async function GET(req: NextRequest) {
           registered: registeredUsers,
           guest: guestUsers,
         },
+        contests: {
+          total: contests.length,
+          pending: pendingContests,
+        },
+        feedbackList: feedback,
+        incidentList: incidents,
+        userList: users,
         engagement,
         posthog: {
           configured: posthogConfigured,
