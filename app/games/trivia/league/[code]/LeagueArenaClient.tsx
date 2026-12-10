@@ -2764,14 +2764,14 @@ export default function LeagueArenaClient({
       <AnimatePresence>
         {selectedParticipantModal && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md overflow-y-auto overscroll-contain"
             onClick={() => setSelectedParticipantModal(null)}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-xl surface border rounded-3xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto"
+              initial={{ opacity: 0, scale: 0.96, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 16 }}
+              className="w-full max-w-xl surface border border-b-0 sm:border-b rounded-t-3xl sm:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 shadow-2xl space-y-5 max-h-[92dvh] sm:max-h-[90dvh] overflow-y-auto overscroll-contain sm:my-auto"
               style={{ borderColor: "var(--border)" }}
               onClick={(e) => e.stopPropagation()}
             >

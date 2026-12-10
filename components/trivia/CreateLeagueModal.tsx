@@ -162,14 +162,15 @@ export default function CreateLeagueModal({ isOpen, onClose }: CreateLeagueModal
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 surface-modal backdrop-blur-md overflow-y-auto overscroll-contain">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 surface-modal backdrop-blur-md overflow-y-auto overscroll-contain">
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 16 }}
+        initial={{ opacity: 0, scale: 0.96, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94, y: 16 }}
-        className="w-full max-w-lg rounded-3xl p-4 sm:p-6 surface-raised shadow-2xl relative border my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh] flex flex-col overflow-hidden"
+        exit={{ opacity: 0, scale: 0.96, y: 20 }}
+        className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 surface-raised shadow-2xl relative border border-b-0 sm:border-b sm:my-auto max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden"
         style={{ borderColor: "var(--border)", background: "var(--bg-card)" }}
       >
+        <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 shrink-0 sm:hidden" aria-hidden="true" />
         <AnimatePresence mode="wait">
           {!createdCode ? (
             <motion.div

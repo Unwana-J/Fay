@@ -1415,7 +1415,7 @@ function PodiumPageInner() {
                                   </span>
                                 </div>
                                 <div
-                                  className="grid grid-cols-4 gap-1 p-1 rounded-xl border bg-[var(--bg-input)] shadow-inner"
+                                  className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl border bg-[var(--bg-input)] shadow-inner"
                                   style={{ borderColor: "var(--border-dim)" }}
                                 >
                                   {[

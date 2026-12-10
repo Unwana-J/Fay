@@ -150,6 +150,9 @@ export default function PlayerIdentityModal({
                 <input
                   type="text"
                   autoFocus={!hasPreviousName}
+                  autoCapitalize="words"
+                  autoCorrect="off"
+                  enterKeyHint="done"
                   placeholder="e.g. Tolu, Kemi, Femi, Chidi"
                   value={name}
                   onChange={(e) => {

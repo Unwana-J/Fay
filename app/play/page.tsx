@@ -266,13 +266,13 @@ export default function PlayPage() {
           {/* Focused Popups / Overlays */}
           <AnimatePresence>
             {!overlayHidden && phase === "handoff" && activeSpeaker && (
-              <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-40">
+              <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-40 overscroll-contain">
                 <motion.div
                   initial={{ scale: 0.9, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.9, opacity: 0 }}
                   transition={{ type: "spring", stiffness: 220, damping: 20 }}
-                  className="w-full max-w-md bg-[var(--bg)] rounded-3xl p-6 border border-[var(--border-dim)] shadow-xl relative overflow-y-auto max-h-[90vh]"
+                  className="w-full max-w-md bg-[var(--bg)] rounded-3xl p-5 sm:p-6 border border-[var(--border-dim)] shadow-xl relative overflow-y-auto overscroll-contain max-h-[90dvh]"
                 >
                   {(() => {
                     const currentTeamScore = activeTeam ? getScore(activeTeam) : 0;
@@ -345,13 +345,13 @@ export default function PlayPage() {
             )}
 
             {!overlayHidden && phase === "results" && (
-              <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-40">
+              <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-40 overscroll-contain">
                 <motion.div
                   initial={{ scale: 0.9, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.9, opacity: 0 }}
                   transition={{ type: "spring", stiffness: 220, damping: 20 }}
-                  className="w-full max-w-3xl bg-[var(--bg)] rounded-[32px] p-6 border border-[var(--border-dim)] shadow-xl relative overflow-hidden max-h-[90vh] overflow-y-auto"
+                  className="w-full max-w-3xl bg-[var(--bg)] rounded-3xl sm:rounded-[32px] p-5 sm:p-6 border border-[var(--border-dim)] shadow-xl relative overflow-y-auto overscroll-contain max-h-[90dvh]"
                 >
                   <RoundResults
                     onNextTurn={handleNextTurn}
@@ -364,13 +364,13 @@ export default function PlayPage() {
             )}
 
             {!overlayHidden && phase === "gameover" && (
-              <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-40">
+              <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-40 overscroll-contain">
                 <motion.div
                   initial={{ scale: 0.9, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.9, opacity: 0 }}
                   transition={{ type: "spring", stiffness: 220, damping: 20 }}
-                  className="w-full max-w-3xl bg-[var(--bg)] rounded-[32px] p-6 border border-[var(--border-dim)] shadow-xl relative overflow-hidden max-h-[90vh] overflow-y-auto"
+                  className="w-full max-w-3xl bg-[var(--bg)] rounded-3xl sm:rounded-[32px] p-5 sm:p-6 border border-[var(--border-dim)] shadow-xl relative overflow-y-auto overscroll-contain max-h-[90dvh]"
                 >
                   <GameOver
                     onRestart={handleRestart}
@@ -387,7 +387,7 @@ export default function PlayPage() {
               initial={{ y: 50, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 50, opacity: 0 }}
-              className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-[var(--bg-card)]/90 backdrop-blur-md border border-[var(--border-dim)] px-6 py-4 rounded-full shadow-lg flex items-center gap-4 z-50 animate-pulse"
+              className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-8 left-1/2 -translate-x-1/2 bg-[var(--bg-card)]/90 backdrop-blur-md border border-[var(--border-dim)] px-5 py-3.5 rounded-full shadow-lg flex items-center gap-4 z-50 animate-pulse max-w-[calc(100vw-2rem)]"
             >
               <span className="text-xs font-space font-bold text-[var(--text)]">Reviewing Board</span>
               <button

@@ -968,7 +968,7 @@ function StageReflection({ session, speakingSeconds, onComplete, onAlwaysSkip, o
 
       <div className="rounded-2xl p-5 mb-6 surface">
         <div className="text-label mb-5">How did you do?</div>
-        <div className="grid grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
           <StarRating label="Confidence" value={ratings.confidence} onChange={(v) => setRatings((r) => ({ ...r, confidence: v }))} />
           <StarRating label="Understanding" value={ratings.understanding} onChange={(v) => setRatings((r) => ({ ...r, understanding: v }))} />
           <StarRating label="Communication" value={ratings.communication} onChange={(v) => setRatings((r) => ({ ...r, communication: v }))} />
@@ -1988,13 +1988,21 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
       }
     }
 
-    const result = completeSession({
-      notes: sessionSnapshot.notes,
-      speakingSeconds: finalSpeakingSeconds,
-      reflection: data.reflection,
-      ratings: data.ratings,
-      audioBase64,
-    });
+    let result: { xpEarned: number; newAchievements: string[] };
+    try {
+      result = completeSession({
+        notes: sessionSnapshot.notes,
+        speakingSeconds: finalSpeakingSeconds,
+        reflection: data.reflection,
+        ratings: data.ratings,
+        audioBase64,
+      });
+    } catch (err) {
+      console.error("Session completion failed:", err);
+      isCompletingRef.current = false;
+      setCompletedSession(null);
+      return;
+    }
 
     // Transition immediately to StageComplete (knowledge check quiz + XP + nudge)
     // before awaiting network upload so the redirect guard never fires mid-publish.

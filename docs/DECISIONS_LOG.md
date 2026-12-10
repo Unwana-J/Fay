@@ -1240,3 +1240,39 @@
   3. **Dashboard Habits & Proof Cards (`app/page.tsx`, `components/notes/ShareNoteModal.tsx`)**: Wired `spinTick` + `spinLand` onto Topic Roulette spins and focus-category switches, `claim` onto Daily Vow XP claims, `stamp` onto Scholar's Seal purchases, and `stamp` onto Proof Card clipboard copy / PNG download.
 - **"Building in Public" Content Takeaway**:
   > *"If your app records live voice clips, never play timer warnings or UI chimes while `MediaRecorder` is active—they'll bleed straight into the user's audio playback. Place studio cues strictly outside the capture window: before `start()` and after `stop()`."*
+
+
+---
+
+## Deep Mobile-Native Ergonomics: Bottom Sheets, Dynamic Viewports, Keyboard Hints & GPU Relief
+
+- **Date / Phase**: 10 Dec 2026 — Phase 2, Mobile-Native Craft & Responsiveness
+- **The Problem / Context**:
+  Even with a solid CSS mobile baseline (`viewport-fit=cover`, `touch-action: manipulation`, gated button `:hover`), real-phone usage still exposed web-app tells: Tiptap's `14px` `contenteditable` triggered iOS Safari auto-zoom, ~26 modals used static `90vh`/`85vh` heights without `overscroll-contain` (burying submit buttons behind software keyboards and chaining scroll), zero inputs declared mobile keyboard hints, the mobile drawer lacked swipe-to-dismiss/`inert`/Escape handling, immersive routes carried a dead `4rem` bottom padding band, several 3–5 column grids crushed on 360px phones, Constellation tooltips were hover-only, and `body::before` painted a full-viewport fixed SVG `feTurbulence` filter on every mobile scroll frame.
+- **User Insight & Guiding Philosophy**:
+  Feeling native on a phone isn't about shrinking desktop layouts—it's about respecting the platform layer: dynamic viewports that respond to the keyboard, thumb-zone bottom sheets, truthful keyboard types, 44px touch targets, tap-accessible inspectors, and zero wasted GPU overdraw on mid-range mobile devices.
+- **Architectural & Product Landing**:
+  1. **CSS, GPU & PWA Baseline (`app/globals.css`, `app/layout.tsx`)**: Extended coarse-pointer `16px` zoom protection to `.tiptap, [contenteditable="true"]`; disabled the full-viewport `body::before` SVG `feTurbulence` noise layer on `(pointer: coarse)` and `prefers-reduced-motion`; defined the missing `.no-scrollbar` / `.scrollbar-none` utilities; added `appleWebApp` standalone metadata in `app/layout.tsx`.
+  2. **Mobile Shell, Drawer & Touch Targets (`components/ui/AppLayout.tsx`, `components/ui/MobileBottomNav.tsx`, `components/ui/Sidebar.tsx`)**: Shared `isImmersiveRoute(pathname)` so `#fey-mobile-scroll` drops bottom-nav padding on full-screen flows; added swipe-left-to-close, `Escape`, and mobile `inert` focus isolation to the drawer; expanded mobile top-bar and drawer close controls to `40–44px` hit areas.
+  3. **Bottom Sheets, `dvh`, `overscroll-contain` & Safe-Area Toasts**: Upgraded 18 creation/share/join/game modals across `components/` and `app/` to mobile bottom sheets (`items-end sm:items-center`, `rounded-t-3xl sm:rounded-*`, `max-h-[92dvh]`, `overscroll-contain`, safe-area bottom padding) and fixed notch/home-indicator collisions on floating toasts in `app/play/room/[code]/page.tsx` and `app/play/page.tsx`.
+  4. **Mobile Keyboard Hints & Narrow-Screen Grids**: Added `inputMode`, `enterKeyHint`, `autoCapitalize`, and `autoCorrect` across join-code, search, email, and username fields; made cramped 3–5 column grids responsive in Solo Sprint star ratings (`app/session/[id]/page.tsx`), Articulate Setup (`app/play/SetupScreen.tsx`), Mathletics duration picker (`MathleticsGameClient.tsx`), Podium image sizing (`app/podium/page.tsx`), and Articulate Guide tabs (`ArticulateGuideModal.tsx`); wired tap-to-inspect (`selected` / `isSelected`) onto all four Constellation node tooltip cards (`app/constellation/page.tsx`).
+- **"Building in Public" Content Takeaway**:
+  > *"Fixing `input { font-size: 16px }` isn't enough if your app uses a rich-text editor—iOS Safari auto-zooms `contenteditable` under 16px too. And if your modal still uses `max-h-[90vh]` instead of `dvh`, the software keyboard will silently swallow your submit button."*
+
+
+---
+
+## IndexedDB Audio Vault & Quota-Safe Store Persistence (Fixing Solo Sprint `QuotaExceededError`)
+
+- **Date / Phase**: 10 Dec 2026 — Phase 2, Storage Reliability & Audio Persistence
+- **The Problem / Context**:
+  Clicking **Continue** after finishing a Solo Sprint recording failed silently in the UI and threw `Uncaught (in promise) QuotaExceededError: Failed to execute 'setItem' on 'Storage': Setting the value of 'fey-app-store' exceeded the quota` inside `completeSession`. Because `useAppStore` serialized Base64 speaking recordings (`audioBase64`) directly into `localStorage` (~5MB origin limit shared across all Fey stores and research caches), power users hit the quota after just a handful of sprints. Even worse, `handleReflectionDone` set `isCompletingRef.current = true` before calling `completeSession` with no error recovery, permanently locking the **Continue** button once `setItem` threw.
+- **User Insight & Guiding Philosophy**:
+  Local-first voice recording should never break a user's core learning loop as they build a history of sprints. Text state (XP, streaks, notes, session metadata) belongs in `localStorage` for instant synchronous hydration, while binary/Base64 audio recordings belong in IndexedDB—and storage writes must fail gracefully instead of crashing user actions.
+- **Architectural & Product Landing**:
+  1. **IndexedDB Audio Vault (`lib/audio-idb.ts`)**: Added a lightweight `fey-audio-vault` IndexedDB store (`saveSessionAudio`, `loadAllSessionAudio`, `deleteSessionAudio`) to hold Base64 `data:` audio recordings outside the 5MB `localStorage` limit.
+  2. **Lean `localStorage` + Transparent Rehydration (`store/useAppStore.ts`, `store/useClassroomStore.ts`)**: Updated `useAppStore` to mirror `data:` `audioBase64` recordings into IndexedDB on completion, audio update, cloud merge, and legacy rehydration, while stripping `data:` URIs (and transient modal booleans) in `partialize` so `fey-app-store` shrinks from ~5MB down to tens of kilobytes. On startup, `onRehydrateStorage` transparently migrates any existing inline `data:` audio to IndexedDB and hydrates recordings back into memory so existing audio players work unchanged. Also stripped inline `data:` `audioUrl` from `useClassroomStore`'s `partialize`.
+  3. **Quota-Resilient Zustand Storage (`lib/safe-storage.ts`)**: Created `safeLocalStorage` and wired it via `createJSONStorage(() => safeLocalStorage)` across `useAppStore`, `useCommunityStore`, `useClassroomStore`, and `usePodiumStore`. On `QuotaExceededError`, it automatically evicts expendable `fey-research-v*` caches, strips oversized inline `data:` media URIs as a second fallback, and warns instead of throwing into React handlers.
+  4. **Completion Lock Recovery (`app/session/[id]/page.tsx`)**: Wrapped `completeSession(...)` in `try/catch` inside `handleReflectionDone` so any unexpected failure resets `isCompletingRef.current = false` instead of deadlocking the **Continue** button.
+- **"Building in Public" Content Takeaway**:
+  > *"Storing Base64 audio in Zustand's default `localStorage` works great during demos—until your most engaged users record their 5th sprint, hit the 5MB origin quota, and their 'Continue' button silently dies. Keep text state in `localStorage`, offload audio blobs to IndexedDB, and wrap `setItem` in a quota-resilient adapter that never throws into a click handler."*

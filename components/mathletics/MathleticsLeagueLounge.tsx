@@ -314,6 +314,10 @@ export default function MathleticsLeagueLounge() {
           <input
             type="text"
             maxLength={10}
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
             placeholder="e.g. 7K2M9P"
             value={inputCode}
             onChange={(e) => {

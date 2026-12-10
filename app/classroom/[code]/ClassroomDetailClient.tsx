@@ -2108,16 +2108,16 @@ export default function ClassroomDetailClient({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-xs overflow-y-auto overscroll-contain"
             onClick={() => setSwappingSlotNum(null)}
           >
             <motion.div
-              initial={{ scale: 0.96, opacity: 0, y: 10 }}
+              initial={{ scale: 0.96, opacity: 0, y: 16 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.98, opacity: 0, y: 6 }}
+              exit={{ scale: 0.98, opacity: 0, y: 12 }}
               transition={{ type: "spring", stiffness: 380, damping: 30, mass: 0.8 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-xl rounded-2xl border-[1.5px] p-5 sm:p-6 shadow-2xl max-h-[85vh] flex flex-col"
+              className="w-full max-w-xl rounded-t-3xl sm:rounded-2xl border-[1.5px] border-b-0 sm:border-b p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 shadow-2xl max-h-[90dvh] sm:max-h-[85dvh] flex flex-col overscroll-contain"
               style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
             >
               <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b" style={{ borderColor: "var(--border-dim)" }}>

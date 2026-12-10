@@ -40,6 +40,11 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   keywords: SITE_KEYWORDS,
   applicationName: SITE_NAME,
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: "default",
+  },
   authors: [{ name: "Lokin Labs" }],
   creator: "Lokin Labs",
   publisher: "Lokin Labs",

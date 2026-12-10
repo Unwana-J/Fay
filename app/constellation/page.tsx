@@ -1081,6 +1081,7 @@ function OrbitBackdropNode({ data }: { data: OrbitBackdropData }) {
 // ─── Custom Node 2: Central Solar Core (Engraved Scholar's Medallion) ─────────
 function SolarCoreNode({
   data,
+  selected,
 }: {
   data: {
     username: string;
@@ -1094,6 +1095,7 @@ function SolarCoreNode({
     isPreview: boolean;
     onClick: () => void;
   };
+  selected?: boolean;
 }) {
   return (
     <div
@@ -1182,8 +1184,15 @@ function SolarCoreNode({
         </span>
       </div>
 
-      {/* Hover Tooltip */}
-      <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2.5 origin-top opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-30">
+      {/* Hover / Tap Tooltip */}
+      <div
+        className={cn(
+          "absolute top-full left-1/2 -translate-x-1/2 mt-2.5 origin-top transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-30",
+          selected
+            ? "opacity-100 scale-100"
+            : "opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100"
+        )}
+      >
         <div
           className="rounded-xl px-3.5 py-2 text-center whitespace-nowrap surface-raised shadow-md"
           style={{ color: "var(--text)" }}
@@ -1306,7 +1315,14 @@ function SunBodyNode({
       )}
 
       {/* Rich Hover / Tap Tooltip */}
-      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 origin-bottom opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-40">
+      <div
+        className={cn(
+          "absolute bottom-full left-1/2 -translate-x-1/2 mb-2 origin-bottom transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-40",
+          isSelected
+            ? "opacity-100 scale-100"
+            : "opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100"
+        )}
+      >
         <div
           className="rounded-xl px-3 py-2 text-xs w-56 surface-raised shadow-md"
           style={{ color: "var(--text)" }}
@@ -1413,8 +1429,15 @@ function MoonBodyNode({
         </div>
       )}
 
-      {/* Hover Card */}
-      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 origin-bottom opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-40">
+      {/* Hover / Tap Card */}
+      <div
+        className={cn(
+          "absolute bottom-full left-1/2 -translate-x-1/2 mb-2 origin-bottom transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-40",
+          isSelected
+            ? "opacity-100 scale-100"
+            : "opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100"
+        )}
+      >
         <div
           className="rounded-xl px-3 py-2 text-xs w-56 surface-raised shadow-md"
           style={{ color: "var(--text)" }}
@@ -1541,8 +1564,15 @@ function StarBodyNode({
         </div>
       )}
 
-      {/* Hover Card */}
-      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 origin-bottom opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-40">
+      {/* Hover / Tap Card */}
+      <div
+        className={cn(
+          "absolute bottom-full left-1/2 -translate-x-1/2 mb-2 origin-bottom transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-events-none z-40",
+          isSelected
+            ? "opacity-100 scale-100"
+            : "opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100"
+        )}
+      >
         <div
           className="rounded-xl px-3 py-2 text-xs w-56 surface-raised shadow-md"
           style={{ color: "var(--text)" }}

@@ -61,18 +61,19 @@ export default function JoinClassroomModal({ open, onClose }: JoinClassroomModal
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-xs overflow-y-auto overscroll-contain"
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: 6 }}
+            exit={{ opacity: 0, scale: 0.98, y: 12 }}
             transition={{ type: "spring", stiffness: 380, damping: 30, mass: 0.8 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border-[1.5px] p-6 shadow-xl"
+            className="w-full max-w-md rounded-t-3xl sm:rounded-2xl border-[1.5px] border-b-0 sm:border-b p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 shadow-xl max-h-[92dvh] overflow-y-auto overscroll-contain sm:my-auto"
             style={{ background: "var(--bg-card)", borderColor: "var(--border)" }}
           >
+            <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 sm:hidden" aria-hidden="true" />
             <div className="flex items-start justify-between gap-3 mb-4">
               <div>
                 <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-[var(--olive)] mb-1 flex items-center gap-1.5">
@@ -103,6 +104,10 @@ export default function JoinClassroomModal({ open, onClose }: JoinClassroomModal
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 placeholder="CL-7K2M"
                 maxLength={10}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
                 autoFocus
                 className="w-full px-4 py-3 rounded-xl border text-center font-mono text-lg font-bold tracking-widest uppercase focus:outline-none focus:border-[var(--olive)]"
                 style={{

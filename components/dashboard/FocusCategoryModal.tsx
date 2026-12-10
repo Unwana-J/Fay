@@ -59,7 +59,7 @@ export default function FocusCategoryModal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.15 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 surface-modal backdrop-blur-md overflow-y-auto overscroll-contain"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 surface-modal backdrop-blur-md overflow-y-auto overscroll-contain"
       >
         {/* Backdrop click */}
         <div
@@ -68,13 +68,14 @@ export default function FocusCategoryModal({
         />
 
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 12 }}
+          initial={{ opacity: 0, scale: 0.96, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
+          exit={{ opacity: 0, scale: 0.96, y: 12 }}
           transition={SPRING_MODAL}
-          className="w-full max-w-2xl rounded-2xl p-5 sm:p-7 surface-raised shadow-2xl relative border my-auto max-h-[calc(100dvh-1.5rem)] overflow-y-auto z-10"
+          className="w-full max-w-2xl rounded-t-3xl sm:rounded-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7 surface-raised shadow-2xl relative border border-b-0 sm:border-b sm:my-auto max-h-[92dvh] sm:max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain z-10"
           style={{ borderColor: "var(--border)", background: "var(--bg-card)" }}
         >
+          <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 sm:hidden" aria-hidden="true" />
           {/* Subtle decorative glow */}
           <div
             className="absolute -top-20 -right-20 w-52 h-52 rounded-full blur-3xl pointer-events-none opacity-20"

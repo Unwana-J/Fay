@@ -627,6 +627,11 @@ export default function OnboardingModal({
                     </label>
                     <input
                       type="email"
+                      inputMode="email"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="next"
                       placeholder="scholar@university.edu"
                       value={email}
                       onChange={(e) => {
@@ -704,6 +709,10 @@ export default function OnboardingModal({
                     </label>
                     <input
                       type="text"
+                      autoCapitalize="words"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="done"
                       placeholder="e.g. Adaeze, Tobi, or Scholar"
                       value={username}
                       onChange={(e) => {
@@ -1264,6 +1273,10 @@ export default function OnboardingModal({
                 <input
                   type="text"
                   maxLength={30}
+                  autoCapitalize="words"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
                   placeholder="e.g. Adaeze, Tobi, or Scholar"
                   value={username}
                   onChange={(e) => {

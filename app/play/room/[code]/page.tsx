@@ -1726,7 +1726,7 @@ export default function ArticulateRoomPage({
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[var(--bg-card)] border border-[var(--gold)]/50 text-[var(--text)] px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-space font-bold"
+            className="fixed top-[max(1rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 bg-[var(--bg-card)] border border-[var(--gold)]/50 text-[var(--text)] px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-space font-bold max-w-[calc(100vw-2rem)]"
           >
             <span>{hostNotification}</span>
             <button

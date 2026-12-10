@@ -201,16 +201,16 @@ function ConfirmModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 flex items-center justify-center z-50 p-4 surface-modal"
+      className="fixed inset-0 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4 surface-modal overflow-y-auto overscroll-contain"
       onClick={onCancel}
     >
       <motion.div
-        initial={{ scale: 0.93, opacity: 0, y: 15 }}
+        initial={{ scale: 0.95, opacity: 0, y: 16 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.93, opacity: 0, y: 15 }}
-        transition={{ type: "spring", stiffness: 280, damping: 18 }}
+        exit={{ scale: 0.95, opacity: 0, y: 16 }}
+        transition={{ type: "spring", stiffness: 280, damping: 20 }}
         onClick={(e) => e.stopPropagation()}
-        className="rounded-2xl p-6 md:p-8 max-w-lg w-full surface-raised max-h-[85vh] overflow-y-auto flex flex-col gap-6"
+        className="rounded-t-3xl sm:rounded-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:p-8 max-w-lg w-full surface-raised max-h-[90dvh] sm:max-h-[85dvh] overflow-y-auto overscroll-contain flex flex-col gap-6 sm:my-auto"
       >
         <div className="text-center">
           <div className="w-11 h-11 rounded-2xl mx-auto mb-3 flex items-center justify-center border" style={{ background: "var(--bg-input)", borderColor: "var(--border)", color: "var(--olive)" }}>
@@ -580,7 +580,9 @@ function DiscoverPageContent() {
                 <div className="relative">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--text-mute)" }} />
                   <input
-                    type="text"
+                    type="search"
+                    inputMode="search"
+                    enterKeyHint="search"
                     placeholder="Search topics…"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}

@@ -20,20 +20,23 @@ const NAV_ITEMS = [
   { href: "/profile", label: "Profile", icon: User },
 ];
 
+export function isImmersiveRoute(pathname: string | null | undefined): boolean {
+  return Boolean(
+    pathname?.startsWith("/session/") ||
+      pathname?.startsWith("/podium/slides/") ||
+      pathname?.startsWith("/podium/present") ||
+      pathname?.startsWith("/play/room/") ||
+      pathname?.startsWith("/note/") ||
+      pathname?.startsWith("/admin") ||
+      pathname?.startsWith("/vatar")
+  );
+}
+
 export default function MobileBottomNav() {
   const pathname = usePathname();
 
   // Hide on full-screen / immersive game flows
-  const isImmersive =
-    pathname?.startsWith("/session/") ||
-    pathname?.startsWith("/podium/slides/") ||
-    pathname?.startsWith("/podium/present") ||
-    pathname?.startsWith("/play/room/") ||
-    pathname?.startsWith("/note/") ||
-    pathname?.startsWith("/admin") ||
-    pathname?.startsWith("/vatar");
-
-  if (isImmersive) {
+  if (isImmersiveRoute(pathname)) {
     return null;
   }
 

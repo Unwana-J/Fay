@@ -194,10 +194,10 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
           {onClose && (
             <button
               onClick={onClose}
-              className="md:hidden p-1.5 rounded-lg hover:bg-[var(--bg-input)] transition-colors"
+              className="md:hidden min-w-11 min-h-11 -mr-2 flex items-center justify-center rounded-xl hover:bg-[var(--bg-input)] active:scale-95 transition-[background-color,transform]"
               aria-label="Close navigation"
             >
-              <X size={16} style={{ color: "var(--text-dim)" }} />
+              <X size={18} style={{ color: "var(--text-dim)" }} />
             </button>
           )}
         </div>

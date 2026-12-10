@@ -1,11 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MotionConfig } from "framer-motion";
 import Sidebar from "@/components/ui/Sidebar";
-import MobileBottomNav from "@/components/ui/MobileBottomNav";
+import MobileBottomNav, { isImmersiveRoute } from "@/components/ui/MobileBottomNav";
 import AuthGate from "@/components/auth/AuthGate";
 import FloatingFeedbackWidget from "@/components/feedback/FloatingFeedbackWidget";
 import CelestialAscensionOverlay from "@/components/ui/CelestialAscensionOverlay";
@@ -32,6 +32,8 @@ export default function AppLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [mobileConstellationPulse, setMobileConstellationPulse] = useState<string | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const isOnboarded = useAppStore((s) => s.isOnboarded);
   const openFeedbackPrompt = useAppStore((s) => s.openFeedbackPrompt);
   const openSafetyModal = useAppStore((s) => s.openSafetyModal);
@@ -39,6 +41,30 @@ export default function AppLayout({
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Keep closed mobile drawer out of keyboard/VoiceOver focus order, and close on Escape
+  useEffect(() => {
+    const syncInert = () => {
+      const el = drawerRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+      if (!el) return;
+      const isMobile = window.matchMedia("(max-width: 767px)").matches;
+      el.inert = isMobile && !sidebarOpen;
+    };
+    syncInert();
+    const mq = window.matchMedia("(max-width: 767px)");
+    mq.addEventListener("change", syncInert);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && sidebarOpen) {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      mq.removeEventListener("change", syncInert);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [sidebarOpen]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -108,8 +134,24 @@ export default function AppLayout({
             onClick={() => setSidebarOpen(false)}
           />
 
-          {/* Sidebar — hidden on mobile unless open (iOS-like drawer curve) */}
+          {/* Sidebar — hidden on mobile unless open (iOS-like drawer curve, swipe left to close) */}
           <div
+            ref={drawerRef}
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              if (t) drawerTouchStartRef.current = { x: t.clientX, y: t.clientY };
+            }}
+            onTouchEnd={(e) => {
+              const start = drawerTouchStartRef.current;
+              drawerTouchStartRef.current = null;
+              const t = e.changedTouches[0];
+              if (!start || !t || !sidebarOpen) return;
+              const dx = t.clientX - start.x;
+              const dy = Math.abs(t.clientY - start.y);
+              if (dx < -56 && dy < 80) {
+                setSidebarOpen(false);
+              }
+            }}
             className={`
               fixed inset-y-0 left-0 z-40 transform transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]
               md:translate-x-0
@@ -126,11 +168,11 @@ export default function AppLayout({
             className="md:hidden shrink-0 z-30 pt-[env(safe-area-inset-top)] border-b bg-[var(--bg-base)]"
             style={{ borderColor: "var(--border-dim)" }}
           >
-            <div className="flex items-center justify-between px-4 h-14">
+            <div className="flex items-center justify-between px-3 h-14">
             <div className="flex items-center">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="p-2 -ml-1 rounded-lg hover:bg-[var(--bg-input)] active:scale-95 transition-transform"
+                className="min-w-11 min-h-11 -ml-1 flex items-center justify-center rounded-xl hover:bg-[var(--bg-input)] active:scale-95 transition-transform"
                 aria-label="Open navigation"
               >
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -139,14 +181,14 @@ export default function AppLayout({
                   <line x1="2" y1="13.5" x2="16" y2="13.5" />
                 </svg>
               </button>
-              <span className="ml-2.5 font-serif font-bold text-base" style={{ color: "var(--text)" }}>Fey</span>
+              <span className="ml-1.5 font-serif font-bold text-base" style={{ color: "var(--text)" }}>Fey</span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <Link
                 href="/constellation"
                 data-constellation-nav="mobile"
-                className={`px-2.5 py-1 rounded-full text-xs font-mono font-semibold border transition-colors active:scale-95 flex items-center gap-1.5 ${
+                className={`min-h-10 min-w-10 px-2.5 rounded-full text-xs font-mono font-semibold border transition-colors active:scale-95 flex items-center justify-center gap-1.5 ${
                   mobileConstellationPulse
                     ? "border-[var(--gold)] bg-[var(--gold-bg)] text-[var(--gold)] ring-2 ring-[var(--gold)]/30"
                     : "border-[var(--border-dim)] hover:bg-[var(--bg-input)] text-[var(--text-dim)]"
@@ -154,7 +196,7 @@ export default function AppLayout({
                 title="Constellation"
                 aria-label="Constellation"
               >
-                <Orbit size={13} className={mobileConstellationPulse ? "text-[var(--gold)] animate-spin" : "text-[var(--gold)]"} />
+                <Orbit size={15} className={mobileConstellationPulse ? "text-[var(--gold)] animate-spin" : "text-[var(--gold)]"} />
                 {mobileConstellationPulse && (
                   <span className="text-[10px] font-bold text-[var(--gold)]">
                     {mobileConstellationPulse}
@@ -163,20 +205,20 @@ export default function AppLayout({
               </Link>
               <button
                 onClick={() => openFeedbackPrompt("mobile_top")}
-                className="px-2.5 py-1 rounded-full text-xs font-mono font-medium border border-[var(--border-dim)] hover:bg-[var(--bg-input)] active:scale-95 transition-colors text-[var(--gold)] flex items-center gap-1 cursor-pointer"
+                className="min-h-10 px-3 rounded-full text-xs font-mono font-medium border border-[var(--border-dim)] hover:bg-[var(--bg-input)] active:scale-95 transition-colors text-[var(--gold)] flex items-center gap-1 cursor-pointer"
                 title="You dey feel am?"
               >
-                <Sparkles size={12} className="text-amber-500" />
+                <Sparkles size={13} className="text-amber-500" />
                 <span className="text-[11px]">Pulse</span>
               </button>
-              <SoundToggle />
+              <SoundToggle className="min-w-10 min-h-10 flex items-center justify-center" />
               <button
                 onClick={() => openSafetyModal()}
-                className="p-1.5 rounded-full border border-[var(--border-dim)] hover:bg-[var(--bg-input)] active:scale-95 transition-colors text-[var(--terra)] cursor-pointer"
+                className="min-w-10 min-h-10 flex items-center justify-center rounded-full border border-[var(--border-dim)] hover:bg-[var(--bg-input)] active:scale-95 transition-colors text-[var(--terra)] cursor-pointer"
                 title="Safety & Incident Desk"
                 aria-label="Safety Desk"
               >
-                <ShieldAlert size={14} />
+                <ShieldAlert size={15} />
               </button>
             </div>
             </div>
@@ -184,7 +226,11 @@ export default function AppLayout({
 
           <div
             id="fey-mobile-scroll"
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain md:overflow-visible pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0"
+            className={`flex-1 min-h-0 overflow-y-auto overscroll-contain md:overflow-visible md:pb-0 ${
+              isImmersiveRoute(pathname)
+                ? "pb-[env(safe-area-inset-bottom,0px)]"
+                : "pb-[calc(4rem+env(safe-area-inset-bottom,0px))]"
+            }`}
           >
             <FriendStreakInviteBanner />
             {children}

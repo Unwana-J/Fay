@@ -67,17 +67,18 @@ export default function NewGameActionModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-xs overflow-y-auto overscroll-contain"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-xs overflow-y-auto overscroll-contain"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={SPRING_MODAL}
             onClick={(e) => e.stopPropagation()}
-            className="surface rounded-2xl p-5 sm:p-7 max-w-lg w-full border shadow-2xl relative max-h-[calc(100dvh-1.5rem)] overflow-y-auto my-auto"
+            className="surface rounded-t-3xl sm:rounded-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7 max-w-lg w-full border border-b-0 sm:border-b shadow-2xl relative max-h-[92dvh] sm:max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain sm:my-auto"
             style={{ borderColor: "var(--border)" }}
           >
+            <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 sm:hidden" aria-hidden="true" />
             {/* Close button */}
             <button
               type="button"

@@ -166,7 +166,7 @@ export default function ArticulateGuideModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="articulate-guide-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/65 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/65 backdrop-blur-sm overflow-y-auto overscroll-contain animate-in fade-in duration-200"
     >
       {/* Backdrop click to dismiss */}
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
@@ -268,7 +268,7 @@ export default function ArticulateGuideModal({
 
         {/* Step Navigation Tabs */}
         <div
-          className="grid grid-cols-4 gap-1 p-2 sm:px-6 sm:py-2.5 border-b text-center text-xs"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-2 sm:px-6 sm:py-2.5 border-b text-center text-xs"
           style={{ borderColor: "var(--border-dim)", background: "var(--bg-base)" }}
         >
           {steps.map((s, idx) => {

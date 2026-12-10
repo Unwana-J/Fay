@@ -68,18 +68,19 @@ export default function JoinRoomModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 surface-modal backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 surface-modal backdrop-blur-md overflow-y-auto overscroll-contain"
       onClick={onClose}
     >
       <motion.div
-        initial={{ scale: 0.94, opacity: 0, y: 15 }}
+        initial={{ scale: 0.96, opacity: 0, y: 16 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.94, opacity: 0, y: 15 }}
+        exit={{ scale: 0.96, opacity: 0, y: 16 }}
         transition={{ type: "spring", stiffness: 300, damping: 22 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl p-6 surface-raised border shadow-2xl relative"
+        className="w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 surface-raised border border-b-0 sm:border-b shadow-2xl relative max-h-[92dvh] overflow-y-auto overscroll-contain sm:my-auto"
         style={{ borderColor: "var(--border)", background: "var(--bg-card)" }}
       >
+        <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 sm:hidden" aria-hidden="true" />
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <div
@@ -121,6 +122,10 @@ export default function JoinRoomModal({ onClose }: { onClose: () => void }) {
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleJoin();
               }}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
               className="w-full px-4 py-3 rounded-xl border text-sm font-medium focus:outline-none transition-all surface-input font-mono"
               style={{
                 borderColor: error ? "var(--terra)" : "var(--border)",

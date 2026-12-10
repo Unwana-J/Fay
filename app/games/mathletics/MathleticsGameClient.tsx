@@ -1235,7 +1235,7 @@ export default function MathleticsGameClient({
                             Min 25s per question
                           </span>
                         </div>
-                        <div className="grid grid-cols-4 gap-2">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                           {[
                             { sec: 25, label: "25s", desc: "Blitz" },
                             { sec: 45, label: "45s", desc: "Standard" },
