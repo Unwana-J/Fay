@@ -210,9 +210,9 @@ export default function AdminScholarsTab({
       {/* Scholars Table */}
       <div className="surface border rounded-2xl overflow-hidden" style={{ borderColor: "var(--border-dim)" }}>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-sm">
             <thead
-              className="border-b font-mono uppercase text-[10px]"
+              className="border-b font-sans font-semibold uppercase tracking-wide text-[11px]"
               style={{
                 borderColor: "var(--border-dim)",
                 background: "var(--bg-input)",
@@ -222,14 +222,14 @@ export default function AdminScholarsTab({
               <tr>
                 <th className="py-3 px-4">Scholar</th>
                 <th className="py-3 px-4">Account Type</th>
-                <th className="py-3 px-4">Hours & Rounds</th>
-                <th className="py-3 px-4">XP & Streak</th>
+                <th className="py-3 px-4">Hours &amp; Rounds</th>
+                <th className="py-3 px-4">XP &amp; Streak</th>
                 <th className="py-3 px-4">Last Active</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y font-mono" style={{ borderColor: "var(--border-dim)" }}>
+            <tbody className="divide-y font-sans tabular-nums text-xs" style={{ borderColor: "var(--border-dim)" }}>
               {enrichedAndSorted.map((u) => (
                 <tr key={u.id} className="hover:bg-[var(--bg-input)]/40 transition-colors">
                   <td className="py-3 px-4">

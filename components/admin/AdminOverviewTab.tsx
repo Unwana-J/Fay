@@ -348,9 +348,11 @@ export default function AdminOverviewTab({
           </p>
 
           <div className="space-y-3">
-            {[5, 4, 3, 2, 1].map((stars) => {
-              const count = feedbackList.filter((f) => f.rating === stars).length;
-              const total = feedbackList.length || 1;
+            {([5, 4, 3, 2, 1] as const).map((stars) => {
+              const count =
+                overviewData?.csat?.ratingCounts?.[stars] ??
+                feedbackList.filter((f) => f.rating === stars).length;
+              const total = totalRatings || 1;
               const pct = Math.round((count / total) * 100);
               return (
                 <div key={stars} className="flex items-center gap-3 text-xs font-mono">
@@ -404,7 +406,7 @@ export default function AdminOverviewTab({
                 className="text-xs font-mono hover:underline cursor-pointer"
                 style={{ color: "var(--olive)" }}
               >
-                View all ({feedbackList.length})
+                View all ({totalRatings})
               </button>
             </div>
             <p className="text-xs mb-4" style={{ color: "var(--text-dim)" }}>

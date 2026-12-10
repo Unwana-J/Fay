@@ -126,11 +126,57 @@ export default function AdminPage() {
           const o = await overviewRes.json();
           if (!cancelled && o.success && o.data) {
             setOverviewData(o.data);
-            if (Array.isArray(o.data.feedbackList)) setFeedbackList(o.data.feedbackList);
-            if (Array.isArray(o.data.incidentList)) setIncidentList(o.data.incidentList);
-            if (Array.isArray(o.data.userList)) setUserList(o.data.userList);
+            const hasFeedback = Array.isArray(o.data.feedbackList);
+            const hasIncidents = Array.isArray(o.data.incidentList);
+            const hasUsers = Array.isArray(o.data.userList);
+
+            if (hasFeedback) setFeedbackList(o.data.feedbackList);
+            if (hasIncidents) setIncidentList(o.data.incidentList);
+            if (hasUsers) setUserList(o.data.userList);
             if (typeof o.data.contests?.pending === "number") {
               setPendingContests(o.data.contests.pending);
+            }
+
+            // Fallback to dedicated endpoints if a cached/skewed overview response omitted full lists
+            const fallbacks: Promise<void>[] = [];
+            if (!hasFeedback) {
+              fallbacks.push(
+                fetch("/api/feedback", { cache: "no-store" })
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((f) => {
+                    if (!cancelled && f?.success && Array.isArray(f.items)) {
+                      setFeedbackList(f.items);
+                    }
+                  })
+                  .catch(() => {})
+              );
+            }
+            if (!hasIncidents) {
+              fallbacks.push(
+                fetch("/api/safety/report", { cache: "no-store" })
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((s) => {
+                    if (!cancelled && s?.success && Array.isArray(s.incidents)) {
+                      setIncidentList(s.incidents);
+                    }
+                  })
+                  .catch(() => {})
+              );
+            }
+            if (!hasUsers) {
+              fallbacks.push(
+                fetch("/api/admin/users", { cache: "no-store" })
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((u) => {
+                    if (!cancelled && u?.success && Array.isArray(u.users)) {
+                      setUserList(u.users);
+                    }
+                  })
+                  .catch(() => {})
+              );
+            }
+            if (fallbacks.length > 0) {
+              await Promise.all(fallbacks);
             }
           }
         }
@@ -476,7 +522,7 @@ export default function AdminPage() {
             <Sparkles size={15} />
             <span>Feedback</span>
             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[var(--bg-input)] font-bold">
-              {feedbackList.length}
+              {feedbackList.length || overviewData?.csat?.total || 0}
             </span>
           </button>
 

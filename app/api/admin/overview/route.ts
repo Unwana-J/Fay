@@ -62,49 +62,56 @@ export async function GET(req: NextRequest) {
       ? `https://us.posthog.com/project/${posthogProjectId}/dashboard`
       : "https://us.posthog.com";
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        supabaseConnected: isSupabaseConfigured,
-        csat: {
-          average: Number(avgRating),
-          total: totalRatings,
-          promoters,
-          detractors,
-          csatPercent,
-          ratingCounts,
-          lowSample: totalRatings < 30,
-        },
-        recentFeedback: feedback.slice(0, 3),
-        incidents: {
-          total: incidents.length,
-          pending: pendingIncidents,
-          investigating: investigatingIncidents,
-          resolved: resolvedIncidents,
-        },
-        users: {
-          total: users.length,
-          active: activeUsers,
-          banned: bannedUsers,
-          deactivated: deactivatedUsers,
-          registered: registeredUsers,
-          guest: guestUsers,
-        },
-        contests: {
-          total: contests.length,
-          pending: pendingContests,
-        },
-        feedbackList: feedback,
-        incidentList: incidents,
-        userList: users,
-        engagement,
-        posthog: {
-          configured: posthogConfigured,
-          host: posthogHost,
-          dashboardUrl,
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          supabaseConnected: isSupabaseConfigured,
+          csat: {
+            average: Number(avgRating),
+            total: totalRatings,
+            promoters,
+            detractors,
+            csatPercent,
+            ratingCounts,
+            lowSample: totalRatings < 30,
+          },
+          recentFeedback: feedback.slice(0, 3),
+          incidents: {
+            total: incidents.length,
+            pending: pendingIncidents,
+            investigating: investigatingIncidents,
+            resolved: resolvedIncidents,
+          },
+          users: {
+            total: users.length,
+            active: activeUsers,
+            banned: bannedUsers,
+            deactivated: deactivatedUsers,
+            registered: registeredUsers,
+            guest: guestUsers,
+          },
+          contests: {
+            total: contests.length,
+            pending: pendingContests,
+          },
+          feedbackList: feedback,
+          incidentList: incidents,
+          userList: users,
+          engagement,
+          posthog: {
+            configured: posthogConfigured,
+            host: posthogHost,
+            dashboardUrl,
+          },
         },
       },
-    });
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        },
+      }
+    );
   } catch (err: unknown) {
     console.error("Error generating admin overview:", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

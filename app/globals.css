@@ -335,7 +335,8 @@ body::before {
 }
 
 .text-stat {
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-space), "Space Grotesk", var(--font-inter), sans-serif;
+  font-variant-numeric: tabular-nums;
   font-size: clamp(2.5rem, 5vw, 4rem);
   font-weight: 600;
   line-height: 1;
@@ -416,7 +417,8 @@ body::before {
   animation: xp-float 1.1s var(--ease-out) forwards;
   pointer-events: none;
   position: absolute;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-space), "Space Grotesk", var(--font-inter), sans-serif;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--gold);
   font-size: 1rem;
@@ -492,7 +494,7 @@ body::before {
   background: rgba(92,106,54,0.06);
   border-radius: 4px;
   padding: 0.1em 0.4em;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.85em;
 }
 .tiptap blockquote {
@@ -560,7 +562,7 @@ body::before {
    ═══════════════════════════════════════════════════════════════════ */
 
 .font-mono {
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-space), "Space Grotesk", var(--font-inter), sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
