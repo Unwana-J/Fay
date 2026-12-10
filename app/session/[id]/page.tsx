@@ -26,6 +26,7 @@ import ResearchReader from "@/components/research/ResearchReader";
 import ResearchQuizCard from "@/components/research/ResearchQuizCard";
 import type { Cue } from "@/lib/research-types";
 import { createVoiceMediaRecorder } from "@/lib/audio-recorder";
+import { playSfx } from "@/lib/sound";
 import { useClassroomStore } from "@/store/useClassroomStore";
 import { normalizeClassroomCode, isSameClassroomScholar } from "@/lib/classroom-types";
 import UserAvatar from "@/components/ui/UserAvatar";
@@ -599,9 +600,11 @@ function StageSpeaking({ session, onComplete, onAbandon }: {
   useEffect(() => {
     if (phase !== "countdown") return;
     if (countdown === 0) {
+      playSfx("micStart");
       startRecording();
       return;
     }
+    playSfx("tick");
     const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [phase, countdown]);
@@ -650,6 +653,7 @@ function StageSpeaking({ session, onComplete, onAbandon }: {
     if (mediaRecorderRef.current?.state !== "inactive") {
       mediaRecorderRef.current?.stop();
     }
+    playSfx("micStop");
     const finalElapsed = Math.round((Date.now() - startTsRef.current) / 1000);
     setActualElapsed(Math.max(1, Math.min(TOTAL, finalElapsed)));
     setPhase("done");
@@ -1995,6 +1999,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
     // Transition immediately to StageComplete (knowledge check quiz + XP + nudge)
     // before awaiting network upload so the redirect guard never fires mid-publish.
     setCompletionData(result);
+    playSfx("complete");
     fireConfetti();
 
     // Let the reminder scheduler know the user practised today (no-op if not subscribed)

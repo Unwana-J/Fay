@@ -1223,3 +1223,20 @@
      - **Articulate**: Added decelerating cubic-out wooden peg `spinTick` + `spinLand` lock-in chord on `SpinnerView`, `correct`/`pass` card feedback + 5s urgency ticks in `SpeakerView` & online rooms, and `victory` fanfare on `GameOver`.
 - **"Building in Public" Content Takeaway**:
   > *"You don't need 2MB of MP3 assets to make a web game feel tactile. A single low-pass-filtered Web Audio pentatonic palette gives you `< 2ms` combo chimes, wooden countdown ticks, and decelerating spinner clicks—just remember to play a neutral tap instead of a right/wrong chime when answers are hidden until the end of the quiz."*
+
+
+---
+
+## Tier 2 Sound Cues: Bleed-Free Solo Sprint Mic Cues & Habit/Roulette Feedback
+
+- **Date / Phase**: 10 Dec 2026 — Phase 2, Core Learning & Habit Polish
+- **The Problem / Context**:
+  After shipping Tier 1 game sound effects, Fey's core daily learning and habit surfaces (Solo Sprints, Daily Vows, Topic Roulette, Scholar's Seal, and Proof Card exports) were still silent. For Solo Sprints specifically, naive audio cues during recording would bleed into the user's live microphone capture (`MediaRecorder`).
+- **User Insight & Guiding Philosophy**:
+  Audio in core learning loops should feel like a quiet studio and tactile printshop—gentle before/after recording boundaries with absolute silence during active speech, plus restrained celebratory feedback when claiming Daily Vows, spinning the roulette, or stamping a Proof Card.
+- **Architectural & Product Landing**:
+  1. **Studio & Printshop Presets (`lib/sound.ts`)**: Added `micStart` (G4 → C5 ascending studio cue), `micStop` (C5 → G4 descending studio cue), and `stamp` (warm muted thump + brass harmonic) to `playSfx`.
+  2. **Bleed-Free Solo Sprint Flow (`app/session/[id]/page.tsx`)**: Wired `tick` on the 3-2-1 pre-recording countdown, `micStart` at `0` *before* `startRecording()` opens `MediaRecorder`, `micStop` immediately *after* `mediaRecorder.stop()`, and `complete` when finishing the session—with zero sound emitted while the microphone is live.
+  3. **Dashboard Habits & Proof Cards (`app/page.tsx`, `components/notes/ShareNoteModal.tsx`)**: Wired `spinTick` + `spinLand` onto Topic Roulette spins and focus-category switches, `claim` onto Daily Vow XP claims, `stamp` onto Scholar's Seal purchases, and `stamp` onto Proof Card clipboard copy / PNG download.
+- **"Building in Public" Content Takeaway**:
+  > *"If your app records live voice clips, never play timer warnings or UI chimes while `MediaRecorder` is active—they'll bleed straight into the user's audio playback. Place studio cues strictly outside the capture window: before `start()` and after `stop()`."*

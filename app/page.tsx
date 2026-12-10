@@ -29,6 +29,7 @@ import StreakCalendarModal from "@/components/ui/StreakCalendarModal";
 import UserAvatar from "@/components/ui/UserAvatar";
 import { getDailyQuests } from "@/lib/quests";
 import { analytics } from "@/lib/analytics";
+import { playSfx } from "@/lib/sound";
 import { useFeatureStore } from "@/store/useFeatureStore";
 import LandingPageView from "@/components/marketing/LandingPageView";
 import OnboardingModal from "@/components/auth/OnboardingModal";
@@ -585,14 +586,22 @@ export default function Dashboard() {
     setSkippedToday((prev) => [...prev, suggestedTopic.id]);
     setSpinOffset((prev) => prev + 1);
     setSpinning(true);
-    setTimeout(() => setSpinning(false), 220);
+    playSfx("spinTick");
+    setTimeout(() => {
+      setSpinning(false);
+      playSfx("spinLand");
+    }, 220);
   }
 
   function handleSelectFocus(category: string | null) {
     setFocusCategory(category);
     setSpinOffset((prev) => prev + 1);
     setSpinning(true);
-    setTimeout(() => setSpinning(false), 220);
+    playSfx("spinTick");
+    setTimeout(() => {
+      setSpinning(false);
+      playSfx("spinLand");
+    }, 220);
   }
 
   const dailyQuote = DAILY_QUOTES[todayIndex % DAILY_QUOTES.length];
@@ -1669,6 +1678,7 @@ export default function Dashboard() {
                       type="button"
                       onClick={() => {
                         claimQuestXP(quest.id, quest.rewardXP);
+                        playSfx("claim");
                       }}
                       className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-95 cursor-pointer"
                       style={{ background: "var(--gold)" }}
@@ -2010,7 +2020,11 @@ export default function Dashboard() {
             streakLastDate={streak.lastDate}
             streakShields={streak.shields ?? 1}
             profileXp={profile.xp}
-            onBuyShield={buyStreakShield}
+            onBuyShield={() => {
+              const purchased = buyStreakShield();
+              if (purchased) playSfx("stamp");
+              return purchased;
+            }}
             activityDates={activityDates}
             researchDates={researchDates}
             gameDates={gameDates}

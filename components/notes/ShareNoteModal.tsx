@@ -21,6 +21,7 @@ import { toXSafeUrl } from "@/lib/share-origin";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { CATEGORY_COLORS, CATEGORY_ICONS, DIFFICULTY_LABELS, type Difficulty } from "@/lib/topics";
 import { copyFeynmanCardToClipboard, downloadFeynmanCard } from "@/lib/feynman-card-canvas";
+import { playSfx } from "@/lib/sound";
 
 interface ShareNoteModalProps {
   isOpen: boolean;
@@ -159,10 +160,12 @@ export default function ShareNoteModal({
     };
     const success = await copyFeynmanCardToClipboard(cardData);
     if (success) {
+      playSfx("stamp");
       setCopiedCard(true);
       setTimeout(() => setCopiedCard(false), 2500);
     } else {
       await downloadFeynmanCard(cardData);
+      playSfx("stamp");
     }
   }
 

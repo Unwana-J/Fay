@@ -93,6 +93,9 @@ export type SoundEffect =
   | "complete"
   | "victory"
   | "claim"
+  | "micStart"
+  | "micStop"
+  | "stamp"
   | "click";
 
 export interface PlaySfxOptions {
@@ -319,6 +322,44 @@ export function playSfx(effect: SoundEffect, options?: PlaySfxOptions): void {
           // Crisp antique-gold bell chime for XP / Daily Vow claims
           scheduleWarmNote(ctx, { freq: 659.25, startTime: now, duration: 0.22, gain: 0.13, type: "sine", filterFreq: 3000 });
           scheduleWarmNote(ctx, { freq: 987.77, startTime: now + 0.075, duration: 0.42, gain: 0.14, type: "sine", filterFreq: 3200 });
+          break;
+        }
+
+        case "micStart": {
+          // Gentle studio two-tone ascending cue (G4 → C5) played before capture starts
+          scheduleWarmNote(ctx, { freq: 392.0, startTime: now, duration: 0.085, gain: 0.11, type: "sine", filterFreq: 2000, attack: 0.004 });
+          scheduleWarmNote(ctx, { freq: 523.25, startTime: now + 0.06, duration: 0.11, gain: 0.12, type: "sine", filterFreq: 2400, attack: 0.004 });
+          break;
+        }
+
+        case "micStop": {
+          // Gentle studio two-tone descending cue (C5 → G4) played after capture stops
+          scheduleWarmNote(ctx, { freq: 523.25, startTime: now, duration: 0.085, gain: 0.11, type: "sine", filterFreq: 2200, attack: 0.004 });
+          scheduleWarmNote(ctx, { freq: 392.0, startTime: now + 0.06, duration: 0.14, gain: 0.11, type: "sine", filterFreq: 1800, attack: 0.004 });
+          break;
+        }
+
+        case "stamp": {
+          // Crisp parchment seal / proof-card export confirmation (warm low thump + brass harmonic)
+          scheduleWarmNote(ctx, {
+            freq: 260,
+            endFreq: 180,
+            startTime: now,
+            duration: 0.075,
+            gain: 0.14,
+            type: "triangle",
+            filterFreq: 750,
+            attack: 0.003,
+          });
+          scheduleWarmNote(ctx, {
+            freq: 783.99,
+            startTime: now + 0.035,
+            duration: 0.24,
+            gain: 0.1,
+            type: "sine",
+            filterFreq: 2600,
+            attack: 0.004,
+          });
           break;
         }
 
