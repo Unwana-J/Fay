@@ -110,7 +110,7 @@ export default function SlidesViewerClient({
 
   if (error || (!deck && !code)) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center px-4 text-center" style={{ background: "var(--bg)" }}>
+      <div className="min-h-dvh flex flex-col items-center justify-center px-4 text-center" style={{ background: "var(--bg)" }}>
         <div className="text-5xl mb-4">🎤</div>
         <h1 className="font-space font-bold text-2xl mb-2" style={{ color: "var(--text)" }}>Slide deck not found</h1>
         <p className="text-sm mb-6" style={{ color: "var(--text-dim)" }}>This link may be broken or expired.</p>
@@ -123,7 +123,7 @@ export default function SlidesViewerClient({
 
   if (!deck) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: "var(--bg)" }}>
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-4" style={{ background: "var(--bg)" }}>
         <div className="relative w-20 h-20 flex items-center justify-center">
           <motion.div 
             className="absolute inset-0 rounded-full border-2 border-dashed border-[var(--gold)]"
@@ -142,7 +142,7 @@ export default function SlidesViewerClient({
   const slide = deck.slides[currentSlide];
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: "var(--bg)" }}>
+    <div className="min-h-dvh flex flex-col" style={{ background: "var(--bg)" }}>
       {/* Header */}
       <div className="flex items-center justify-between px-4 sm:px-8 py-3.5 border-b" style={{ borderColor: "var(--border-dim)", background: "var(--bg)" }}>
         <div className="flex items-center gap-3">

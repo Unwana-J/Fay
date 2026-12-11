@@ -171,7 +171,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
 
   return (
     <>
-      <aside className="h-dvh w-60 surface-panel flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <aside className="h-dvh w-60 surface-panel flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
 
         {/* ── Wordmark ── */}
         <div className="px-5 pt-6 pb-4 flex items-center justify-between" style={{ borderBottom: "1px solid var(--border-dim)" }}>

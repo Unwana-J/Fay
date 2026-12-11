@@ -72,7 +72,7 @@
 html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
-  overscroll-behavior: none;
+  overscroll-behavior-x: none;
 }
 
 html, body {
@@ -83,25 +83,53 @@ html, body {
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
   overflow-x: clip;
-  max-width: 100vw;
+  width: 100%;
+  max-width: 100%;
   position: relative;
   overscroll-behavior-x: none;
 }
 
 /* ── Mobile-Native Touch & Input Baseline ── */
-button, a, [role="button"] {
+button, a, [role="button"], [role="tab"], label, summary {
   touch-action: manipulation;
 }
 
-button, [role="button"] {
+button, [role="button"], [role="tab"], nav a, header a, .nav-item, .btn-terra, .btn-olive, .btn-ghost {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
 
+/* ── Touch-Only Refinements (zero effect on desktop mouse/trackpad) ── */
 @media (pointer: coarse) {
+  html, body {
+    overscroll-behavior: none;
+  }
   input, textarea, select, .tiptap, [contenteditable="true"] {
     font-size: max(16px, 1rem);
+  }
+  .nav-item:active {
+    transform: scale(0.98);
+    background: rgba(68, 78, 44, 0.06);
+  }
+}
+
+/* ── Installed PWA Only (standalone home-screen launch — untouched in browser tabs) ── */
+@media (display-mode: standalone) {
+  html, body {
+    overscroll-behavior: none;
+  }
+  #fey-mobile-scroll {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  #fey-mobile-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  button img, a img, nav img, header img, nav svg, header svg {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
 }
 
@@ -539,7 +567,9 @@ body::before {
   color: var(--text-dim);
   padding: 8px;
 }
-.react-flow__controls-button:hover { background: var(--bg-input); color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .react-flow__controls-button:hover { background: var(--bg-input); color: var(--text); }
+}
 .react-flow__minimap {
   background: var(--bg-card);
   border: 1px solid var(--olive-dim);

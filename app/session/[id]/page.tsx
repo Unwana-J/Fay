@@ -2112,7 +2112,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   }
 
   return (
-    <div className="min-h-screen p-4 sm:p-8 max-w-5xl mx-auto">
+    <div className="min-h-full md:min-h-dvh p-4 sm:p-8 max-w-5xl mx-auto">
       {/* Header */}
       <div className="flex items-center justify-between mb-6 sm:mb-8">
         <button onClick={handleAbandon} className="flex items-center gap-1.5 text-xs font-semibold hover:text-[var(--text)] transition-colors" style={{ color: "var(--text-dim)" }}>

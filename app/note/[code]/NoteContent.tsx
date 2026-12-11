@@ -271,7 +271,7 @@ export default function NoteContent({
 
   if (!note) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
+      <div className="min-h-dvh flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
         <div className="w-16 h-16 rounded-2xl surface flex items-center justify-center mb-5 border border-[var(--border)]">
           <Feather size={28} className="text-[var(--terra)]" />
         </div>
@@ -302,7 +302,7 @@ export default function NoteContent({
   const readTimeMin = Math.max(1, Math.ceil(wordCount / 200));
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-base)] text-[var(--text)]">
+    <div className="min-h-dvh flex flex-col bg-[var(--bg-base)] text-[var(--text)]">
       {/* ── Editorial Top Navigation Bar ── */}
       <header
         className="w-full border-b sticky top-0 z-30 backdrop-blur-md bg-[var(--bg-base)]/90"

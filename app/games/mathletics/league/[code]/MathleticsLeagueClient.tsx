@@ -891,7 +891,7 @@ export default function MathleticsLeagueClient({
   const isTimeCritical = timeLeft <= Math.min(7, Math.round(questionTimeLimit * 0.25));
 
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-6 max-w-4xl mx-auto space-y-6">
+    <div className="min-h-full md:min-h-dvh py-8 px-4 sm:px-6 max-w-4xl mx-auto space-y-6">
       {/* ── TOP BREADCRUMB NAVIGATION ── */}
       <div className="flex items-center justify-between gap-4">
         <button

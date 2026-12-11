@@ -1491,7 +1491,7 @@ export default function LeagueArenaClient({
   const currentQ = questions[currentIndex];
 
   return (
-    <div className="min-h-screen p-4 sm:p-8 max-w-4xl mx-auto space-y-6">
+    <div className="min-h-full md:min-h-dvh p-4 sm:p-8 max-w-4xl mx-auto space-y-6">
       {/* Top Breadcrumb */}
       <div className="flex items-center justify-between gap-2">
         {phase === "playing" ? (

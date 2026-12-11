@@ -278,7 +278,7 @@ function ConfirmModal({
 export default function DiscoverPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center text-xs text-[var(--text-mute)] font-space">
+      <div className="min-h-full md:min-h-dvh flex items-center justify-center text-xs text-[var(--text-mute)] font-space">
         Loading Discover Dashboard...
       </div>
     }>
@@ -370,7 +370,7 @@ function DiscoverPageContent() {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="min-h-screen p-4 sm:p-8 max-w-5xl mx-auto"
+      className="min-h-full md:min-h-dvh p-4 sm:p-8 max-w-5xl mx-auto"
     >
       {/* Header */}
       <motion.div variants={cardVariants} className="mb-6">

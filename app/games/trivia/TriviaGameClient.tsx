@@ -1008,7 +1008,7 @@ function GameScreen({
   };
 
   return (
-    <div className="min-h-[calc(100dvh-8rem)] md:min-h-screen px-3.5 py-4 sm:p-8 pb-20 md:pb-8 max-w-2xl mx-auto flex flex-col">
+    <div className="min-h-[calc(100dvh-8rem)] md:min-h-dvh px-3.5 py-4 sm:p-8 pb-20 md:pb-8 max-w-2xl mx-auto flex flex-col">
       {/* Top Bar */}
       <div>
         <div className="flex items-center justify-between mb-2.5 sm:mb-3 text-xs font-semibold">

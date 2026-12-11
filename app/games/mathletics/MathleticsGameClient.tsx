@@ -694,7 +694,7 @@ export default function MathleticsGameClient({
   };
 
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-6 max-w-4xl mx-auto">
+    <div className="min-h-full md:min-h-dvh py-8 px-4 sm:px-6 max-w-4xl mx-auto">
       {/* ── Top Back Navigation Bar ── */}
       <div className="flex items-center justify-between gap-2 mb-4">
         {activeTab === "arena" && gameState !== "setup" ? (

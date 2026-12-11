@@ -332,7 +332,7 @@ export default function AdminPage() {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg-base)]">
+      <div className="min-h-dvh flex items-center justify-center p-4 bg-[var(--bg-base)]">
         <div className="text-xs font-mono text-[var(--text-mute)]">Checking session...</div>
       </div>
     );
@@ -340,7 +340,7 @@ export default function AdminPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg-base)]">
+      <div className="min-h-dvh flex items-center justify-center p-4 bg-[var(--bg-base)]">
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
@@ -423,7 +423,7 @@ export default function AdminPage() {
   const hiddenFeatureCount = FEATURE_DEFINITIONS.length - activeFeatureCount;
 
   return (
-    <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text)] pb-16">
+    <div className="min-h-dvh bg-[var(--bg-base)] text-[var(--text)] pb-16">
       {/* ── Top Header Bar ── */}
       <header
         className="sticky top-0 z-30 border-b backdrop-blur-md bg-[var(--bg-base)]/90 px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4"

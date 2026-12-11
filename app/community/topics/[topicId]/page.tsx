@@ -38,7 +38,7 @@ export default function TopicLeaderboardPage() {
   const catColor = topic ? CATEGORY_COLORS[topic.category] || "var(--terra)" : "var(--terra)";
 
   if (!topic) return (
-    <div className="flex items-center justify-center h-screen text-sm" style={{ color: "var(--text-mute)" }}>
+    <div className="flex items-center justify-center h-full md:h-dvh text-sm" style={{ color: "var(--text-mute)" }}>
       Topic not found. <button onClick={() => router.back()} className="ml-2 underline">Go back</button>
     </div>
   );

@@ -1530,7 +1530,7 @@ export default function ArticulateRoomPage({
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4">
+      <div className="min-h-full md:min-h-dvh flex flex-col items-center justify-center p-6 text-center space-y-4">
         <div className="relative flex items-center justify-center">
           <div className="absolute -inset-4 rounded-full border border-[var(--gold)]/30 border-dashed animate-[spin_10s_linear_infinite]" />
           <FeyLogo size={48} spinning={true} />
@@ -1544,7 +1544,7 @@ export default function ArticulateRoomPage({
 
   if (error || !room) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4 max-w-md mx-auto">
+      <div className="min-h-full md:min-h-dvh flex flex-col items-center justify-center p-6 text-center space-y-4 max-w-md mx-auto">
         <AlertCircle className="w-10 h-10 text-[var(--terra)]" />
         <h2 className="font-space font-bold text-xl text-[var(--text)]">
           Room Unavailable
@@ -1699,7 +1699,7 @@ export default function ArticulateRoomPage({
       : "Speaker";
 
   return (
-    <div className="min-h-screen p-3.5 sm:p-6 md:p-8 max-w-6xl mx-auto flex flex-col justify-center relative overflow-hidden">
+    <div className="min-h-full md:min-h-dvh p-3.5 sm:p-6 md:p-8 max-w-6xl mx-auto flex flex-col justify-center relative overflow-hidden">
       {/* Floating Animated Reactions */}
       <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden">
         <AnimatePresence>

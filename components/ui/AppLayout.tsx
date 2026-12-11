@@ -93,7 +93,7 @@ export default function AppLayout({
   if (isVatar) {
     return (
       <MotionConfig reducedMotion="user">
-        <main className="min-h-dvh flex flex-col w-full">{children}</main>
+        <main className="min-h-dvh flex flex-col w-full max-w-full overflow-x-clip">{children}</main>
       </MotionConfig>
     );
   }
@@ -109,7 +109,7 @@ export default function AppLayout({
       <InitialOnboardedContext.Provider value={initialOnboarded}>
         <MotionConfig reducedMotion="user">
           <AuthGate>
-            <main className="min-h-dvh flex flex-col w-full">
+            <main className="min-h-dvh flex flex-col w-full max-w-full overflow-x-clip">
               {children}
             </main>
             {!isPublicLanding && <FloatingFeedbackWidget />}
@@ -165,7 +165,7 @@ export default function AppLayout({
         <main className="flex-1 h-dvh md:h-auto md:min-h-dvh flex flex-col md:ml-60 w-full max-w-full min-w-0 overflow-hidden md:overflow-x-clip">
           {/* Mobile top bar */}
           <header
-            className="md:hidden shrink-0 z-30 pt-[env(safe-area-inset-top)] border-b bg-[var(--bg-base)]"
+            className="md:hidden shrink-0 z-30 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] border-b bg-[var(--bg-base)]"
             style={{ borderColor: "var(--border-dim)" }}
           >
             <div className="flex items-center justify-between px-3 h-14">
@@ -226,7 +226,7 @@ export default function AppLayout({
 
           <div
             id="fey-mobile-scroll"
-            className={`flex-1 min-h-0 overflow-y-auto overscroll-contain md:overflow-visible md:pb-0 ${
+            className={`flex-1 min-h-0 w-full max-w-full min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:overflow-visible md:pl-0 md:pr-0 md:pb-0 ${
               isImmersiveRoute(pathname)
                 ? "pb-[env(safe-area-inset-bottom,0px)]"
                 : "pb-[calc(4rem+env(safe-area-inset-bottom,0px))]"

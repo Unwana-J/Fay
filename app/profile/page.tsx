@@ -215,7 +215,7 @@ export default function ProfilePage() {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="min-h-screen p-4 sm:p-8 max-w-5xl mx-auto"
+      className="min-h-full md:min-h-dvh p-4 sm:p-8 max-w-5xl mx-auto"
     >
       <motion.div variants={cardVariants} className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
