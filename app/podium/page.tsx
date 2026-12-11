@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import GameSeoGuide from "@/components/seo/GameSeoGuide";
 import {
   Mic,
   Shuffle,
@@ -333,7 +334,7 @@ function PodiumPageInner() {
 
   // ── Render ────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden" style={{ background: "var(--bg-base)" }}>
+    <div className="min-h-full md:min-h-dvh w-full max-w-full overflow-x-clip" style={{ background: "var(--bg-base)" }}>
       <AnimatePresence mode="wait">
 
         {/* ════════════════════════════════════════
@@ -509,6 +510,10 @@ function PodiumPageInner() {
                 </div>
               </div>
             )}
+
+            <div className="w-full max-w-4xl">
+              <GameSeoGuide gameKey="podium" className="pb-12" />
+            </div>
           </motion.div>
         )}
 
@@ -521,7 +526,7 @@ function PodiumPageInner() {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className="min-h-screen flex flex-col items-center justify-center px-4 py-12 relative"
+            className="min-h-full md:min-h-dvh flex flex-col items-center justify-center px-4 py-12 relative"
           >
             {/* Top Back Navigation */}
             <div className="absolute top-6 left-4 sm:left-8">
@@ -806,7 +811,7 @@ function PodiumPageInner() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="min-h-screen flex flex-col items-center justify-center px-4 text-center"
+            className="min-h-full md:min-h-dvh flex flex-col items-center justify-center px-4 text-center"
           >
             {/* Spinning active ring around branded Fey logo */}
             <div className="relative w-28 h-28 flex items-center justify-center mb-6">

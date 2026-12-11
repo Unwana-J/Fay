@@ -9,6 +9,9 @@ import type { Metadata } from "next";
 import MathleticsGameClient, { type ChallengerInfo } from "./MathleticsGameClient";
 import { decodeChallengeFromUrl, type MathleticsChallenge } from "@/lib/mathletics-challenge";
 import FeatureGate from "@/components/ui/FeatureGate";
+import GameSeoGuide from "@/components/seo/GameSeoGuide";
+import JsonLd, { breadcrumbJsonLd, faqJsonLd, gameJsonLd } from "@/components/seo/JsonLd";
+import { GAME_SEO_CONTENT } from "@/lib/seo";
 
 export async function generateMetadata({
   searchParams,
@@ -56,18 +59,20 @@ export async function generateMetadata({
   const pct = pctRaw ? parseInt(pctRaw, 10) : Math.round((score / total) * 100) || 0;
   const author = byRaw && byRaw !== "Scholar" ? byRaw : "Challenger";
 
+  const seo = GAME_SEO_CONTENT.mathletics;
   const title = isChallenge
     ? `${author} scored ${pct}% on Quant · Can you calculate faster? · Fey`
-    : "Quant Mental Arena · Fey";
+    : seo.title;
 
   const description = isChallenge
     ? `${author} scored ${score}/${total} (${pct}% accuracy) in 25-second rounds on Quant. Answer the exact same questions and see if you can out-calculate them.`
-    : "25-second mental math, algebra, probability, and geometry challenges. Sharpen your quantitative intuition on Fey.";
+    : seo.description;
 
   return {
     title,
     description,
-    alternates: { canonical: "/games/mathletics" },
+    keywords: seo.keywords,
+    alternates: { canonical: seo.canonicalPath },
     openGraph: {
       title,
       description,
@@ -118,16 +123,31 @@ export default async function MathleticsPage({
     };
   }
 
+  const seo = GAME_SEO_CONTENT.mathletics;
+  const gameSchema = gameJsonLd("mathletics");
+
   return (
     <FeatureGate
       flag="enableMathletics"
       title="Quant is under revamp"
       message="We're tuning the question banks and calculation arena. Quant will be back shortly."
     >
+      {gameSchema && <JsonLd data={gameSchema} />}
+      <JsonLd data={faqJsonLd(seo.faq)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Fey", path: "/" },
+          { name: "Smart Games", path: "/games" },
+          { name: seo.breadcrumbName, path: seo.canonicalPath },
+        ])}
+      />
       <MathleticsGameClient
         initialChallenge={initialChallenge}
         challengerInfo={challengerInfo}
       />
+      <div className="px-4 sm:px-8 pb-16">
+        <GameSeoGuide gameKey="mathletics" />
+      </div>
     </FeatureGate>
   );
 }

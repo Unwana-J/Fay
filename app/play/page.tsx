@@ -16,6 +16,7 @@ import Link from "next/link";
 import BoardMap from "./BoardMap";
 import { type GamePhase } from "@/store/useGameStore";
 import { useAppStore } from "@/store/useAppStore";
+import GameSeoGuide from "@/components/seo/GameSeoGuide";
 
 const stageVariants = {
   enter: { opacity: 0, x: 20 },
@@ -129,9 +130,12 @@ export default function PlayPage() {
   }, [pauseGame]);
 
   return (
-    <div className="min-h-screen p-4 sm:p-8 max-w-5xl mx-auto flex flex-col justify-center gap-6 relative">
+    <div className="min-h-full md:min-h-dvh p-4 sm:p-8 max-w-5xl mx-auto flex flex-col justify-center gap-6 relative">
       {phase === "setup" ? (
-        <SetupScreen onStart={handleStartGame} />
+        <>
+          <SetupScreen onStart={handleStartGame} />
+          <GameSeoGuide gameKey="articulate" className="pb-12" />
+        </>
       ) : (
         <div className="space-y-6">
           {/* Back to Games link */}

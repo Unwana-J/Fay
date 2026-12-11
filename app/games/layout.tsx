@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import JsonLd, { gamesJsonLd } from "@/components/seo/JsonLd";
+import { GAME_SEO_CONTENT, SITE_NAME } from "@/lib/seo";
 
-const title = "Fun Intellectual Games to Play Online: Trivia, Word & Party Games · Fey";
-const description =
-  "Play free intellectual games on Fey: Naija Trivia with 1,000+ questions, Online Articulate word party game, and The Podium hot-take presentation game. Smart games for friends, students, and curious adults.";
+const seo = GAME_SEO_CONTENT.hub;
 
 export const metadata: Metadata = {
-  title,
-  description,
-  openGraph: { title, description, siteName: "Fey", type: "website", locale: "en_NG" },
-  twitter: { card: "summary_large_image", title, description },
+  title: seo.title,
+  description: seo.description,
+  keywords: seo.keywords,
+  alternates: { canonical: seo.canonicalPath },
+  openGraph: {
+    title: seo.title,
+    description: seo.description,
+    siteName: SITE_NAME,
+    type: "website",
+    url: seo.canonicalPath,
+    locale: "en_NG",
+  },
+  twitter: { card: "summary_large_image", title: seo.title, description: seo.description },
 };
 
 export default function GamesLayout({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <JsonLd data={gamesJsonLd()} />
-      {children}
-    </>
-  );
+  return children;
 }

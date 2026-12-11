@@ -1,18 +1,40 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { GAME_SEO_CONTENT, SITE_NAME } from "@/lib/seo";
+import JsonLd, { breadcrumbJsonLd, faqJsonLd, gameJsonLd } from "@/components/seo/JsonLd";
 
-const title = "Online Articulate: Free Word Description Party Game · Fey";
-const description =
-  "Play Articulate online for free. Describe words to your team before the timer runs out, with speech recognition and an AI referee. A fun, fast party game for friends, family, and game night.";
+const seo = GAME_SEO_CONTENT.articulate;
 
 export const metadata: Metadata = {
-  title,
-  description,
-  keywords: ["online Articulate", "Articulate game online", "word description game", "party games for friends", "game night ideas", "Taboo alternative"],
-  openGraph: { title, description, siteName: "Fey", type: "website", locale: "en_NG" },
-  twitter: { card: "summary_large_image", title, description },
+  title: seo.title,
+  description: seo.description,
+  keywords: seo.keywords,
+  alternates: { canonical: seo.canonicalPath },
+  openGraph: {
+    title: seo.title,
+    description: seo.description,
+    siteName: SITE_NAME,
+    type: "website",
+    url: seo.canonicalPath,
+    locale: "en_NG",
+  },
+  twitter: { card: "summary_large_image", title: seo.title, description: seo.description },
 };
 
 export default function PlayLayout({ children }: { children: ReactNode }) {
-  return children;
+  const gameSchema = gameJsonLd("articulate");
+  return (
+    <>
+      {gameSchema && <JsonLd data={gameSchema} />}
+      <JsonLd data={faqJsonLd(seo.faq)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Fey", path: "/" },
+          { name: "Smart Games", path: "/games" },
+          { name: seo.breadcrumbName, path: seo.canonicalPath },
+        ])}
+      />
+      {children}
+    </>
+  );
 }

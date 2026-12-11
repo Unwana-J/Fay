@@ -1292,3 +1292,74 @@
   2. **Grouped Feature Controls Component (`components/admin/FeatureControlsPanel.tsx`, `app/admin/page.tsx`)**: Extracted the switches UI into a dedicated panel rendering separate **Games** and **Study Rooms & Classrooms** cards with live `X / Y ACTIVE` badges and quick-open route links. Within **Games**, Articulate's local and online modes sit inside an indented Articulate sub-group, and Naija Trivia Arcade's 3 sub-modes nest directly beneath the parent Trivia switch with a muted `Parent hidden` badge whenever the parent switch is off.
 - **"Building in Public" Content Takeaway**:
   > *"Flat feature-flag lists don't scale past five switches. Adding `section` and `parentKey` metadata directly onto your flag definitions lets your admin UI render real product hierarchy—and immediately show when child modes are shadowed by a disabled parent switch."*
+
+
+---
+
+## Smart Games SEO Quick Wins: Intent-Matched Metadata, Per-Game Structured Data & Below-the-Fold Editorial Guides
+
+- **Date / Phase**: 11 Dec 2026 — Phase 2, SEO & Organic Acquisition
+- **The Problem / Context**:
+  Fey's baseline SEO had only 9 routes in `app/sitemap.ts` (omitting `/games/mathletics` completely), `/games` didn't target `"smart games"` in its `<title>` or canonical metadata, and all five game surfaces (`/games`, `/games/trivia`, `/games/mathletics`, `/play`, `/podium`) were interactive UI shells with minimal crawlable editorial copy, no per-route `VideoGame` / `BreadcrumbList` / `FAQPage` JSON-LD, and sparse internal cross-linking between games.
+- **User Insight & Guiding Philosophy**:
+  Ranking for broad head terms like `"smart games"` starts by giving every game route a clean, intent-matched primary keyword cluster, rich structured data, and helpful below-the-fold rules & FAQs that search engines and AI answer engines can index—without cluttering active gameplay above the fold.
+- **Architectural & Product Landing**:
+  1. **Centralized Game SEO Registry (`lib/seo.ts`)**: Expanded `SITE_KEYWORDS` with `"smart games"` and browser/brain game clusters, and added `GAME_SEO_CONTENT` holding per-route `title`, `description`, `keywords`, `canonicalPath`, `howToPlay`, `faq`, and `relatedLinks` for `/games`, `/games/trivia`, `/games/mathletics`, `/play`, and `/podium`.
+  2. **Per-Game & Breadcrumb Structured Data (`components/seo/JsonLd.tsx`)**: Added `gameJsonLd(slug)` (`VideoGame` with `isAccessibleForFree: true`) and `breadcrumbJsonLd(items)` (`BreadcrumbList`), wired alongside `FAQPage` JSON-LD across all five game routes.
+  3. **Editorial Below-the-Fold Guide (`components/seo/GameSeoGuide.tsx`)**: Built a reusable, semantic-HTML guide component (3-step how-to-play cards, native `<details>/<summary>` FAQs, and internal cross-link cards) rendered cleanly below the fold on `/games`, `/games/trivia`, `/games/mathletics`, and strictly on the initial `setup`/`lobby` states of `/play` and `/podium` so active gameplay and presenter mode stay distraction-free.
+  4. **Sitemap & GEO Sync (`app/sitemap.ts`, `public/llms.txt`)**: Added `/games/mathletics` to `sitemap.ts`, raised `/games` priority to `0.95`, added explicit `alternates.canonical` across game layouts, and aligned `public/llms.txt` with the `"smart games"` / `"smart browser games"` positioning.
+- **"Building in Public" Content Takeaway**:
+  > *"Interactive web games are invisible to Google when the page is just a button and a canvas. Adding a clean, below-the-fold 'How to Play + FAQ + Related Games' guide on the lobby screen—paired with `VideoGame`, `FAQPage`, and `BreadcrumbList` JSON-LD—gives crawlers rich semantic context while keeping gameplay 100% distraction-free."*
+
+
+---
+
+## Programmatic SEO Engine: Static Content Hubs from Existing Topic, Trivia & Podium Banks
+
+- **Date / Phase**: 11 Dec 2026 — Phase 2, Programmatic SEO & Organic Acquisition
+- **The Problem / Context**:
+  Fey already held ~1 MB of curated domain content inside `lib/topics.ts` (22 disciplines, 1,000+ prompts), `lib/trivia-questions.ts` (1,000+ Nigerian & general knowledge Q&As with explanations), and `lib/podium-topics.ts` (60+ PowerPoint Party hot takes), yet 0% of it was crawlable by search engines because it only hydrated inside interactive client screens. Meanwhile, generating 1,000 single-sentence pages would risk thin-content penalties.
+- **User Insight & Guiding Philosophy**:
+  Turn existing high-value content banks into **high-depth, zero-thin-content static hubs** that match real mid-tail search intent (*"PowerPoint party topics"*, *"Nigerian history trivia questions"*, *"Feynman Technique topics"*), give visitors immediate interactive value with zero JS overhead, and funnel organic traffic directly into live Fey games and daily speaking sessions.
+- **Architectural & Product Landing**:
+  1. **Deterministic Programmatic Helpers (`lib/programmatic-seo.ts`)**: Built URL-safe category slugging, balanced Easy/Medium/Hard trivia sample selection with explanations, grouped Podium prompt lists, and category aggregations derived directly from `TOPIC_BANK`, `TRIVIA_QUESTIONS`, and `PODIUM_TOPICS`.
+  2. **PowerPoint Party Directory (`app/podium/topics/page.tsx`)**: Server-rendered directory of all 60+ curated Podium prompts grouped by category with jump-nav anchors, talking-point seeds, `ItemList` + `FAQPage` + `BreadcrumbList` JSON-LD, and direct CTAs into `/podium`.
+  3. **Trivia Category Preview Hubs (`app/games/trivia/[category]/page.tsx`)**: Statically generated (`generateStaticParams`) pages for `history`, `pop-culture`, `general-knowledge`, and `sports` featuring 12 balanced sample questions with zero-JS `<details>` answer/explanation reveals, `Quiz` + `FAQPage` + `BreadcrumbList` JSON-LD, and cross-links.
+  4. **Feynman Topic Library (`app/topics/page.tsx`, `app/topics/[category]/page.tsx`)**: Master directory plus 22 statically generated discipline hubs grouping prompts across Novice, Scholar, and Expert tiers with tags, discipline-specific FAQs, and adjacent-discipline cross-links.
+  5. **Sitemap & Internal Link Mesh (`app/sitemap.ts`, `lib/seo.ts`, `public/llms.txt`)**: Expanded the dynamic sitemap from 10 to **38 rich indexable URLs** and wired cross-links from `/games`, `/games/trivia`, `/podium`, and `public/llms.txt` into the new directories.
+- **"Building in Public" Content Takeaway**:
+  > *"Before writing a single blog post for SEO, audit your `lib/` folder. Most interactive apps already sit on hundreds of kilobytes of curated prompts, questions, and datasets invisible to Google—grouping them into 25–40 high-depth static hubs beats 1,000 thin doorway pages every time."*
+
+
+---
+
+## Universal Mobile & Desktop Viewport Tightening: Fixing Horizontal Scroll Bleed, `100vh` Slack & Control Selection
+
+- **Date / Phase**: 11 Dec 2026 — Phase 2, Mobile-Native PWA Polish
+- **The Problem / Context**:
+  Even with `overflow-x: clip` on `html, body` and a locked mobile app shell in `AppLayout.tsx`, the installed PWA still felt loose and could drift sideways on phones. Two subtle CSS issues caused it: (1) `#fey-mobile-scroll` set `overflow-y: auto` without `overflow-x: hidden`, which per the CSS Overflow spec silently coerces `overflow-x` to `auto` on the main scroll container; (2) 26 route wrappers still used `min-h-screen` / `h-screen` (`100vh`), creating dead vertical scroll slack inside the mobile shell (and classic `100vh` clipping on standalone pages), while `html, body` used `max-width: 100vw` (which includes desktop/Android scrollbar width). Additionally, navigation links (`nav a`, `header a`, `[role="tab"]`, `.nav-item`) were not covered by the `user-select: none` control rule.
+- **User Insight & Guiding Philosophy**:
+  Fix the universal viewport and touch-control defects first in a way that improves both desktop web and mobile PWA without altering desktop scrolling or text selection inside real reading content.
+- **Architectural & Product Landing**:
+  1. **Scroll Container X-Axis Lock (`components/ui/AppLayout.tsx`)**: Added `w-full max-w-full min-w-0 overflow-x-hidden` alongside `overflow-y-auto` on `#fey-mobile-scroll` (resetting cleanly to `md:overflow-visible` on desktop) and `max-w-full overflow-x-clip` on standalone `<main>` wrappers.
+  2. **Root Width & UI Control Selection (`app/globals.css`)**: Replaced `max-width: 100vw` with `width: 100%; max-width: 100%` on `html, body`, and expanded `user-select: none` / `-webkit-touch-callout: none` to cover `[role="tab"]`, `nav a`, `header a`, `.nav-item`, `.btn-terra`, `.btn-olive`, and `.btn-ghost` while preserving full text selection in prose and notes.
+  3. **Zero Legacy `100vh` Across Routes (14 route files)**: Replaced `min-h-screen` / `h-screen` with `min-h-dvh` on standalone routes (`/note/[code]`, `/admin`, `/podium/slides/[code]`) and `min-h-full md:min-h-dvh` (or `h-full md:h-dvh`) on in-shell routes so short screens fill the inner mobile viewport cleanly without dead scroll slack.
+- **"Building in Public" Content Takeaway**:
+  > *"CSS gotcha that makes PWAs drift sideways even when `body` has `overflow-x: clip`: putting `overflow-y: auto` on your inner app-shell scroll container without `overflow-x: hidden` silently turns `overflow-x` into `auto`. Pair it with `min-h-full md:min-h-dvh` instead of `min-h-screen` and the whole shell snaps into place without touching desktop."*
+
+
+---
+
+## AI Search (GEO) Readiness: `llms-full.txt`, Smart Games Comparison Page & Enriched Entity Graph
+
+- **Date / Phase**: 11 Dec 2026 — Phase 2, Generative Engine Optimization (GEO)
+- **The Problem / Context**:
+  AI answer engines (ChatGPT Search, Perplexity, Gemini, Claude, Google AI Overviews) synthesize recommendations from extractable facts, neutral comparison tables, and machine-readable dossiers—not marketing copy. While Fey already had `public/llms.txt` and AI-welcoming `robots.ts` rules, it lacked a full citation-ready Markdown dossier (`llms-full.txt`), a `<head>` discovery link, a neutral comparison/alternatives page for `"alternative to Articulate / Kahoot / Lumosity / PowerPoint Night"` queries, and free-access/keyword/screenshot metadata on the root `WebApplication` JSON-LD entity.
+- **User Insight & Guiding Philosophy**:
+  Make Fey effortless for LLMs to parse, verify, and quote verbatim by providing one canonical, neutral source of truth across Markdown (`llms.txt` + `llms-full.txt`), semantic HTML comparison tables (`/games/alternatives`), and enriched Schema.org JSON-LD.
+- **Architectural & Product Landing**:
+  1. **Full AI Dossier (`public/llms-full.txt`, `public/llms.txt`, `app/layout.tsx`)**: Added a structured Markdown reference containing Fey's extractable spec sheet, comparison matrix, core learning modes, FAQs, and all key directory URLs, linked from `llms.txt` and advertised via `<link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs.txt" />` in `app/layout.tsx`.
+  2. **Neutral Comparison & Alternatives Hub (`app/games/alternatives/page.tsx`)**: Built a server-rendered comparison table mapping high-intent searches (*Online Articulate / Taboo*, *PowerPoint Night*, *Kahoot / Trivia Crack*, *Lumosity / Brilliant drills*) to Fey's free browser modes, paired with `ItemList`, `FAQPage`, and `BreadcrumbList` JSON-LD and wired into `app/sitemap.ts` (now **39 indexable URLs**) and `lib/seo.ts`.
+  3. **Enriched Entity Graph (`components/seo/JsonLd.tsx`)**: Added `isAccessibleForFree: true`, `browserRequirements`, `keywords`, `image`, and expanded `teaches`/`audienceType` on the site-wide `WebApplication` schema.
+- **"Building in Public" Content Takeaway**:
+  > *"AI search engines rarely quote marketing slogans—they quote neutral comparison tables and clean spec sheets. Shipping `llms-full.txt` alongside a factual `/games/alternatives` comparison table gives ChatGPT, Perplexity, and Gemini exact, verifiable facts to cite."*

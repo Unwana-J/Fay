@@ -26,6 +26,11 @@ export const SITE_POSITIONING =
   "A curated new way to learn: discover ideas outside your circle, understand them deeply, and practise explaining them clearly, one short daily session at a time.";
 
 export const SITE_KEYWORDS = [
+  "smart games",
+  "smart games online",
+  "smart browser games",
+  "brain games for adults",
+  "intellectual games",
   "daily learning habit",
   "learn something new every day",
   "Feynman Technique app",
@@ -40,10 +45,13 @@ export const SITE_KEYWORDS = [
   "attention span for teenagers",
   "lifelong learning app",
   "microlearning",
-  "intellectual games",
   "Naija trivia",
+  "Nigerian trivia quiz",
+  "online Articulate",
+  "PowerPoint party game",
   "Quant",
   "mental math game",
+  "quantitative reasoning game",
   "learning app Nigeria",
 ];
 
@@ -215,3 +223,310 @@ export const SITE_FAQ: { q: string; a: string }[] = [
     a: "Fey is built by Lokin Labs, a Nigerian product studio.",
   },
 ];
+
+export type GameSeoKey = "hub" | "trivia" | "mathletics" | "articulate" | "podium";
+
+export type GameSeoContent = {
+  key: GameSeoKey;
+  title: string;
+  description: string;
+  keywords: string[];
+  canonicalPath: string;
+  breadcrumbName: string;
+  eyebrow: string;
+  heading: string;
+  intro: string;
+  howToPlay: { title: string; body: string }[];
+  faq: { q: string; a: string }[];
+  relatedLinks: { label: string; href: string; summary: string }[];
+};
+
+/**
+ * Intent-matched SEO metadata, below-the-fold editorial guides, and FAQs
+ * for Fey's smart games hub and each individual game route.
+ */
+export const GAME_SEO_CONTENT: Record<GameSeoKey, GameSeoContent> = {
+  hub: {
+    key: "hub",
+    title: "Smart Games Online: Free Trivia, Mental Math, Word & Party Games · Fey",
+    description:
+      "Play free smart games in your browser with no download. Test your knowledge in Naija Trivia, race the clock in Quant mental math, play Online Articulate with friends, or host a PowerPoint party on The Podium.",
+    keywords: [
+      "smart games",
+      "smart games online",
+      "smart browser games",
+      "free brain games for adults",
+      "intellectual games online",
+      "smart party games for friends",
+      "Naija trivia",
+      "online Articulate",
+      "mental math game",
+      "PowerPoint party game",
+    ],
+    canonicalPath: "/games",
+    breadcrumbName: "Smart Games",
+    eyebrow: "About The Parlor",
+    heading: "Free Smart Games You Can Play Right in Your Browser",
+    intro:
+      "The Parlor is Fey's collection of free, browser-based smart games designed for curious adults, students, and friends who want something sharper than mindless scrolling. Every game runs instantly on phone or desktop with no download required—play solo to sharpen your reflexes or send a link to challenge your group.",
+    howToPlay: [
+      {
+        title: "Solo Brain Training & Leaderboards",
+        body: "Play Naija Trivia (1,000+ curated questions) or Quant (25-second mental math and quantitative reasoning rounds) to climb the leaderboard and review clear explanations after every round.",
+      },
+      {
+        title: "Live Group & Party Games",
+        body: "Launch Online Articulate for fast team word-description rounds with an AI referee, or open The Podium to spin a hot-take topic and present an instant 5-slide deck to the room.",
+      },
+      {
+        title: "One-Link Friend Challenges",
+        body: "Finish any solo quiz or mental math round and share a challenge link so friends answer the exact same questions and compete head-to-head on your score.",
+      },
+    ],
+    faq: [
+      {
+        q: "What are the best free smart games to play online on Fey?",
+        a: "Fey offers four free browser-based smart games: Naija Trivia (timed Nigerian and general knowledge quiz), Quant (25-second mental math and logic duels), Online Articulate (team word-description party game), and The Podium (hot-take PowerPoint party game).",
+      },
+      {
+        q: "Do I need to download an app or create an account to play?",
+        a: "No. Every smart game on Fey runs directly in your mobile or desktop web browser for free. You can jump straight into a solo round or host a game night with friends in seconds.",
+      },
+      {
+        q: "Which Fey games are best for friends and game night?",
+        a: "Online Articulate is built for teams of 4 or more (pass-the-phone or online rooms), The Podium is ideal for 2 or more players presenting bold takes, and both Naija Trivia and Quant support 1v1 and group challenge links.",
+      },
+    ],
+    relatedLinks: [
+      { label: "Naija Trivia", href: "/games/trivia", summary: "1,000+ timed Nigerian & general knowledge questions" },
+      { label: "Quant Mental Math", href: "/games/mathletics", summary: "25-second calculation, probability & logic duels" },
+      { label: "Online Articulate", href: "/play", summary: "Fast team word-description game with AI referee" },
+      { label: "The Podium", href: "/podium", summary: "Hot-take PowerPoint party game with instant slides" },
+      { label: "PowerPoint Party Topics", href: "/podium/topics", summary: "60+ curated hot-take presentation prompts" },
+      { label: "Smart Games Comparison", href: "/games/alternatives", summary: "How Fey compares to Articulate, Kahoot, Lumosity & PowerPoint Night" },
+      { label: "Feynman Topic Library", href: "/topics", summary: "Browse 1,000+ speaking & learning prompts by discipline" },
+    ],
+  },
+  trivia: {
+    key: "trivia",
+    title: "Naija Trivia: Free Online Nigerian & General Knowledge Quiz · Fey",
+    description:
+      "Play Naija Trivia online for free. 1,000+ timed questions covering Nigerian history, culture, Afrobeats, geography, science, and general knowledge—with explanations, leaderboards, and 1v1 friend challenge links.",
+    keywords: [
+      "Naija trivia",
+      "Nigerian trivia quiz",
+      "Nigerian trivia game online",
+      "smart trivia games",
+      "general knowledge quiz online",
+      "African history trivia",
+      "free quiz game with friends",
+    ],
+    canonicalPath: "/games/trivia",
+    breadcrumbName: "Naija Trivia",
+    eyebrow: "About Naija Trivia",
+    heading: "Timed Nigerian & General Knowledge Trivia with Friend Challenges",
+    intro:
+      "Naija Trivia pairs fast, high-stakes quiz rounds with real depth. Draw from over 1,000 curated questions spanning Nigerian history, music, literature, politics, science, and world affairs—complete with clear explanations after you answer so every round leaves you sharper.",
+    howToPlay: [
+      {
+        title: "Choose Solo Quiz or Group Challenge",
+        body: "Start a solo timed quiz immediately, or create a custom challenge link to send to WhatsApp groups and friends so everyone answers the exact same deck.",
+      },
+      {
+        title: "Beat the Clock for Accuracy & Speed",
+        body: "Each question rewards both right answers and quick recall. Review concise explanations after every round to lock in what you missed.",
+      },
+      {
+        title: "Share Your Score Card & Rematch",
+        body: "Export a clean score card or send a 1v1 challenge link directly from your results screen to see who tops the leaderboard.",
+      },
+    ],
+    faq: [
+      {
+        q: "What topics are included in Naija Trivia?",
+        a: "Naija Trivia features over 1,000 curated questions across Nigerian history, pop culture, music, geography, sports, science, economics, and general knowledge.",
+      },
+      {
+        q: "Can I play Naija Trivia with friends online?",
+        a: "Yes. After any round you can send a 1v1 challenge link with the exact same questions, or create a multi-player quiz challenge with a shared leaderboard.",
+      },
+      {
+        q: "Is Naija Trivia free to play?",
+        a: "Yes. Naija Trivia is completely free in any mobile or desktop browser with no download required.",
+      },
+    ],
+    relatedLinks: [
+      { label: "Nigerian History Trivia", href: "/games/trivia/history", summary: "Sample questions & answers on Nigerian history" },
+      { label: "Pop Culture & Afrobeats Trivia", href: "/games/trivia/pop-culture", summary: "Afrobeats, Nollywood & Naija culture questions" },
+      { label: "General Knowledge Trivia", href: "/games/trivia/general-knowledge", summary: "Science, geography & world affairs questions" },
+      { label: "Sports Trivia", href: "/games/trivia/sports", summary: "Super Eagles, AFCON & global sports questions" },
+      { label: "All Smart Games", href: "/games", summary: "Explore every brain and party game in The Parlor" },
+      { label: "Quant Mental Math", href: "/games/mathletics", summary: "25-second mental math & quantitative reasoning" },
+    ],
+  },
+  mathletics: {
+    key: "mathletics",
+    title: "Quant: Free 25-Second Mental Math & Quantitative Reasoning Game · Fey",
+    description:
+      "Sharpen your numerical intuition with Quant on Fey. Solve 25-second mental math, algebra, probability, and geometry puzzles, learn fast shortcuts, and duel friends with 1v1 challenge links.",
+    keywords: [
+      "mental math game",
+      "quantitative reasoning game",
+      "fast math game online",
+      "smart math puzzles",
+      "probability and algebra quiz",
+      "brain training math game",
+      "1v1 math duel online",
+    ],
+    canonicalPath: "/games/mathletics",
+    breadcrumbName: "Quant",
+    eyebrow: "About Quant",
+    heading: "Fast 25-Second Mental Math & Quantitative Reasoning Duels",
+    intro:
+      "Quant is a fast-paced mental calculation and quantitative reasoning game built to train pattern recognition, estimation, and speed under pressure. Every puzzle is designed to be solved mentally in 25 seconds once you spot the clean shortcut.",
+    howToPlay: [
+      {
+        title: "25 Seconds Per Problem",
+        body: "Tackle rapid-fire mental arithmetic, percentages, algebra, probability, and geometry problems without reaching for a calculator.",
+      },
+      {
+        title: "Learn the Shortcut After Every Round",
+        body: "Review step-by-step mental math breakdowns after your run so you spot the fastest route the next time a similar pattern appears.",
+      },
+      {
+        title: "Challenge Friends on the Exact Same Set",
+        body: "Share a 1v1 duel link or host a group challenge to compare accuracy and speed head-to-head on the same questions.",
+      },
+    ],
+    faq: [
+      {
+        q: "What kind of math is in Quant?",
+        a: "Quant covers mental arithmetic, ratios and percentages, algebra, probability, number patterns, and quick geometry—all calibrated to be solvable in 25 seconds without a calculator.",
+      },
+      {
+        q: "Is Quant good for interview prep or aptitude tests?",
+        a: "Yes. Because every round trains fast mental estimation and pattern spotting under a strict 25-second clock, players use Quant to warm up for consulting, finance, and quantitative aptitude tests.",
+      },
+      {
+        q: "Can I duel a friend in Quant?",
+        a: "Yes. Finish a run and tap share to send a 1v1 challenge link so your friend gets the exact same problems and clock.",
+      },
+    ],
+    relatedLinks: [
+      { label: "All Smart Games", href: "/games", summary: "Explore every brain and party game in The Parlor" },
+      { label: "Naija Trivia", href: "/games/trivia", summary: "1,000+ Nigerian & general knowledge quiz questions" },
+      { label: "The Podium", href: "/podium", summary: "Hot-take PowerPoint party game with AI slides" },
+      { label: "Daily Speaking Challenge", href: "/discover", summary: "Practise explaining ideas clearly in 90 seconds" },
+    ],
+  },
+  articulate: {
+    key: "articulate",
+    title: "Online Articulate: Free Word Description Party Game for Friends · Fey",
+    description:
+      "Play Articulate online for free with friends. Describe words to your team before the timer runs out—with built-in speech recognition, an AI referee, pass-the-phone mode, and online multiplayer rooms.",
+    keywords: [
+      "online Articulate",
+      "Articulate game online free",
+      "word description party game",
+      "smart party games for friends",
+      "Taboo alternative online",
+      "pass the phone party game",
+      "game night word game",
+    ],
+    canonicalPath: "/play",
+    breadcrumbName: "Online Articulate",
+    eyebrow: "About Online Articulate",
+    heading: "Play the Classic Word-Description Party Game Online or Pass-the-Phone",
+    intro:
+      "Online Articulate brings the fast-paced board game energy to any phone or laptop. Split into teams, spin a category, and describe as many words as you can before the timer hits zero—without saying the word itself or any part of it.",
+    howToPlay: [
+      {
+        title: "Pass-the-Phone or Online Rooms",
+        body: "Play together in the same living room on one phone, or create a live room code so friends can join from their own devices anywhere.",
+      },
+      {
+        title: "Describe Fast Without Forbidden Clues",
+        body: "Explain each card clearly to your teammates before your turn time expires. Built-in voice support and an AI referee keep rounds fair and fast.",
+      },
+      {
+        title: "Race Around the Board to Win",
+        body: "Every correct guess moves your team forward across categories—Action, Nature, Object, Person, World, and Random—until one team reaches the score to win.",
+      },
+    ],
+    faq: [
+      {
+        q: "How do you play Online Articulate on Fey?",
+        a: "Form two or more teams, pick your turn duration and score to win, and take turns describing words on screen to your teammates without saying the word, rhymes, or 'sounds like' clues. Each correct guess earns a point.",
+      },
+      {
+        q: "Can we play Articulate online with friends in different locations?",
+        a: "Yes. You can either play locally in pass-the-phone mode or start an online room and share the room link so friends join on their own phones.",
+      },
+      {
+        q: "How many players do you need for Online Articulate?",
+        a: "Online Articulate works best with 4 or more players split into teams of at least 2, making it ideal for game nights, hangouts, and team socials.",
+      },
+    ],
+    relatedLinks: [
+      { label: "All Smart Games", href: "/games", summary: "Explore every brain and party game in The Parlor" },
+      { label: "The Podium", href: "/podium", summary: "Spin a hot take and present a 5-slide deck" },
+      { label: "Naija Trivia", href: "/games/trivia", summary: "Timed Nigerian & general knowledge trivia" },
+      { label: "Friend Classrooms", href: "/classroom", summary: "7-day Speak-to-Unlock study circles with friends" },
+    ],
+  },
+  podium: {
+    key: "podium",
+    title: "The Podium: Free PowerPoint Party & Hot-Take Presentation Game · Fey",
+    description:
+      "Host an instant PowerPoint party online for free. Spin a spicy hot-take topic, jot your angle, and AI builds a bold 5-slide deck in seconds—ready to present live and share with a link.",
+    keywords: [
+      "PowerPoint party game",
+      "PowerPoint party game online",
+      "hot takes presentation game",
+      "funny presentation party game",
+      "AI slide game",
+      "smart party games for adults",
+      "impromptu speaking game",
+    ],
+    canonicalPath: "/podium",
+    breadcrumbName: "The Podium",
+    eyebrow: "About The Podium",
+    heading: "Instant PowerPoint Party & Hot-Take Presentation Game",
+    intro:
+      "The Podium turns any hangout, team social, or game night into a high-energy PowerPoint party—without anyone spending two hours designing slides. Spin a bold prompt (or type your own), add a quick thesis, and let Fey build a sharp 5-slide presentation you can edit, present full-screen, and share with a link.",
+    howToPlay: [
+      {
+        title: "Spin a Hot Take or Enter Your Own",
+        body: "Pick from 60+ curated debate and hot-take prompts across culture, tech, relationships, and everyday life, or write a custom thesis for your group.",
+      },
+      {
+        title: "Generate & Customize 5 Bold Slides",
+        body: "Jot your angle and Fey generates a complete 5-slide deck in seconds. Tweak headlines, swap themes, or drop in your own photos and memes inline.",
+      },
+      {
+        title: "Present Live & Share the Deck",
+        body: "Launch full-screen presenter mode to defend your thesis to the room, then share a portable deck link so friends can flip through your slides afterward.",
+      },
+    ],
+    faq: [
+      {
+        q: "What is a PowerPoint party game?",
+        a: "A PowerPoint party is a group game where each player gives a short, funny, or passionate presentation on a hot-take or niche topic. The Podium automates the slide building so you can go from topic to presenting in under a minute.",
+      },
+      {
+        q: "Can I add my own photos or edit the AI slides?",
+        a: "Yes. After your 5-slide deck is generated, you can edit every slide's text inline, switch visual themes, and upload your own images or memes before presenting.",
+      },
+      {
+        q: "Can I share my presentation deck after the game?",
+        a: "Yes. Every Podium deck can be shared via a direct link so friends can view your slides in their browser without signing up.",
+      },
+    ],
+    relatedLinks: [
+      { label: "60+ PowerPoint Party Topics", href: "/podium/topics", summary: "Browse funny & bold presentation prompts with talking points" },
+      { label: "All Smart Games", href: "/games", summary: "Explore every brain and party game in The Parlor" },
+      { label: "Online Articulate", href: "/play", summary: "Fast team word-description party game" },
+      { label: "Feynman Topic Library", href: "/topics", summary: "1,000+ curated topics to practise explaining clearly" },
+    ],
+  },
+};

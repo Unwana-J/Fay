@@ -10,6 +10,9 @@ import TriviaGameClient, { type ChallengerInfo } from "./TriviaGameClient";
 import { decodeChallengeFromUrl, type TriviaChallenge } from "@/lib/trivia-challenge";
 import { getRequestOrigin } from "@/lib/request-origin";
 import FeatureGate from "@/components/ui/FeatureGate";
+import GameSeoGuide from "@/components/seo/GameSeoGuide";
+import JsonLd, { breadcrumbJsonLd, faqJsonLd, gameJsonLd } from "@/components/seo/JsonLd";
+import { GAME_SEO_CONTENT } from "@/lib/seo";
 
 export async function generateMetadata({
   searchParams,
@@ -79,13 +82,14 @@ export async function generateMetadata({
   const author = byRaw && byRaw !== "Scholar" ? byRaw : "Challenger";
   const grade = gradeRaw || (pct >= 80 ? "Naija Expert" : pct >= 60 ? "Sharp Sharp" : pct >= 40 ? "Not bad o" : "Keep studying");
 
+  const seo = GAME_SEO_CONTENT.trivia;
   const title = isChallenge
     ? `${author} scored ${pct}% on Naija Trivia · Can you beat this? · Fey`
-    : "Naija Trivia Arcade · Fey";
+    : seo.title;
 
   const description = isChallenge
     ? `${author} scored ${score}/${total} (${pct}% accuracy) on Naija Trivia. Answer the exact same questions and see if you can top their score.`
-    : "Test your knowledge of Nigerian history, pop culture, and general knowledge with 1,000+ curated questions. Think deeper on Fey.";
+    : seo.description;
 
   const queryParams = new URLSearchParams();
   if (isChallenge) {
@@ -107,8 +111,8 @@ export async function generateMetadata({
   return {
     title,
     description,
-    keywords: ["Nigerian trivia", "Naija trivia", "trivia game online", "quiz game", "general knowledge quiz", "intellectual games"],
-    alternates: { canonical: "/games/trivia" },
+    keywords: seo.keywords,
+    alternates: { canonical: seo.canonicalPath },
     openGraph: {
       title,
       description,
@@ -177,13 +181,28 @@ export default async function TriviaPage({
     };
   }
 
+  const seo = GAME_SEO_CONTENT.trivia;
+  const gameSchema = gameJsonLd("trivia");
+
   return (
     <FeatureGate
       flag="enableTrivia"
       title="Naija Trivia is under revamp"
       message="We're refreshing the question decks and arcade. Trivia will be back shortly."
     >
+      {gameSchema && <JsonLd data={gameSchema} />}
+      <JsonLd data={faqJsonLd(seo.faq)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Fey", path: "/" },
+          { name: "Smart Games", path: "/games" },
+          { name: seo.breadcrumbName, path: seo.canonicalPath },
+        ])}
+      />
       <TriviaGameClient challenger={challenger} initialChallenge={initialChallenge} />
+      <div className="px-4 sm:px-8 pb-16">
+        <GameSeoGuide gameKey="trivia" />
+      </div>
     </FeatureGate>
   );
 }

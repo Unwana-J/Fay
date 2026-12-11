@@ -6,6 +6,9 @@ import { useEffect } from "react";
 import { ChevronRight, Sparkles } from "lucide-react";
 import { useFeatureStore } from "@/store/useFeatureStore";
 import ActiveArenasShowcase from "@/components/games/ActiveArenasShowcase";
+import GameSeoGuide from "@/components/seo/GameSeoGuide";
+import JsonLd, { breadcrumbJsonLd, faqJsonLd, gamesJsonLd } from "@/components/seo/JsonLd";
+import { GAME_SEO_CONTENT } from "@/lib/seo";
 
 export default function GamesHub() {
   const { features, fetchFeatures } = useFeatureStore();
@@ -184,6 +187,16 @@ export default function GamesHub() {
           </Link>
         ))}
       </div>
+
+      <JsonLd data={gamesJsonLd()} />
+      <JsonLd data={faqJsonLd(GAME_SEO_CONTENT.hub.faq)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Fey", path: "/" },
+          { name: "Smart Games", path: "/games" },
+        ])}
+      />
+      <GameSeoGuide gameKey="hub" className="pb-12" />
     </div>
   );
 }
