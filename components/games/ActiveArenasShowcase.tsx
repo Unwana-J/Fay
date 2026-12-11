@@ -389,8 +389,9 @@ export default function ActiveArenasShowcase({
           {(() => {
             const cards: React.ReactNode[] = [];
 
-            // 1. Pending daily drops (Trivia + Quant)
+            // 1. Pending drops (Trivia + Quant) — unified Drop terminology + separate calendar Day age
             pendingDailyDrops.forEach(({ league, summary }) => {
+              const targetDrop = summary.nextDropNumber ?? summary.activeDropNumber;
               cards.push(
                 <div
                   key={`trivia-${league.code}`}
@@ -401,7 +402,7 @@ export default function ActiveArenasShowcase({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--terra)] text-white uppercase tracking-wider whitespace-nowrap">
-                        <Zap size={10} /> Day {summary.status.dayNumber}/{league.durationDays}
+                        <Zap size={10} /> Drop {targetDrop}/{summary.totalDrops}
                       </span>
                       <GamePill label="Trivia" />
                       <span className="text-[10px] font-mono text-[var(--text-mute)]">{league.code}</span>
@@ -410,17 +411,19 @@ export default function ActiveArenasShowcase({
                       {league.title}
                     </h4>
                     <p className="text-[11px] text-[var(--text-dim)] truncate">
-                      @{league.creatorName} • {league.questionsPerDay} Qs
+                      @{league.creatorName} • Day {Math.max(1, summary.elapsedDays)} • {league.questionsPerDay} Qs
                     </p>
                   </div>
                   <div className="btn-terra px-3 py-1.5 rounded-xl font-space font-bold text-xs shadow-xs shrink-0 whitespace-nowrap">
-                    <span>Play Drop</span>
+                    <span>Play Drop {targetDrop}</span>
                   </div>
                 </div>
               );
             });
 
             pendingMathDrops.forEach(({ league, summary }) => {
+              const isSprint = league.format === "sprint_duel" || summary.totalDrops === 1;
+              const targetDrop = summary.nextDropNumber ?? summary.activeDropNumber;
               cards.push(
                 <div
                   key={`quant-${league.code}`}
@@ -431,7 +434,7 @@ export default function ActiveArenasShowcase({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--terra)] text-white uppercase tracking-wider whitespace-nowrap">
-                        <Zap size={10} /> Day {summary.status.dayNumber}/{league.durationDays}
+                        <Zap size={10} /> {isSprint ? "Sprint Duel" : `Drop ${targetDrop}/${summary.totalDrops}`}
                       </span>
                       <GamePill label="Quant" />
                       <span className="text-[10px] font-mono text-[var(--text-mute)]">{league.code}</span>
@@ -440,11 +443,11 @@ export default function ActiveArenasShowcase({
                       {league.title}
                     </h4>
                     <p className="text-[11px] text-[var(--text-dim)] truncate">
-                      @{league.creatorName} • {league.questionsPerDay || 10} Qs
+                      @{league.creatorName} • Day {Math.max(1, summary.elapsedDays)} • {league.questionsPerDay || 10} Qs
                     </p>
                   </div>
                   <div className="btn-terra px-3 py-1.5 rounded-xl font-space font-bold text-xs shadow-xs shrink-0 whitespace-nowrap">
-                    <span>Play Day {summary.status.dayNumber}</span>
+                    <span>{isSprint ? "Play Sprint" : `Play Drop ${targetDrop}`}</span>
                   </div>
                 </div>
               );
@@ -516,7 +519,7 @@ export default function ActiveArenasShowcase({
                 );
               });
 
-            // 3. Leagues already completed today (Trivia + Quant)
+            // 3. Leagues already caught up (Trivia + Quant)
             const doneToday: Array<{
               key: string;
               game: string;
@@ -524,8 +527,10 @@ export default function ActiveArenasShowcase({
               code: string;
               title: string;
               creatorName: string;
-              dayNumber: number;
-              daysCompleted: number;
+              elapsedDays: number;
+              totalDrops: number;
+              dropsCompleted: number;
+              attemptPolicy?: string;
               rank: number;
               totalPoints: number;
             }> = [
@@ -538,8 +543,10 @@ export default function ActiveArenasShowcase({
                   code: league.code,
                   title: league.title,
                   creatorName: league.creatorName,
-                  dayNumber: summary.status.dayNumber,
-                  daysCompleted: summary.userDaysCompleted,
+                  elapsedDays: summary.elapsedDays,
+                  totalDrops: summary.totalDrops,
+                  dropsCompleted: summary.userDropsCompleted,
+                  attemptPolicy: league.attemptPolicy,
                   rank: summary.userRank,
                   totalPoints: summary.userTotalPoints,
                 })),
@@ -552,14 +559,22 @@ export default function ActiveArenasShowcase({
                   code: league.code,
                   title: league.title,
                   creatorName: league.creatorName,
-                  dayNumber: summary.status.dayNumber,
-                  daysCompleted: summary.userDaysCompleted,
+                  elapsedDays: summary.elapsedDays,
+                  totalDrops: summary.totalDrops,
+                  dropsCompleted: summary.userDropsCompleted,
+                  attemptPolicy: league.attemptPolicy,
                   rank: summary.userRank,
                   totalPoints: summary.userTotalPoints,
                 })),
             ];
 
             doneToday.forEach((item) => {
+              const allDropsDone = item.dropsCompleted >= item.totalDrops;
+              const footerHint = allDropsDone
+                ? "All drops completed"
+                : item.attemptPolicy === "host_controlled"
+                ? `Awaiting host for Drop ${item.dropsCompleted + 1}`
+                : "Next drop unlocks at midnight";
               cards.push(
                 <div
                   key={item.key}
@@ -571,7 +586,7 @@ export default function ActiveArenasShowcase({
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
-                          <CheckCircle2 size={11} /> Day {item.dayNumber} Completed
+                          <CheckCircle2 size={11} /> {item.dropsCompleted}/{item.totalDrops} Drops Done
                         </span>
                         <GamePill label={item.game} />
                       </div>
@@ -581,18 +596,18 @@ export default function ActiveArenasShowcase({
                       {item.title}
                     </h4>
                     <p className="text-[11px] text-[var(--text-dim)] mt-0.5">
-                      {item.daysCompleted > 0 ? (
+                      {item.dropsCompleted > 0 ? (
                         <span className="font-semibold text-[var(--text)] inline-flex items-center gap-1">
                           <Crown size={11} className="text-[var(--gold)]" />
-                          Rank #{item.rank} • {item.totalPoints} total pts
+                          Day {Math.max(1, item.elapsedDays)} • Rank #{item.rank} • {item.totalPoints} pts
                         </span>
                       ) : (
-                        `Hosted by @${item.creatorName}`
+                        `Day ${Math.max(1, item.elapsedDays)} • Hosted by @${item.creatorName}`
                       )}
                     </p>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-[var(--border-dim)]">
-                    <span className="text-[10px] font-mono text-[var(--text-dim)]">Next day unlocks at midnight</span>
+                    <span className="text-[10px] font-mono text-[var(--text-dim)]">{footerHint}</span>
                     <div className="btn-secondary px-3 py-1.5 rounded-xl font-space font-bold text-xs">
                       <span>View</span>
                     </div>

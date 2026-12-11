@@ -210,7 +210,10 @@ export default function MathleticsLeagueLounge() {
                     <span className="px-2 py-0.5 rounded-lg bg-[var(--terra)] text-white text-[10px] font-mono font-bold tracking-wider uppercase">
                       {league.format === "sprint_duel"
                         ? "Sprint Duel"
-                        : `Day ${summary.status.dayNumber} of ${league.durationDays}`}
+                        : `Drop ${summary.nextDropNumber ?? summary.activeDropNumber} of ${summary.totalDrops}`}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-[var(--olive)] bg-[var(--olive)]/10 px-2 py-0.5 rounded-lg border border-[var(--olive)]/20">
+                      Day {Math.max(1, summary.elapsedDays)}
                     </span>
                     <span className="text-xs font-mono font-bold text-[var(--text-dim)]">
                       Code: {league.code}
@@ -240,13 +243,11 @@ export default function MathleticsLeagueLounge() {
                   className="px-5 py-3 rounded-2xl font-space font-bold text-xs text-white flex items-center justify-center gap-2 cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all shrink-0"
                   style={{ backgroundColor: "var(--terra)" }}
                 >
-                  <Zap size={14} />
                   <span>
                     {league.format === "sprint_duel"
-                      ? "Run Sprint Duel"
-                      : `Begin Day ${summary.status.dayNumber}`}
+                      ? "Play Sprint Duel"
+                      : `Play Drop ${summary.nextDropNumber ?? summary.activeDropNumber}`}
                   </span>
-                  <ArrowRight size={14} />
                 </button>
               </div>
             ))}
@@ -453,7 +454,7 @@ export default function MathleticsLeagueLounge() {
                                 }}
                               >
                                 <Calendar size={11} />
-                                <span>Day {summary.status.dayNumber} of {league.durationDays}</span>
+                                <span>Drop {summary.activeDropNumber} of {summary.totalDrops} · Day {Math.max(1, summary.elapsedDays)}</span>
                               </span>
                             )}
 
@@ -591,7 +592,7 @@ export default function MathleticsLeagueLounge() {
                           {league.title}
                         </h4>
                         <div className="text-xs text-[var(--text-dim)]">
-                          Ran for {league.durationDays} {league.durationDays === 1 ? "round" : "days"} • {summary.leaderboard.length} Contenders
+                          {league.durationDays === 1 ? "1 Round" : `${summary.totalDrops} Drops · ${Math.max(1, summary.elapsedDays)} ${summary.elapsedDays === 1 ? "Day" : "Days"}`} • {summary.leaderboard.length} Contenders
                         </div>
                       </div>
 

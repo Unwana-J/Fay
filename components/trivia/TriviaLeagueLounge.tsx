@@ -216,7 +216,10 @@ export default function TriviaLeagueLounge() {
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="px-2 py-0.5 rounded-lg bg-[var(--terra)] text-white text-[10px] font-mono font-bold tracking-wider uppercase">
-                      Day {summary.status.dayNumber} of {league.durationDays}
+                      Drop {summary.nextDropNumber ?? summary.activeDropNumber} of {summary.totalDrops}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-[var(--olive)] bg-[var(--olive)]/10 px-2 py-0.5 rounded-lg border border-[var(--olive)]/20">
+                      Day {Math.max(1, summary.elapsedDays)}
                     </span>
                     <span className="text-xs font-mono font-bold text-[var(--text-dim)]">
                       Code: {league.code}
@@ -245,9 +248,7 @@ export default function TriviaLeagueLounge() {
                   onClick={() => router.push(`/games/trivia/league/${league.code}`)}
                   className="btn-terra px-5 py-3 rounded-xl font-space font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all shrink-0"
                 >
-                  <Zap size={15} />
-                  <span>Attempt Day {summary.status.dayNumber} Drop</span>
-                  <ArrowRight size={14} />
+                  <span>Play Drop {summary.nextDropNumber ?? summary.activeDropNumber}</span>
                 </button>
               </div>
             ))}
@@ -418,10 +419,15 @@ export default function TriviaLeagueLounge() {
                         <div className="space-y-1.5 min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             {summary.status.isActive ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                Day {summary.status.dayNumber} of {league.durationDays}
-                              </span>
+                              <>
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  Drop {summary.activeDropNumber} of {summary.totalDrops}
+                                </span>
+                                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--olive)]/10 text-[var(--olive)] border border-[var(--olive)]/20">
+                                  Day {Math.max(1, summary.elapsedDays)}
+                                </span>
+                              </>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
                                 <Clock size={10} />
@@ -451,7 +457,7 @@ export default function TriviaLeagueLounge() {
                           <div className="text-xs text-[var(--text-dim)] flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span>Host: <strong>{league.creatorName}</strong></span>
                             <span>•</span>
-                            <span>{league.questionsPerDay} Qs/day</span>
+                            <span>{league.questionsPerDay} Qs/drop</span>
                             <span>•</span>
                             <span className="flex items-center gap-1 text-[var(--text)] font-semibold">
                               <Users size={12} /> {summary.leaderboard.length} Scholars
@@ -466,7 +472,7 @@ export default function TriviaLeagueLounge() {
                               <div className="flex flex-col items-start sm:items-end gap-1">
                                 <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs font-mono font-bold">
                                   <CheckCircle2 size={13} />
-                                  <span>Day {summary.status.dayNumber} Done ({summary.todayPoints} pts)</span>
+                                  <span>{summary.userDropsCompleted}/{summary.totalDrops} Drops Done</span>
                                 </div>
                                 <span className="text-[10px] font-mono text-[var(--text-dim)] inline-flex items-center gap-1">
                                   {league.attemptPolicy === "strict" ? (
@@ -575,7 +581,7 @@ export default function TriviaLeagueLounge() {
                         </h4>
 
                         <div className="text-xs text-[var(--text-dim)]">
-                          Ran for {league.durationDays} days • {summary.leaderboard.length} Contenders
+                          {summary.totalDrops} Drops · {Math.max(1, summary.elapsedDays)} {summary.elapsedDays === 1 ? "Day" : "Days"} • {summary.leaderboard.length} Contenders
                         </div>
                       </div>
 

@@ -52,6 +52,7 @@ import { generateMathleticsCardCanvas } from "@/lib/mathletics-card-canvas";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { useAppStore } from "@/store/useAppStore";
 import PostGameFriendStreakModal from "@/components/notifications/PostGameFriendStreakModal";
+import DropsBrowser, { type DropFilterState } from "@/components/games/DropsBrowser";
 import { todayStr, cn } from "@/lib/utils";
 
 interface MathleticsLeagueClientProps {
@@ -911,7 +912,9 @@ export default function MathleticsLeagueClient({
               color: isSprintDuel ? "var(--terra)" : "var(--olive)",
             }}
           >
-            {isSprintDuel ? "Sprint Duel" : `Marathon · Day ${displayDayNumber} of ${league.durationDays}`}
+            {isSprintDuel
+              ? "Sprint Duel"
+              : `Drop ${nextUncompletedDay ?? league.durationDays}/${league.durationDays} · Day ${Math.max(1, status.elapsedDays)}`}
           </span>
           <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-lg border surface text-[var(--text-dim)]" style={{ borderColor: "var(--border-dim)" }}>
             {league.code}
@@ -950,7 +953,9 @@ export default function MathleticsLeagueClient({
                     {isSprintDuel ? <Swords className="w-4 h-4" /> : <Trophy className="w-4 h-4" />}
                   </div>
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-dim)]">
-                    {isSprintDuel ? "Head-to-Head Duel" : `${league.durationDays}-Day Tournament`}
+                    {isSprintDuel
+                      ? "Head-to-Head Duel"
+                      : `${league.durationDays}-Drop League · Day ${Math.max(1, status.elapsedDays)}`}
                   </span>
                 </div>
 
@@ -975,12 +980,12 @@ export default function MathleticsLeagueClient({
                   <div className="p-3 rounded-2xl border text-center text-xs" style={{ borderColor: "var(--olive)", backgroundColor: "rgba(68, 78, 44, 0.06)" }}>
                     <div className="font-bold flex items-center justify-center gap-1.5" style={{ color: "var(--olive)" }}>
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>{isSprintDuel ? "Duel Completed" : `All ${league.durationDays} Days Completed`}</span>
+                      <span>{isSprintDuel ? "Duel Completed" : `All ${league.durationDays} Drops Completed`}</span>
                     </div>
                     <div className="text-[11px] text-[var(--text-dim)] mt-0.5">
                       {isSprintDuel
                         ? `Your Score: ${myScoresByDay.get(1)?.points || 0} pts`
-                        : `${myScoresByDay.size} of ${league.durationDays} Sprints Finished`}
+                        : `${myScoresByDay.size} of ${league.durationDays} Drops Finished`}
                     </div>
                   </div>
                 ) : isNextDayLockedByHost ? (
@@ -993,16 +998,16 @@ export default function MathleticsLeagueClient({
                       style={{ backgroundColor: "var(--olive)" }}
                     >
                       <ShieldCheck className="w-4 h-4" />
-                      <span>Unlock Day {nextUncompletedDay}</span>
+                      <span>Unlock Drop {nextUncompletedDay}</span>
                     </button>
                   ) : (
                     <div className="p-3 rounded-2xl border text-center text-xs" style={{ borderColor: "var(--border-dim)", backgroundColor: "var(--surface)" }}>
                       <div className="font-bold flex items-center justify-center gap-1.5 text-[var(--text-dim)]">
                         <Lock className="w-3.5 h-3.5" />
-                        <span>Day {nextUncompletedDay} Locked</span>
+                        <span>Drop {nextUncompletedDay} Locked</span>
                       </div>
                       <div className="text-[11px] text-[var(--text-dim)] mt-0.5">
-                        Awaiting Host to unlock Day {nextUncompletedDay}
+                        Awaiting Host to unlock Drop {nextUncompletedDay}
                       </div>
                     </div>
                   )
@@ -1012,7 +1017,7 @@ export default function MathleticsLeagueClient({
                     className="px-6 py-3.5 rounded-2xl font-bold text-xs sm:text-sm text-white shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
                     style={{ backgroundColor: "var(--terra)" }}
                   >
-                    <span>{isSprintDuel ? "Play Sprint Duel" : `Play Day ${nextUncompletedDay}`}</span>
+                    <span>{isSprintDuel ? "Play Sprint Duel" : `Play Drop ${nextUncompletedDay}`}</span>
                   </button>
                 )}
 
@@ -1052,10 +1057,10 @@ export default function MathleticsLeagueClient({
                   <Calendar className="w-5 h-5" style={{ color: "var(--terra)" }} />
                   <div>
                     <h2 className="font-space text-lg font-bold" style={{ color: "var(--text)" }}>
-                      Quiz Schedule ({league.durationDays} Days)
+                      League Drops ({league.durationDays} {league.durationDays === 1 ? "Drop" : "Drops"} · Day {Math.max(1, status.elapsedDays)})
                     </h2>
                     <p className="text-xs text-[var(--text-dim)]">
-                      Complete each daily 10-question calculation sprint sequentially.
+                      Complete each 10-question calculation drop sequentially.
                     </p>
                   </div>
                 </div>
@@ -1067,7 +1072,7 @@ export default function MathleticsLeagueClient({
                     backgroundColor: "rgba(68, 78, 44, 0.08)",
                   }}
                 >
-                  {myScoresByDay.size} / {league.durationDays} Completed
+                  {myScoresByDay.size} / {league.durationDays} Drops Finished
                 </span>
               </div>
 
@@ -1092,7 +1097,7 @@ export default function MathleticsLeagueClient({
                         <span>Host Controls</span>
                       </div>
                       <p className="text-[11px] text-[var(--text-dim)]">
-                        Unlock upcoming days for contenders or extend the tournament duration.
+                        Unlock upcoming drops for contenders or add extra drops to keep the league going.
                       </p>
                     </div>
                   </div>
@@ -1106,7 +1111,7 @@ export default function MathleticsLeagueClient({
                         className="px-3 py-1.5 rounded-xl text-xs font-bold text-white transition-all cursor-pointer shadow-2xs disabled:opacity-50"
                         style={{ backgroundColor: "var(--olive)" }}
                       >
-                        Unlock Day {unlockedUpToDay + 1}
+                        Unlock Drop {unlockedUpToDay + 1}
                       </button>
                     )}
                     <button
@@ -1116,7 +1121,7 @@ export default function MathleticsLeagueClient({
                       className="px-3 py-1.5 rounded-xl text-xs font-bold border surface transition-all cursor-pointer disabled:opacity-50"
                       style={{ borderColor: "var(--border-dim)", color: "var(--text)" }}
                     >
-                      +1 Day
+                      +1 Drop
                     </button>
                     <button
                       type="button"
@@ -1125,15 +1130,24 @@ export default function MathleticsLeagueClient({
                       className="px-3 py-1.5 rounded-xl text-xs font-bold border surface transition-all cursor-pointer disabled:opacity-50"
                       style={{ borderColor: "var(--border-dim)", color: "var(--text)" }}
                     >
-                      +3 Days
+                      +3 Drops
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Day Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {Array.from({ length: league.durationDays }, (_, i) => i + 1).map((dayNum) => {
+              {/* Drop Cards Browser (Focus Window + Collapsible Archive for > 6 drops) */}
+              <DropsBrowser
+                totalDrops={league.durationDays}
+                getDropState={(dayNum): DropFilterState => {
+                  const isDone = myScoresByDay.has(dayNum);
+                  const isHostLocked = isPacedByHostOrSchedule && dayNum > unlockedUpToDay;
+                  const isNext = !isDone && !isHostLocked && (dayNum === 1 || myScoresByDay.has(dayNum - 1));
+                  if (isNext) return "active";
+                  if (isDone) return "completed";
+                  return "locked";
+                }}
+                renderDropCard={(dayNum) => {
                   const score = myScoresByDay.get(dayNum);
                   const isDone = Boolean(score);
                   const isHostLocked = isPacedByHostOrSchedule && dayNum > unlockedUpToDay;
@@ -1154,7 +1168,7 @@ export default function MathleticsLeagueClient({
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-space font-bold text-sm" style={{ color: "var(--text)" }}>
-                            Day {dayNum}
+                            Drop {dayNum}
                           </span>
                           {isDone ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/30">
@@ -1205,11 +1219,11 @@ export default function MathleticsLeagueClient({
                               className="w-full py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center"
                               style={{ borderColor: "var(--olive)", color: "var(--olive)" }}
                             >
-                              Unlock Day {dayNum}
+                              Unlock Drop {dayNum}
                             </button>
                           ) : (
                             <div className="text-[11px] text-[var(--text-dim)] font-mono py-1">
-                              Awaiting Host to unlock Day {dayNum}
+                              Awaiting Host to unlock Drop {dayNum}
                             </div>
                           )
                         ) : isNext ? (
@@ -1219,18 +1233,18 @@ export default function MathleticsLeagueClient({
                             className="w-full py-2.5 rounded-xl text-xs font-bold text-white cursor-pointer transition-all shadow-2xs text-center"
                             style={{ backgroundColor: "var(--terra)" }}
                           >
-                            Play Day {dayNum}
+                            Play Drop {dayNum}
                           </button>
                         ) : (
                           <div className="text-[11px] text-[var(--text-dim)] font-mono py-1">
-                            Unlocks after Day {dayNum - 1}
+                            Unlocks after Drop {dayNum - 1}
                           </div>
                         )}
                       </div>
                     </div>
                   );
-                })}
-              </div>
+                }}
+              />
             </div>
           )}
 

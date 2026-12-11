@@ -1364,3 +1364,20 @@
   3. **Enriched Entity Graph (`components/seo/JsonLd.tsx`)**: Added `isAccessibleForFree: true`, `browserRequirements`, `keywords`, `image`, and expanded `teaches`/`audienceType` on the site-wide `WebApplication` schema.
 - **"Building in Public" Content Takeaway**:
   > *"AI search engines rarely quote marketing slogans—they quote neutral comparison tables and clean spec sheets. Shipping `llms-full.txt` alongside a factual `/games/alternatives` comparison table gives ChatGPT, Perplexity, and Gemini exact, verifiable facts to cite."*
+
+
+---
+
+## Decoupling League "Days" from "Drops" & Scalable Focus Window for High-Volume Drops
+
+- **Date / Phase**: 11 Dec 2026 — Phase 2, Competitive League Scalability & UX Consistency
+- **The Problem / Context**:
+  Live Games cards and League arenas mixed "Day" and "Drop" inconsistently (e.g., `DAY 5/8` paired with `Play Drop` on Trivia cards vs. `DAY 2/5` paired with `Play Day 2` on Quant cards). More fundamentally, both Trivia and Quant leagues overloaded `durationDays` to represent both calendar length and total playable rounds. As a result, playing 6 host-unlocked drops in a single day made the game look like 6 calendar days had passed, while a long-running league (e.g. 39 calendar days with ongoing host-added drops) risked being prematurely marked as completed once elapsed days exceeded the initial drop count. Rendering every drop directly in a flat grid also would not scale once leagues grow to dozens or hundreds of drops.
+- **User Insight & Guiding Philosophy**:
+  **Drops** (playable rounds) and **Days** (calendar age of the league) are independent dimensions. A league running for 39 days might have 1,000 drops played if the host keeps unlocking new rounds—both numbers should remain accurate, clear, and uncluttered as leagues scale.
+- **Architectural & Product Landing**:
+  1. **Zero-Migration Separation of Calendar Age & Drops (`lib/trivia-league.ts`, `lib/mathletics-league.ts`)**: Extended `getLeagueStatus` / `getMathleticsLeagueStatus` and `computeUserLeagueSummary` / `computeUserMathleticsLeagueSummary` to compute uncapped `elapsedDays` (calendar days since `startDate`) separately from `totalDrops`, `unlockedDrops`, and `nextDropNumber`, keeping a league live whenever unlocked playable drops remain or unlimited mode is active.
+  2. **Unified Drop Terminology Across Live Games & Lounges (`components/games/ActiveArenasShowcase.tsx`, `components/trivia/TriviaLeagueLounge.tsx`, `components/mathletics/MathleticsLeagueLounge.tsx`)**: Standardized badges and CTAs across both Trivia and Quant to `Drop X/Y` + `Play Drop X` (keeping `Sprint Duel` for 1-round Quant duels), while surfacing calendar age separately as `Day N`.
+  3. **Focus Window + Collapsible Archive (`components/games/DropsBrowser.tsx`)**: Built a reusable drops browser wired into both `LeagueArenaClient.tsx` and `MathleticsLeagueClient.tsx`. Leagues with ≤ 6 drops render a clean direct grid; leagues with > 6 drops automatically switch to a **Focus** view (active/next drops + 2 recent completed + 2 upcoming locked), a collapsible **Completed Archive** (`Drops 1–N`) with 12-item incremental loading, and `Focus / Active / Completed / Locked` filter tabs—rendering only the visible slice so even 1,000-drop leagues stay fast.
+- **"Building in Public" Content Takeaway**:
+  > *"When a daily game gets fun enough that hosts unlock 6 rounds in one sitting, 'Day 6' stops making sense. Separating calendar age (`Day 39`) from round count (`Drop 1,000`)—and replacing flat grids with a Focus Window + collapsible archive—keeps both the mental model and the DOM clean at scale."*

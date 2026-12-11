@@ -63,6 +63,7 @@ import { computeWallClockRemaining } from "@/lib/quiz-session-guard";
 import { playSfx } from "@/lib/sound";
 import confetti from "canvas-confetti";
 import UserAvatar from "@/components/ui/UserAvatar";
+import DropsBrowser, { type DropFilterState } from "@/components/games/DropsBrowser";
 import { todayStr, cn } from "@/lib/utils";
 
 interface LeagueArenaClientProps {
@@ -1607,21 +1608,21 @@ export default function LeagueArenaClient({
                 {/* Progress Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                   <div className="p-3 rounded-2xl bg-[var(--bg-input)] border text-center" style={{ borderColor: "var(--border-dim)" }}>
-                    <div className="text-[10px] uppercase font-bold text-[var(--text-mute)]">Tournament Day</div>
+                    <div className="text-[10px] uppercase font-bold text-[var(--text-mute)]">Drops Progress</div>
                     <div className="font-mono text-xl font-extrabold text-[var(--terra)]">
-                      Day {currentDay} / {league.durationDays}
+                      {myScoresByDay.size} / {league.durationDays}
                     </div>
                   </div>
 
                   <div className="p-3 rounded-2xl bg-[var(--bg-input)] border text-center" style={{ borderColor: "var(--border-dim)" }}>
-                    <div className="text-[10px] uppercase font-bold text-[var(--text-mute)]">Next Drop In</div>
-                    <div className="font-mono text-base font-bold text-[var(--olive)] mt-0.5">
-                      {status.isCompleted ? "Completed" : timeToNextDrop || "Midnight"}
+                    <div className="text-[10px] uppercase font-bold text-[var(--text-mute)]">Game Age</div>
+                    <div className="font-mono text-xl font-bold text-[var(--olive)]">
+                      Day {Math.max(1, status.elapsedDays)}
                     </div>
                   </div>
 
                   <div className="p-3 rounded-2xl bg-[var(--bg-input)] border text-center" style={{ borderColor: "var(--border-dim)" }}>
-                    <div className="text-[10px] uppercase font-bold text-[var(--text-mute)]">Daily Drop Size</div>
+                    <div className="text-[10px] uppercase font-bold text-[var(--text-mute)]">Drop Size</div>
                     <div className="font-mono text-xl font-bold text-[var(--gold)]">
                       {league.questionsPerDay} Qs
                     </div>
@@ -1670,13 +1671,11 @@ export default function LeagueArenaClient({
                 <div className="space-y-1 text-center sm:text-left">
                   <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
                     <span className="font-space font-bold text-lg text-[var(--text)]">
-                      {status.isCompleted
-                        ? `Tournament Completed (${league.durationDays} Drops)`
-                        : nextUncompletedDay
+                      {nextUncompletedDay
                         ? `Drop ${nextUncompletedDay}`
-                        : `All ${league.durationDays} Tournament Drops Completed!`}
+                        : `All ${league.durationDays} Drops Completed`}
                     </span>
-                    {nextUncompletedDay && !status.isCompleted ? (
+                    {nextUncompletedDay ? (
                       isNextDayLockedByHost ? (
                         <span className="flex items-center gap-1 text-[11px] font-bold text-[var(--text-mute)] bg-[var(--bg-input)] px-2.5 py-0.5 rounded-full border border-[var(--border-dim)]">
                           <Lock size={11} /> Locked by Host
@@ -1702,17 +1701,15 @@ export default function LeagueArenaClient({
                     </span>
                   </div>
                   <p className="text-xs text-[var(--text-dim)]">
-                    {status.isCompleted
-                      ? "This tournament has ended! Check out the final cumulative standings below."
-                      : nextUncompletedDay
+                    {nextUncompletedDay
                       ? isNextDayLockedByHost
-                        ? `You have completed all unlocked drops so far. Drop ${nextUncompletedDay} unlocks when the Host opens it or on Day ${nextUncompletedDay}.`
-                        : `Answer today's ${league.questionsPerDay} questions swiftly to earn velocity bonus points.`
-                      : `You have completed all ${league.durationDays} tournament drops! Check the live cumulative standings below.`}
+                        ? `You have completed all unlocked drops so far. Drop ${nextUncompletedDay} unlocks when the Host opens it${league.attemptPolicy === "strict" && timeToNextDrop ? ` or in ${timeToNextDrop}` : ""}.`
+                        : `Answer Drop ${nextUncompletedDay}'s ${league.questionsPerDay} questions swiftly to earn velocity bonus points.`
+                      : `You have completed all ${league.durationDays} drops across ${Math.max(1, status.elapsedDays)} ${status.elapsedDays === 1 ? "day" : "days"}! Check the live cumulative standings below.`}
                   </p>
                 </div>
 
-                {nextUncompletedDay && !status.isCompleted && (
+                {nextUncompletedDay && (
                   isNextDayLockedByHost ? (
                     isCreator ? (
                       <button
@@ -1747,7 +1744,7 @@ export default function LeagueArenaClient({
                   <Calendar size={18} className="text-[var(--terra)]" />
                   <div>
                     <h3 className="font-space font-bold text-base text-[var(--text)]">
-                      Tournament Drops ({league.durationDays} {league.attemptPolicy === "unlimited" ? "Continuous Drops" : "Days"})
+                      Tournament Drops ({league.durationDays} {league.attemptPolicy === "unlimited" ? "Continuous Drops" : league.durationDays === 1 ? "Drop" : "Drops"} · Day {Math.max(1, status.elapsedDays)})
                     </h3>
                     <p className="text-xs text-[var(--text-dim)]">
                       Drops unlock sequentially (Drop 2 requires Drop 1). Strictly 1 attempt per drop.
@@ -1841,8 +1838,22 @@ export default function LeagueArenaClient({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {Array.from({ length: league.durationDays }, (_, i) => i + 1).map((dayNum) => {
+              <DropsBrowser
+                totalDrops={league.durationDays}
+                getDropState={(dayNum): DropFilterState => {
+                  const score = myScoresByDay.get(dayNum);
+                  const isDone = !!score;
+                  const isHostLocked = isPacedByHostOrSchedule && dayNum > unlockedUpToDay;
+                  const baseDayCount = league.questionsPerDay || 5;
+                  const dayQCount = (league.dailySeedMap?.[`day_${dayNum}`]?.length) || baseDayCount;
+                  const answeredCount = score?.questionResults?.length || (isDone ? (score.totalQuestions || dayQCount) : 0);
+                  const isInProgressOrBonus = isDone && dayQCount > answeredCount;
+                  const isNext = !isDone && !isHostLocked && (dayNum === 1 || myScoresByDay.has(dayNum - 1));
+                  if (isInProgressOrBonus || isNext) return "active";
+                  if (isDone) return "completed";
+                  return "locked";
+                }}
+                renderDropCard={(dayNum) => {
                   const score = myScoresByDay.get(dayNum);
                   const isDone = !!score;
                   const isHostLocked = isPacedByHostOrSchedule && dayNum > unlockedUpToDay;
@@ -2009,8 +2020,8 @@ export default function LeagueArenaClient({
                       </div>
                     </div>
                   );
-                })}
-              </div>
+                }}
+              />
             </div>
 
             {/* Live Standings Leaderboard */}

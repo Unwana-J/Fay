@@ -135,28 +135,35 @@ export function getLeagueStatus(
   currentDateStr: string = todayStr()
 ): {
   dayNumber: number;
+  elapsedDays: number;
+  totalDrops: number;
   isUpcoming: boolean;
   isActive: boolean;
   isCompleted: boolean;
   daysRemaining: number;
 } {
   const daysDiff = daysBetween(startDate, currentDateStr);
+  const totalDrops = Math.max(1, durationDays || 1);
 
   if (daysDiff < 0) {
     return {
       dayNumber: 0,
+      elapsedDays: 0,
+      totalDrops,
       isUpcoming: true,
       isActive: false,
       isCompleted: false,
-      daysRemaining: durationDays,
+      daysRemaining: totalDrops,
     };
   }
 
-  const currentDay = daysDiff + 1;
+  const elapsedDays = daysDiff + 1;
 
-  if (currentDay > durationDays) {
+  if (elapsedDays > totalDrops) {
     return {
-      dayNumber: durationDays,
+      dayNumber: totalDrops,
+      elapsedDays,
+      totalDrops,
       isUpcoming: false,
       isActive: false,
       isCompleted: true,
@@ -165,11 +172,13 @@ export function getLeagueStatus(
   }
 
   return {
-    dayNumber: currentDay,
+    dayNumber: elapsedDays,
+    elapsedDays,
+    totalDrops,
     isUpcoming: false,
     isActive: true,
     isCompleted: false,
-    daysRemaining: durationDays - currentDay,
+    daysRemaining: totalDrops - elapsedDays,
   };
 }
 
@@ -739,7 +748,8 @@ export function computeUserLeagueSummary(
   username: string,
   scoresOverride?: LeagueDailyScore[]
 ) {
-  const status = getLeagueStatus(league.startDate, league.durationDays);
+  const totalDrops = Math.max(1, league.durationDays || 1);
+  const status = getLeagueStatus(league.startDate, totalDrops);
   const scores = scoresOverride ?? getLocalLeagueScores(league.code);
   const leaderboard = aggregateLeagueLeaderboard(scores, status.dayNumber);
 
@@ -752,17 +762,63 @@ export function computeUserLeagueSummary(
     (e) => (cleanName && (e.username || "").trim().toLowerCase() === cleanName) || (userId && e.userId === userId)
   );
 
-  const todayScoreRows = scores.filter((s) => s.dayNumber === status.dayNumber && keyMatch(s));
+  const myScores = scores.filter(keyMatch);
+  const myCompletedDrops = new Set(myScores.map((s) => s.dayNumber));
+
+  let maxScoredDrop = 1;
+  for (const s of scores) {
+    if (s.dayNumber > maxScoredDrop) maxScoredDrop = s.dayNumber;
+  }
+
+  const rawUnlocked = Number(
+    league.unlockedUpToDay || (league.dailySeedMap as Record<string, unknown> | undefined)?._unlockedUpToDay || 1
+  );
+  const unlockedDrops =
+    league.attemptPolicy === "flexible" || league.attemptPolicy === "unlimited"
+      ? totalDrops
+      : league.attemptPolicy === "strict"
+      ? Math.min(totalDrops, Math.max(rawUnlocked, status.elapsedDays, maxScoredDrop))
+      : Math.min(totalDrops, Math.max(rawUnlocked, maxScoredDrop));
+
+  let nextDropNumber: number | null = null;
+  if (!status.isUpcoming) {
+    for (let d = 1; d <= Math.min(totalDrops, unlockedDrops); d++) {
+      if (!myCompletedDrops.has(d)) {
+        nextDropNumber = d;
+        break;
+      }
+    }
+  }
+
+  const activeDropNumber =
+    nextDropNumber ?? Math.min(totalDrops, Math.max(myCompletedDrops.size, unlockedDrops, 1));
+  const todayScoreRows = myScores.filter((s) => s.dayNumber === activeDropNumber);
   const todayScoreRow = todayScoreRows[0] || undefined;
 
-  const hasCompletedToday = !!todayScoreRow;
+  const hasPlayableDrop = nextDropNumber !== null;
+  const hasCompletedToday = !hasPlayableDrop;
   const userRank = userLeaderboardEntry?.rank ?? leaderboard.length + 1;
   const userTotalPoints = userLeaderboardEntry?.totalPoints ?? 0;
   const userTotalCorrect = userLeaderboardEntry?.totalCorrect ?? 0;
-  const userDaysCompleted = userLeaderboardEntry?.daysCompleted ?? 0;
+  const userDaysCompleted = userLeaderboardEntry?.daysCompleted ?? myCompletedDrops.size;
+
+  // A league remains live if calendar is active, unlimited mode is enabled, or the user still has unlocked playable drops
+  const isOngoing =
+    !status.isUpcoming &&
+    (status.isActive || hasPlayableDrop || league.attemptPolicy === "unlimited");
 
   return {
-    status,
+    status: {
+      ...status,
+      isActive: isOngoing,
+      isCompleted: !status.isUpcoming && !isOngoing,
+    },
+    elapsedDays: status.elapsedDays,
+    totalDrops,
+    unlockedDrops,
+    nextDropNumber,
+    activeDropNumber,
+    hasPlayableDrop,
     scores,
     leaderboard,
     hasCompletedToday,
@@ -774,5 +830,6 @@ export function computeUserLeagueSummary(
     userTotalPoints,
     userTotalCorrect,
     userDaysCompleted,
+    userDropsCompleted: userDaysCompleted,
   };
 }
