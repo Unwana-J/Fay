@@ -125,10 +125,10 @@ export default function AppLayout({
       <MotionConfig reducedMotion="user">
       <AuthGate>
         <div className="flex h-dvh md:h-auto md:min-h-dvh w-full max-w-full overflow-hidden md:overflow-x-clip">
-          {/* Mobile overlay backdrop — smooth opacity fade in sync with drawer */}
+          {/* Mobile overlay backdrop — sits above mobile header & bottom nav (z-30) */}
           <div
             aria-hidden={!sidebarOpen}
-            className={`fixed inset-0 z-30 bg-black/40 md:hidden transition-opacity duration-200 ease-out ${
+            className={`fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] md:hidden transition-opacity duration-200 ease-out ${
               sidebarOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
             }`}
             onClick={() => setSidebarOpen(false)}
@@ -153,9 +153,9 @@ export default function AppLayout({
               }
             }}
             className={`
-              fixed inset-y-0 left-0 z-40 transform transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]
-              md:translate-x-0
-              ${sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+              fixed inset-y-0 left-0 z-[45] transform transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]
+              md:z-40 md:translate-x-0
+              ${sidebarOpen ? "translate-x-0 shadow-2xl md:shadow-none" : "-translate-x-full md:translate-x-0"}
             `}
           >
             <Sidebar onClose={() => setSidebarOpen(false)} />
