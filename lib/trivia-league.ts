@@ -23,6 +23,9 @@ export interface FriendshipLeague {
   timerMode?: "per_question" | "total_bank";
   questionTimerSeconds?: number; // e.g. 10, 15, 25, 40
   totalDropSeconds?: number; // e.g. 150 (2m 30s) or 300 (5m)
+  isClosed?: boolean;
+  closedAt?: string | null;
+  closedUpdatedAt?: string | null;
 }
 
 export interface LeagueDailyScore {
@@ -405,6 +408,60 @@ export function mergeLeagueState(
   mergedSeed._unlockedUpToDay = maxUnlocked;
   mergedSeed._policy = policy;
 
+  const baseClosed: boolean | undefined =
+    typeof base.isClosed === "boolean"
+      ? base.isClosed
+      : typeof baseSeed._closed === "boolean"
+      ? baseSeed._closed
+      : undefined;
+  const incClosed: boolean | undefined =
+    typeof incoming.isClosed === "boolean"
+      ? incoming.isClosed
+      : typeof incSeed._closed === "boolean"
+      ? incSeed._closed
+      : undefined;
+
+  const baseClosedUpdatedAt = base.closedUpdatedAt || baseSeed._closedUpdatedAt || null;
+  const incClosedUpdatedAt = incoming.closedUpdatedAt || incSeed._closedUpdatedAt || null;
+
+  let resolvedClosed = false;
+  let resolvedClosedAt: string | null = null;
+  let resolvedClosedUpdatedAt: string | null = null;
+
+  if (baseClosedUpdatedAt && incClosedUpdatedAt) {
+    const baseMs = Date.parse(baseClosedUpdatedAt) || 0;
+    const incMs = Date.parse(incClosedUpdatedAt) || 0;
+    if (incMs >= baseMs) {
+      resolvedClosed = Boolean(incClosed);
+      resolvedClosedAt = resolvedClosed ? (incoming.closedAt ?? incSeed._closedAt ?? base.closedAt ?? null) : null;
+      resolvedClosedUpdatedAt = incClosedUpdatedAt;
+    } else {
+      resolvedClosed = Boolean(baseClosed);
+      resolvedClosedAt = resolvedClosed ? (base.closedAt ?? baseSeed._closedAt ?? null) : null;
+      resolvedClosedUpdatedAt = baseClosedUpdatedAt;
+    }
+  } else if (incClosedUpdatedAt) {
+    resolvedClosed = Boolean(incClosed);
+    resolvedClosedAt = resolvedClosed ? (incoming.closedAt ?? incSeed._closedAt ?? null) : null;
+    resolvedClosedUpdatedAt = incClosedUpdatedAt;
+  } else if (baseClosedUpdatedAt) {
+    resolvedClosed = Boolean(baseClosed);
+    resolvedClosedAt = resolvedClosed ? (base.closedAt ?? baseSeed._closedAt ?? null) : null;
+    resolvedClosedUpdatedAt = baseClosedUpdatedAt;
+  } else if (typeof incClosed === "boolean") {
+    resolvedClosed = incClosed;
+    resolvedClosedAt = resolvedClosed ? (incoming.closedAt ?? incSeed._closedAt ?? base.closedAt ?? null) : null;
+  } else if (typeof baseClosed === "boolean") {
+    resolvedClosed = baseClosed;
+    resolvedClosedAt = resolvedClosed ? (base.closedAt ?? baseSeed._closedAt ?? null) : null;
+  }
+
+  mergedSeed._closed = resolvedClosed;
+  mergedSeed._closedAt = resolvedClosedAt;
+  if (resolvedClosedUpdatedAt) {
+    mergedSeed._closedUpdatedAt = resolvedClosedUpdatedAt;
+  }
+
   return {
     ...base,
     ...incoming,
@@ -415,6 +472,9 @@ export function mergeLeagueState(
     durationDays: maxDuration,
     unlockedUpToDay: maxUnlocked,
     attemptPolicy: policy,
+    isClosed: resolvedClosed,
+    closedAt: resolvedClosedAt,
+    closedUpdatedAt: resolvedClosedUpdatedAt,
     dailySeedMap: mergedSeed,
   };
 }
@@ -440,13 +500,47 @@ export function hydrateLeagueFromScoreRows(
 
     if (isSyncRow) {
       const metaList = Array.isArray(row.question_results) ? row.question_results : [row.question_results];
-      const meta = metaList.find((m: any) => m && (m._syncMeta || m.unlockedUpToDay || m.dailySeedMap || m.durationDays));
+      const meta = metaList.find(
+        (m: any) =>
+          m &&
+          (m._syncMeta ||
+            m.unlockedUpToDay ||
+            m.dailySeedMap ||
+            m.durationDays ||
+            typeof m.isClosed === "boolean")
+      );
       if (meta) {
+        const metaClosed =
+          typeof meta.isClosed === "boolean"
+            ? meta.isClosed
+            : typeof meta.dailySeedMap?._closed === "boolean"
+            ? meta.dailySeedMap._closed
+            : undefined;
+        const metaClosedUpdatedAt =
+          meta.closedUpdatedAt ||
+          meta.dailySeedMap?._closedUpdatedAt ||
+          (typeof metaClosed === "boolean" ? row.created_at || null : undefined);
+        const metaClosedAt =
+          meta.closedAt !== undefined
+            ? meta.closedAt
+            : meta.dailySeedMap?._closedAt !== undefined
+            ? meta.dailySeedMap._closedAt
+            : metaClosed
+            ? row.created_at || null
+            : null;
+
         updatedLeague = mergeLeagueState(updatedLeague, {
           unlockedUpToDay: Number(meta.unlockedUpToDay || row.score || updatedLeague.unlockedUpToDay || 1),
           durationDays: Number(meta.durationDays || row.total_questions || updatedLeague.durationDays || 5),
           attemptPolicy: meta.attemptPolicy || updatedLeague.attemptPolicy,
           dailySeedMap: meta.dailySeedMap || updatedLeague.dailySeedMap,
+          ...(typeof metaClosed === "boolean"
+            ? {
+                isClosed: metaClosed,
+                closedAt: metaClosed ? metaClosedAt : null,
+                closedUpdatedAt: metaClosedUpdatedAt,
+              }
+            : {}),
         });
       } else if (row.score > 0) {
         updatedLeague = mergeLeagueState(updatedLeague, {
@@ -780,8 +874,12 @@ export function computeUserLeagueSummary(
       ? Math.min(totalDrops, Math.max(rawUnlocked, status.elapsedDays, maxScoredDrop))
       : Math.min(totalDrops, Math.max(rawUnlocked, maxScoredDrop));
 
+  const isClosed = Boolean(
+    league.isClosed || (league.dailySeedMap as Record<string, unknown> | undefined)?._closed
+  );
+
   let nextDropNumber: number | null = null;
-  if (!status.isUpcoming) {
+  if (!status.isUpcoming && !isClosed) {
     for (let d = 1; d <= Math.min(totalDrops, unlockedDrops); d++) {
       if (!myCompletedDrops.has(d)) {
         nextDropNumber = d;
@@ -795,15 +893,16 @@ export function computeUserLeagueSummary(
   const todayScoreRows = myScores.filter((s) => s.dayNumber === activeDropNumber);
   const todayScoreRow = todayScoreRows[0] || undefined;
 
-  const hasPlayableDrop = nextDropNumber !== null;
+  const hasPlayableDrop = !isClosed && nextDropNumber !== null;
   const hasCompletedToday = !hasPlayableDrop;
   const userRank = userLeaderboardEntry?.rank ?? leaderboard.length + 1;
   const userTotalPoints = userLeaderboardEntry?.totalPoints ?? 0;
   const userTotalCorrect = userLeaderboardEntry?.totalCorrect ?? 0;
   const userDaysCompleted = userLeaderboardEntry?.daysCompleted ?? myCompletedDrops.size;
 
-  // A league remains live if calendar is active, unlimited mode is enabled, or the user still has unlocked playable drops
+  // A league remains live if not closed and either calendar is active, unlimited mode is enabled, or the user still has unlocked playable drops
   const isOngoing =
+    !isClosed &&
     !status.isUpcoming &&
     (status.isActive || hasPlayableDrop || league.attemptPolicy === "unlimited");
 
@@ -811,8 +910,9 @@ export function computeUserLeagueSummary(
     status: {
       ...status,
       isActive: isOngoing,
-      isCompleted: !status.isUpcoming && !isOngoing,
+      isCompleted: isClosed || (!status.isUpcoming && !isOngoing),
     },
+    isClosed,
     elapsedDays: status.elapsedDays,
     totalDrops,
     unlockedDrops,

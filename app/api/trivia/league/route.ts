@@ -213,6 +213,9 @@ export async function GET(req: NextRequest) {
             timerMode: row.daily_seed_map?._timerMode || "per_question",
             questionTimerSeconds: row.daily_seed_map?._questionTimer || 25,
             totalDropSeconds: row.daily_seed_map?._totalDropSeconds || (row.questions_per_day * 30),
+            isClosed: Boolean(row.daily_seed_map?._closed),
+            closedAt: row.daily_seed_map?._closedAt || null,
+            closedUpdatedAt: row.daily_seed_map?._closedUpdatedAt || null,
             dailySeedMap: row.daily_seed_map,
             createdAt: row.created_at,
           });
@@ -283,6 +286,9 @@ export async function GET(req: NextRequest) {
                 timerMode: row.daily_seed_map?._timerMode || "per_question",
                 questionTimerSeconds: row.daily_seed_map?._questionTimer || 25,
                 totalDropSeconds: row.daily_seed_map?._totalDropSeconds || (row.questions_per_day * 30),
+                isClosed: Boolean(row.daily_seed_map?._closed),
+                closedAt: row.daily_seed_map?._closedAt || null,
+                closedUpdatedAt: row.daily_seed_map?._closedUpdatedAt || null,
                 dailySeedMap: row.daily_seed_map,
                 createdAt: row.created_at,
               });
@@ -349,6 +355,9 @@ export async function GET(req: NextRequest) {
       timerMode: leagueRow.daily_seed_map?._timerMode || "per_question",
       questionTimerSeconds: leagueRow.daily_seed_map?._questionTimer || 25,
       totalDropSeconds: leagueRow.daily_seed_map?._totalDropSeconds || (leagueRow.questions_per_day * 30),
+      isClosed: Boolean(leagueRow.daily_seed_map?._closed),
+      closedAt: leagueRow.daily_seed_map?._closedAt || null,
+      closedUpdatedAt: leagueRow.daily_seed_map?._closedUpdatedAt || null,
       dailySeedMap: leagueRow.daily_seed_map,
       createdAt: leagueRow.created_at,
     };
@@ -388,7 +397,7 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const { code, extraDrops, newDuration, attemptPolicy, dailySeedMap, unlockedUpToDay } = body;
+    const { code, extraDrops, newDuration, attemptPolicy, dailySeedMap, unlockedUpToDay, isClosed } = body;
 
     if (!code) {
       return NextResponse.json({ error: "League code is required." }, { status: 400 });
@@ -427,6 +436,9 @@ export async function PATCH(req: NextRequest) {
           timerMode: leagueRow.daily_seed_map?._timerMode || "per_question",
           questionTimerSeconds: leagueRow.daily_seed_map?._questionTimer || 25,
           totalDropSeconds: leagueRow.daily_seed_map?._totalDropSeconds || (leagueRow.questions_per_day * 30),
+          isClosed: Boolean(leagueRow.daily_seed_map?._closed),
+          closedAt: leagueRow.daily_seed_map?._closedAt || null,
+          closedUpdatedAt: leagueRow.daily_seed_map?._closedUpdatedAt || null,
           dailySeedMap: leagueRow.daily_seed_map || {},
           createdAt: leagueRow.created_at,
         };
@@ -445,16 +457,32 @@ export async function PATCH(req: NextRequest) {
           1
         );
 
-        let updatedLeague = mergeLeagueState(currentHydrated, {
+        const nowIso = new Date().toISOString();
+        const closePatch =
+          typeof isClosed === "boolean"
+            ? {
+                isClosed,
+                closedAt: isClosed ? nowIso : null,
+                closedUpdatedAt: nowIso,
+              }
+            : {};
+
+        const updatedLeague = mergeLeagueState(currentHydrated, {
           durationDays: targetDuration,
           attemptPolicy: targetPolicy,
           unlockedUpToDay: targetUnlocked,
           dailySeedMap: dailySeedMap || currentHydrated.dailySeedMap,
+          ...closePatch,
         });
 
         const mergedSeedMap: Record<string, any> = { ...(updatedLeague.dailySeedMap || {}) };
         mergedSeedMap._policy = updatedLeague.attemptPolicy;
         mergedSeedMap._unlockedUpToDay = updatedLeague.unlockedUpToDay;
+        mergedSeedMap._closed = Boolean(updatedLeague.isClosed);
+        mergedSeedMap._closedAt = updatedLeague.closedAt ?? null;
+        if (updatedLeague.closedUpdatedAt) {
+          mergedSeedMap._closedUpdatedAt = updatedLeague.closedUpdatedAt;
+        }
 
         for (let d = 1; d <= updatedLeague.durationDays; d++) {
           if (!mergedSeedMap[`day_${d}`]) {
@@ -507,6 +535,9 @@ export async function PATCH(req: NextRequest) {
                   unlockedUpToDay: updatedLeague.unlockedUpToDay,
                   durationDays: updatedLeague.durationDays,
                   attemptPolicy: updatedLeague.attemptPolicy,
+                  isClosed: Boolean(updatedLeague.isClosed),
+                  closedAt: updatedLeague.closedAt ?? null,
+                  closedUpdatedAt: updatedLeague.closedUpdatedAt ?? nowIso,
                   dailySeedMap: mergedSeedMap,
                 },
               ],
@@ -517,7 +548,7 @@ export async function PATCH(req: NextRequest) {
         const prevUnlocked = currentHydrated.unlockedUpToDay || 1;
         const nextUnlocked = updatedLeague.unlockedUpToDay || 1;
         const addedDrops = (updatedLeague.durationDays || 5) - (currentHydrated.durationDays || 5);
-        if (nextUnlocked > prevUnlocked || addedDrops > 0) {
+        if (!updatedLeague.isClosed && (nextUnlocked > prevUnlocked || addedDrops > 0)) {
           const recipientIds = (existingScoreRows || [])
             .filter((r: any) => Number(r.day_number) > 0)
             .map((r: any) => String(r.user_id || "").split("__ext_")[0]);
@@ -554,6 +585,8 @@ export async function PATCH(req: NextRequest) {
           durationDays: updatedLeague.durationDays,
           dailySeedMap: mergedSeedMap,
           attemptPolicy: updatedLeague.attemptPolicy,
+          isClosed: Boolean(updatedLeague.isClosed),
+          closedAt: updatedLeague.closedAt ?? null,
         });
       }
     }

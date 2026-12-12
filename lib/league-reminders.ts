@@ -69,6 +69,7 @@ async function loadActiveAutoLeagues(today: string): Promise<ActiveLeagueCandida
   for (const row of rows as any[]) {
     const cat = String(row.category || "").toLowerCase();
     if (cat === "classroom") continue;
+    if (row.daily_seed_map?._closed === true) continue;
 
     const policy = String(row.daily_seed_map?._policy || "flexible");
     // Host-controlled leagues send instant pushes when the host unlocks; unlimited has no daily drops.

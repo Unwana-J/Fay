@@ -127,6 +127,9 @@ export default async function LeaguePage({
           questionTimerSeconds: leagueRow.daily_seed_map?._questionTimer || 25,
           totalDropSeconds: leagueRow.daily_seed_map?._totalDropSeconds || (leagueRow.questions_per_day * 30),
           unlockedUpToDay: Math.max(Number(leagueRow.daily_seed_map?._unlockedUpToDay) || 1, Number(sp?.u) || 1),
+          isClosed: Boolean(leagueRow.daily_seed_map?._closed),
+          closedAt: leagueRow.daily_seed_map?._closedAt || null,
+          closedUpdatedAt: leagueRow.daily_seed_map?._closedUpdatedAt || null,
           createdAt: leagueRow.created_at,
         };
 

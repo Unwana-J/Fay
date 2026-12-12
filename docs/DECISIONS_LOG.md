@@ -1381,3 +1381,20 @@
   3. **Focus Window + Collapsible Archive (`components/games/DropsBrowser.tsx`)**: Built a reusable drops browser wired into both `LeagueArenaClient.tsx` and `MathleticsLeagueClient.tsx`. Leagues with ≤ 6 drops render a clean direct grid; leagues with > 6 drops automatically switch to a **Focus** view (active/next drops + 2 recent completed + 2 upcoming locked), a collapsible **Completed Archive** (`Drops 1–N`) with 12-item incremental loading, and `Focus / Active / Completed / Locked` filter tabs—rendering only the visible slice so even 1,000-drop leagues stay fast.
 - **"Building in Public" Content Takeaway**:
   > *"When a daily game gets fun enough that hosts unlock 6 rounds in one sitting, 'Day 6' stops making sense. Separating calendar age (`Day 39`) from round count (`Drop 1,000`)—and replacing flat grids with a Focus Window + collapsible archive—keeps both the mental model and the DOM clean at scale."*
+
+
+---
+
+## Reversible "Close Game / Reopen Game" for Trivia Leagues (Preserving Reusable Links)
+
+- **Date / Phase**: 12 Dec 2026 — Phase 2, Trivia League Lifecycle & Link Continuity
+- **The Problem / Context**:
+  Trivia Friendship Leagues exposed a destructive `Delete League` button in Host Controls and the Trivia Lounge. Once deleted, the league row and all player scores were permanently removed from Supabase—breaking shared WhatsApp/X links if a group wanted to revisit standings or reuse the same league link for another session later. Additionally, `startDailyRound` still checked calendar `status.isCompleted`, which silently blocked playing unlocked drops on older reused links (e.g., Day 51 of a 3-drop host-paced league).
+- **User Insight & Guiding Philosophy**:
+  Give hosts a non-destructive **Close Game** option instead of Delete so shared links never rot, standings remain intact, and the host can reopen the exact same link anytime to keep playing.
+- **Architectural & Product Landing**:
+  1. **Schema-Safe Close/Reopen Persistence (`lib/trivia-league.ts`, `app/api/trivia/league/route.ts`, `app/games/trivia/league/[code]/page.tsx`)**: Added `isClosed`, `closedAt`, and `closedUpdatedAt` to `FriendshipLeague`, persisted inside `daily_seed_map` (`_closed`, `_closedAt`, `_closedUpdatedAt`) and mirrored into `__LEAGUE_SYNC__` fallback rows in `league_scores` when Supabase RLS blocks direct `UPDATE`. `mergeLeagueState` resolves bidirectional toggles (`close ↔ reopen`) by comparing `closedUpdatedAt` timestamps so newer server or local toggles always win.
+  2. **Closed-State Enforcement (`app/api/trivia/league/score/route.ts`, `lib/league-reminders.ts`, `lib/trivia-league.ts`)**: Score submissions return `403` when a league is closed, scheduled push reminders skip closed leagues, and `computeUserLeagueSummary` moves closed leagues out of Active/Live Games into the Concluded tab.
+  3. **Host Controls & Lounge UX (`app/games/trivia/league/[code]/LeagueArenaClient.tsx`, `components/trivia/TriviaLeagueLounge.tsx`)**: Replaced `Delete League` with `Close Game` / `Reopen Game` in Host Controls, the arena header bar, and host cards in `TriviaLeagueLounge` (participants can still remove/leave a league from their own list without affecting the host's link). Removed the stale calendar `status.isCompleted` guard in `startDailyRound` so reopened links work immediately regardless of calendar age.
+- **"Building in Public" Content Takeaway**:
+  > *"Shared game links live forever in group chats. Replacing 'Delete League' with reversible 'Close Game / Reopen Game'—stored schema-safely with timestamped sync metadata—keeps every shared URL alive so friends can pick the same tournament back up weeks later."*

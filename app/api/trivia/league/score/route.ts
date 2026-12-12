@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { sendSocialPushToUsers } from "@/lib/push-sender";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { sanitizeScholarName } from "@/lib/name-moderation";
-import { calculateLeaguePoints, getLeagueStatus, type FriendshipLeague } from "@/lib/trivia-league";
+import { calculateLeaguePoints, getLeagueStatus, hydrateLeagueFromScoreRows, type FriendshipLeague } from "@/lib/trivia-league";
 import { todayStr } from "@/lib/utils";
 import {
   getClientIp,
@@ -85,6 +85,42 @@ export async function POST(req: NextRequest) {
       let dayNumber = 1;
 
       if (leagueRow) {
+        // Check if host has closed this game (including sync metadata fallback rows)
+        const { data: syncRows } = await supabase
+          .from("league_scores")
+          .select("*")
+          .eq("league_code", cleanLeagueCode)
+          .lte("day_number", 0)
+          .order("created_at", { ascending: true });
+
+        const baseLeague: FriendshipLeague = {
+          id: leagueRow.id,
+          code: leagueRow.code,
+          title: leagueRow.title,
+          creatorName: leagueRow.creator_name,
+          creatorId: leagueRow.creator_id,
+          durationDays: leagueRow.duration_days,
+          startDate: leagueRow.start_date,
+          endDate: leagueRow.end_date,
+          questionsPerDay: leagueRow.questions_per_day,
+          difficulty: leagueRow.difficulty,
+          category: leagueRow.category,
+          attemptPolicy: leagueRow.daily_seed_map?._policy || "flexible",
+          unlockedUpToDay: leagueRow.daily_seed_map?._unlockedUpToDay || 1,
+          isClosed: Boolean(leagueRow.daily_seed_map?._closed),
+          closedAt: leagueRow.daily_seed_map?._closedAt || null,
+          closedUpdatedAt: leagueRow.daily_seed_map?._closedUpdatedAt || null,
+          dailySeedMap: leagueRow.daily_seed_map || {},
+        };
+
+        const { league: hydratedLeague } = hydrateLeagueFromScoreRows(baseLeague, syncRows || []);
+        if (hydratedLeague.isClosed) {
+          return NextResponse.json(
+            { error: "This game is currently closed by the host.", isClosed: true },
+            { status: 403 }
+          );
+        }
+
         const status = getLeagueStatus(leagueRow.start_date, Math.max(leagueRow.duration_days || 5, clientDayNumber || 5), today);
         if (
           typeof clientDayNumber === "number" &&

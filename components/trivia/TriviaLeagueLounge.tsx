@@ -23,6 +23,8 @@ import {
   ShieldCheck,
   Timer,
   RotateCw,
+  RotateCcw,
+  Lock,
   ChevronRight,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -142,6 +144,48 @@ export default function TriviaLeagueLounge() {
     }
   }
 
+  async function handleToggleClose(league: FriendshipLeague, nextClosed: boolean, e: React.MouseEvent) {
+    e.stopPropagation();
+
+    if (nextClosed) {
+      const ok = confirm(
+        `Close "${league.title}"? Players won't be able to submit new rounds while closed, but standings stay saved and you can reopen this link anytime.`
+      );
+      if (!ok) return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const updatedSeedMap: Record<string, unknown> = {
+      ...(league.dailySeedMap || {}),
+      _closed: nextClosed,
+      _closedAt: nextClosed ? nowIso : null,
+      _closedUpdatedAt: nowIso,
+    };
+    const updatedLeague: FriendshipLeague = {
+      ...league,
+      isClosed: nextClosed,
+      closedAt: nextClosed ? nowIso : null,
+      closedUpdatedAt: nowIso,
+      dailySeedMap: updatedSeedMap as FriendshipLeague["dailySeedMap"],
+    };
+
+    saveLocalLeague(updatedLeague, true);
+    setLeagues((prev) => prev.map((l) => (l.code === league.code ? updatedLeague : l)));
+
+    try {
+      await fetch("/api/trivia/league", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: league.code,
+          isClosed: nextClosed,
+        }),
+      });
+    } catch (err) {
+      console.warn("Failed to update league closed state in cloud:", err);
+    }
+  }
+
   async function handleRemove(league: FriendshipLeague, e: React.MouseEvent) {
     e.stopPropagation();
 
@@ -153,17 +197,18 @@ export default function TriviaLeagueLounge() {
       league.creatorId === "anonymous" ||
       league.creatorId === "creator";
 
-    const message = isHost
-      ? `Permanently delete "${league.title}"? This will delete the tournament and its leaderboard for all scholars.`
-      : `Remove "${league.title}" from your tournaments?`;
+    if (isHost) {
+      return handleToggleClose(league, true, e);
+    }
 
+    const message = `Remove "${league.title}" from your leagues?`;
     if (!confirm(message)) return;
 
     // Immediately remove locally and update UI state
     removeLocalLeague(league.code);
     setLeagues((prev) => prev.filter((l) => l.code !== league.code));
 
-    // Delete or leave on Supabase cloud
+    // Leave on Supabase cloud (removes only participant scores)
     try {
       const q = new URLSearchParams({ code: league.code });
       if (profile.id) q.set("userId", profile.id);
@@ -173,7 +218,7 @@ export default function TriviaLeagueLounge() {
         method: "DELETE",
       });
     } catch (err) {
-      console.warn("Failed to delete league in cloud:", err);
+      console.warn("Failed to leave league in cloud:", err);
     }
   }
 
@@ -532,11 +577,16 @@ export default function TriviaLeagueLounge() {
                             <button
                               type="button"
                               onClick={(e) => handleRemove(league, e)}
-                              className="p-2 rounded-xl border border-[var(--border-dim)] text-[var(--text-mute)] hover:text-rose-600 hover:border-rose-300/60 hover:bg-rose-500/10 cursor-pointer bg-[var(--bg-input)] transition-all"
-                              title={isHost ? "Delete Tournament" : "Remove League"}
-                              aria-label={isHost ? "Delete Tournament" : "Remove League"}
+                              className={cn(
+                                "p-2 rounded-xl border border-[var(--border-dim)] text-[var(--text-mute)] cursor-pointer bg-[var(--bg-input)] transition-all",
+                                isHost
+                                  ? "hover:text-[var(--text)] hover:border-[var(--border)]"
+                                  : "hover:text-rose-600 hover:border-rose-300/60 hover:bg-rose-500/10"
+                              )}
+                              title={isHost ? "Close Game" : "Remove League"}
+                              aria-label={isHost ? "Close Game" : "Remove League"}
                             >
-                              <Trash2 size={13} />
+                              {isHost ? <Lock size={13} /> : <Trash2 size={13} />}
                             </button>
 
                             <div className="btn-terra px-3.5 py-1.5 rounded-xl font-space font-bold text-xs flex items-center gap-1.5 shadow-xs">
@@ -558,7 +608,14 @@ export default function TriviaLeagueLounge() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3.5">
-                {concludedLeagues.map(({ league, summary }) => (
+                {concludedLeagues.map(({ league, summary }) => {
+                  const isHost =
+                    (league.creatorId && profile.id && league.creatorId === profile.id) ||
+                    (league.creatorName &&
+                      (league.creatorName || "").trim().toLowerCase() ===
+                        (profile.username || "").trim().toLowerCase());
+
+                  return (
                   <div
                     key={league.code}
                     onClick={() => router.push(`/games/trivia/league/${league.code}`)}
@@ -569,7 +626,7 @@ export default function TriviaLeagueLounge() {
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[var(--bg-input)] text-[var(--text-dim)] border border-[var(--border-dim)]">
-                            Concluded Tournament
+                            {summary.isClosed ? "Closed by Host" : "Concluded Tournament"}
                           </span>
                           <span className="text-[10px] font-mono font-bold text-[var(--text-dim)]">
                             Code: {league.code}
@@ -592,15 +649,28 @@ export default function TriviaLeagueLounge() {
                             <span>Finished #{summary.userRank} ({summary.userTotalPoints} pts)</span>
                           </div>
                         )}
-                        <button
-                          type="button"
-                          onClick={(e) => handleRemove(league, e)}
-                          className="p-2 rounded-xl border border-[var(--border-dim)] text-[var(--text-mute)] hover:text-rose-600 hover:border-rose-300/60 hover:bg-rose-500/10 cursor-pointer bg-[var(--bg-input)] transition-all"
-                          title="Remove Tournament"
-                          aria-label="Remove Tournament"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                        {isHost && summary.isClosed ? (
+                          <button
+                            type="button"
+                            onClick={(e) => handleToggleClose(league, false, e)}
+                            className="px-3 py-1.5 rounded-xl border border-[var(--border-dim)] text-xs font-bold text-[var(--text-dim)] hover:text-[var(--text)] hover:border-[var(--olive)] cursor-pointer bg-[var(--bg-input)] transition-all flex items-center gap-1.5"
+                            title="Reopen Game"
+                            aria-label="Reopen Game"
+                          >
+                            <RotateCcw size={12} />
+                            <span>Reopen</span>
+                          </button>
+                        ) : !isHost ? (
+                          <button
+                            type="button"
+                            onClick={(e) => handleRemove(league, e)}
+                            className="p-2 rounded-xl border border-[var(--border-dim)] text-[var(--text-mute)] hover:text-rose-600 hover:border-rose-300/60 hover:bg-rose-500/10 cursor-pointer bg-[var(--bg-input)] transition-all"
+                            title="Remove League"
+                            aria-label="Remove League"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        ) : null}
                         <div className="btn-secondary px-3 py-1.5 rounded-xl font-space font-bold text-xs flex items-center gap-1">
                           <span>Podium</span>
                           <ChevronRight size={13} />
@@ -608,7 +678,8 @@ export default function TriviaLeagueLounge() {
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )
           )}

@@ -121,7 +121,14 @@ export default function LeagueArenaClient({
               return a > b;
             });
 
-            if (isHostUser && (mergedUnlocked > serverUnlocked || hasMoreDrops || hasMoreQuestions)) {
+            const hasNewerLocalCloseState =
+              Boolean(activeLeague.closedUpdatedAt) &&
+              (!initialLeague.closedUpdatedAt ||
+                (Date.parse(activeLeague.closedUpdatedAt || "") || 0) >
+                  (Date.parse(initialLeague.closedUpdatedAt || "") || 0)) &&
+              Boolean(activeLeague.isClosed) !== Boolean(initialLeague.isClosed);
+
+            if (isHostUser && (mergedUnlocked > serverUnlocked || hasMoreDrops || hasMoreQuestions || hasNewerLocalCloseState)) {
               fetch("/api/trivia/league", {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
@@ -131,6 +138,7 @@ export default function LeagueArenaClient({
                   newDuration: activeLeague.durationDays,
                   attemptPolicy: activeLeague.attemptPolicy,
                   dailySeedMap: activeLeague.dailySeedMap,
+                  ...(hasNewerLocalCloseState ? { isClosed: Boolean(activeLeague.isClosed) } : {}),
                 }),
               }).catch(() => {});
             }
@@ -542,6 +550,10 @@ export default function LeagueArenaClient({
 
   const [isUpdatingLeague, setIsUpdatingLeague] = useState(false);
 
+  const isClosed = Boolean(
+    league.isClosed || (league.dailySeedMap as Record<string, unknown> | undefined)?._closed
+  );
+
   // Check if current user is the host/creator of this league
   const isCreator = useMemo(() => {
     if (typeof window === "undefined") return false;
@@ -660,13 +672,60 @@ export default function LeagueArenaClient({
     }
   }
 
-  async function handleDeleteTournament() {
-    const isHost = isCreator;
-    const message = isHost
-      ? `Permanently delete "${league.title}"? This will delete the tournament and its leaderboard for all scholars.`
-      : `Remove "${league.title}" from your tournaments?`;
+  async function handleToggleCloseGame(nextClosed: boolean) {
+    if (isUpdatingLeague) return;
+    if (nextClosed) {
+      const ok = confirm(
+        `Close "${league.title}"? Players won't be able to play new drops while closed, but standings stay saved and you can reopen this link anytime.`
+      );
+      if (!ok) return;
+    }
 
-    if (!confirm(message)) return;
+    setIsUpdatingLeague(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const updatedSeedMap: Record<string, unknown> = {
+        ...(league.dailySeedMap || {}),
+        _closed: nextClosed,
+        _closedAt: nextClosed ? nowIso : null,
+        _closedUpdatedAt: nowIso,
+      };
+
+      const updatedLeague: FriendshipLeague = {
+        ...league,
+        isClosed: nextClosed,
+        closedAt: nextClosed ? nowIso : null,
+        closedUpdatedAt: nowIso,
+        dailySeedMap: updatedSeedMap as FriendshipLeague["dailySeedMap"],
+      };
+
+      setLeague(updatedLeague);
+      saveLocalLeague(updatedLeague, true);
+
+      await fetch("/api/trivia/league", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: league.code,
+          isClosed: nextClosed,
+        }),
+      });
+
+      setAttemptFeedback(
+        nextClosed
+          ? "Game closed. Standings are preserved and you can reopen this link anytime."
+          : "Game reopened. Players can now continue playing using this link."
+      );
+    } catch (err) {
+      console.error("Failed to update game closed state:", err);
+    } finally {
+      setIsUpdatingLeague(false);
+    }
+  }
+
+  async function handleLeaveTournament() {
+    const ok = confirm(`Remove "${league.title}" from your leagues?`);
+    if (!ok) return;
 
     removeLocalLeague(league.code);
 
@@ -679,7 +738,7 @@ export default function LeagueArenaClient({
         method: "DELETE",
       });
     } catch (err) {
-      console.warn("Failed to delete tournament in cloud:", err);
+      console.warn("Failed to leave tournament in cloud:", err);
     }
 
     router.push("/games/trivia");
@@ -869,6 +928,10 @@ export default function LeagueArenaClient({
 
   // Start bonus round for a reopened drop
   function startBonusRound(targetDay: number) {
+    if (isClosed) {
+      setAttemptFeedback("This game is currently closed by the host.");
+      return;
+    }
     const existingScore = myScoresByDay.get(targetDay);
     if (!existingScore) {
       startDailyRound(targetDay);
@@ -1077,7 +1140,10 @@ export default function LeagueArenaClient({
   }, [league.attemptPolicy, league.durationDays, myScoresByDay.size, isUpdatingLeague]);
 
   function startDailyRound(targetDay?: number) {
-    if (status.isCompleted) return;
+    if (isClosed) {
+      setAttemptFeedback("This game is currently closed by the host.");
+      return;
+    }
 
     const dayToPlay =
       typeof targetDay === "number"
@@ -1530,16 +1596,29 @@ export default function LeagueArenaClient({
           <span className="text-[11px] font-mono px-2.5 h-8 flex items-center rounded-xl border bg-[var(--bg-input)] whitespace-nowrap" style={{ borderColor: "var(--border-dim)" }}>
             Code: <strong>{league.code}</strong>
           </span>
-          <button
-            type="button"
-            disabled={isUpdatingLeague || phase === "playing"}
-            onClick={handleDeleteTournament}
-            className="h-8 w-8 flex items-center justify-center rounded-xl border border-[var(--border-dim)] text-[var(--text-mute)] hover:text-rose-600 hover:border-rose-300/60 hover:bg-rose-500/10 cursor-pointer bg-[var(--bg-input)] transition-all shrink-0 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-            title={isCreator ? "Delete Tournament" : "Leave / Remove Tournament"}
-            aria-label={isCreator ? "Delete Tournament" : "Leave / Remove Tournament"}
-          >
-            <Trash2 size={13} />
-          </button>
+          {isCreator ? (
+            <button
+              type="button"
+              disabled={isUpdatingLeague || phase === "playing"}
+              onClick={() => handleToggleCloseGame(!isClosed)}
+              className="h-8 w-8 flex items-center justify-center rounded-xl border border-[var(--border-dim)] text-[var(--text-mute)] hover:text-[var(--text)] hover:border-[var(--border)] cursor-pointer bg-[var(--bg-input)] transition-all shrink-0 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+              title={isClosed ? "Reopen Game" : "Close Game"}
+              aria-label={isClosed ? "Reopen Game" : "Close Game"}
+            >
+              {isClosed ? <RotateCcw size={13} /> : <Lock size={13} />}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={isUpdatingLeague || phase === "playing"}
+              onClick={handleLeaveTournament}
+              className="h-8 w-8 flex items-center justify-center rounded-xl border border-[var(--border-dim)] text-[var(--text-mute)] hover:text-rose-600 hover:border-rose-300/60 hover:bg-rose-500/10 cursor-pointer bg-[var(--bg-input)] transition-all shrink-0 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+              title="Leave / Remove Tournament"
+              aria-label="Leave / Remove Tournament"
+            >
+              <Trash2 size={13} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -1598,6 +1677,11 @@ export default function LeagueArenaClient({
                   >
                     Friendship League
                   </span>
+                  {isClosed && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold uppercase tracking-wider text-[10px] bg-[var(--bg-input)] text-[var(--text-dim)] border border-[var(--border)]">
+                      <Lock size={10} /> Closed
+                    </span>
+                  )}
                   <span className="text-[var(--text-mute)]">Hosted by @{league.creatorName}</span>
                 </div>
 
@@ -1663,19 +1747,25 @@ export default function LeagueArenaClient({
             <div
               className="rounded-3xl p-6 surface border shadow-sm space-y-4"
               style={{
-                borderColor: hasCompletedToday || isNextDayLockedByHost ? "var(--olive)" : "var(--terra)",
-                background: hasCompletedToday || isNextDayLockedByHost ? "rgba(92, 106, 54, 0.05)" : "var(--bg-card)",
+                borderColor: isClosed || hasCompletedToday || isNextDayLockedByHost ? "var(--olive)" : "var(--terra)",
+                background: isClosed || hasCompletedToday || isNextDayLockedByHost ? "rgba(92, 106, 54, 0.05)" : "var(--bg-card)",
               }}
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1 text-center sm:text-left">
                   <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
                     <span className="font-space font-bold text-lg text-[var(--text)]">
-                      {nextUncompletedDay
+                      {isClosed
+                        ? "Game Closed"
+                        : nextUncompletedDay
                         ? `Drop ${nextUncompletedDay}`
                         : `All ${league.durationDays} Drops Completed`}
                     </span>
-                    {nextUncompletedDay ? (
+                    {isClosed ? (
+                      <span className="flex items-center gap-1 text-[11px] font-bold text-[var(--text-dim)] bg-[var(--bg-input)] px-2.5 py-0.5 rounded-full border border-[var(--border)]">
+                        <Lock size={11} /> Closed by Host
+                      </span>
+                    ) : nextUncompletedDay ? (
                       isNextDayLockedByHost ? (
                         <span className="flex items-center gap-1 text-[11px] font-bold text-[var(--text-mute)] bg-[var(--bg-input)] px-2.5 py-0.5 rounded-full border border-[var(--border-dim)]">
                           <Lock size={11} /> Locked by Host
@@ -1701,7 +1791,11 @@ export default function LeagueArenaClient({
                     </span>
                   </div>
                   <p className="text-xs text-[var(--text-dim)]">
-                    {nextUncompletedDay
+                    {isClosed
+                      ? isCreator
+                        ? "This game is closed. Standings are preserved below — reopen anytime to reuse this link and keep playing."
+                        : "This game is currently closed by the host. Final standings are preserved below."
+                      : nextUncompletedDay
                       ? isNextDayLockedByHost
                         ? `You have completed all unlocked drops so far. Drop ${nextUncompletedDay} unlocks when the Host opens it${league.attemptPolicy === "strict" && timeToNextDrop ? ` or in ${timeToNextDrop}` : ""}.`
                         : `Answer Drop ${nextUncompletedDay}'s ${league.questionsPerDay} questions swiftly to earn velocity bonus points.`
@@ -1709,7 +1803,18 @@ export default function LeagueArenaClient({
                   </p>
                 </div>
 
-                {nextUncompletedDay && (
+                {isClosed ? (
+                  isCreator ? (
+                    <button
+                      type="button"
+                      disabled={isUpdatingLeague}
+                      onClick={() => handleToggleCloseGame(false)}
+                      className="btn-terra px-6 py-3 rounded-2xl text-xs font-bold shadow-md shrink-0 cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50"
+                    >
+                      Reopen Game
+                    </button>
+                  ) : null
+                ) : nextUncompletedDay ? (
                   isNextDayLockedByHost ? (
                     isCreator ? (
                       <button
@@ -1730,7 +1835,7 @@ export default function LeagueArenaClient({
                       <span>Play Drop {nextUncompletedDay}</span>
                     </button>
                   )
-                )}
+                ) : null}
               </div>
             </div>
 
@@ -1771,68 +1876,79 @@ export default function LeagueArenaClient({
                         </span>
                       </div>
                       <p className="text-[11px] text-[var(--text-dim)]">
-                        {league.attemptPolicy === "unlimited"
+                        {isClosed
+                          ? "This game is closed. Reopen it anytime to reuse this link, unlock drops, or add more rounds."
+                          : league.attemptPolicy === "unlimited"
                           ? "Unlimited mode active. New drops unlock automatically as you finish each one."
-                          : "Extend this tournament by adding extra drops or enabling unlimited play."}
+                          : "Extend this tournament by adding extra drops, enabling unlimited play, or closing the game."}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
-                    {/* Unlock Next Drop Button */}
-                    {unlockedUpToDay < league.durationDays && (
-                      <button
-                        type="button"
-                        onClick={() => handleUnlockDrop(unlockedUpToDay + 1)}
-                        disabled={isUpdatingLeague}
-                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--olive)] text-white hover:opacity-90 transition-all cursor-pointer shadow-xs disabled:opacity-50 flex items-center gap-1.5"
-                        title={`Unlock Drop ${unlockedUpToDay + 1} for all scholars`}
-                      >
-                        <ShieldCheck size={13} />
-                        <span>Unlock Drop {unlockedUpToDay + 1}</span>
-                      </button>
+                    {!isClosed && (
+                      <>
+                        {/* Unlock Next Drop Button */}
+                        {unlockedUpToDay < league.durationDays && (
+                          <button
+                            type="button"
+                            onClick={() => handleUnlockDrop(unlockedUpToDay + 1)}
+                            disabled={isUpdatingLeague}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--olive)] text-white hover:opacity-90 transition-all cursor-pointer shadow-xs disabled:opacity-50 flex items-center gap-1.5"
+                            title={`Unlock Drop ${unlockedUpToDay + 1} for all scholars`}
+                          >
+                            <ShieldCheck size={13} />
+                            <span>Unlock Drop {unlockedUpToDay + 1}</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleAddExtraDrops(1)}
+                          disabled={isUpdatingLeague}
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--bg-card)] border border-[var(--border-dim)] hover:border-[var(--olive)] text-[var(--text)] hover:text-[var(--olive)] transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                          title="Add 1 more drop to tournament"
+                        >
+                          +1 Drop
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleAddExtraDrops(3)}
+                          disabled={isUpdatingLeague}
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--bg-card)] border border-[var(--border-dim)] hover:border-[var(--olive)] text-[var(--text)] hover:text-[var(--olive)] transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                          title="Add 3 more drops to tournament"
+                        >
+                          +3 Drops
+                        </button>
+
+                        {league.attemptPolicy !== "unlimited" && (
+                          <button
+                            type="button"
+                            onClick={handleToggleUnlimitedDrops}
+                            disabled={isUpdatingLeague}
+                            className="btn-terra px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                          >
+                            Enable Unlimited Drops
+                          </button>
+                        )}
+                      </>
                     )}
 
                     <button
                       type="button"
-                      onClick={() => handleAddExtraDrops(1)}
+                      onClick={() => handleToggleCloseGame(!isClosed)}
                       disabled={isUpdatingLeague}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--bg-card)] border border-[var(--border-dim)] hover:border-[var(--olive)] text-[var(--text)] hover:text-[var(--olive)] transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                      title="Add 1 more drop to tournament"
+                      className={cn(
+                        "px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs disabled:opacity-50 flex items-center gap-1.5",
+                        isClosed
+                          ? "btn-terra"
+                          : "bg-[var(--bg-card)] border border-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)] hover:border-[var(--olive)]"
+                      )}
+                      title={isClosed ? "Reopen this game so players can use the link again" : "Close this game without deleting the link"}
                     >
-                      +1 Drop
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleAddExtraDrops(3)}
-                      disabled={isUpdatingLeague}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--bg-card)] border border-[var(--border-dim)] hover:border-[var(--olive)] text-[var(--text)] hover:text-[var(--olive)] transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                      title="Add 3 more drops to tournament"
-                    >
-                      +3 Drops
-                    </button>
-
-                    {league.attemptPolicy !== "unlimited" && (
-                      <button
-                        type="button"
-                        onClick={handleToggleUnlimitedDrops}
-                        disabled={isUpdatingLeague}
-                        className="btn-terra px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                      >
-                        Enable Unlimited Drops
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={handleDeleteTournament}
-                      disabled={isUpdatingLeague}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer shadow-xs disabled:opacity-50 flex items-center gap-1.5"
-                      title="Permanently delete this tournament"
-                    >
-                      <Trash2 size={12} />
-                      <span>Delete League</span>
+                      {isClosed ? <RotateCcw size={12} /> : <Lock size={12} />}
+                      <span>{isClosed ? "Reopen Game" : "Close Game"}</span>
                     </button>
                   </div>
                 </div>
@@ -1848,8 +1964,8 @@ export default function LeagueArenaClient({
                   const dayQCount = (league.dailySeedMap?.[`day_${dayNum}`]?.length) || baseDayCount;
                   const answeredCount = score?.questionResults?.length || (isDone ? (score.totalQuestions || dayQCount) : 0);
                   const isInProgressOrBonus = isDone && dayQCount > answeredCount;
-                  const isNext = !isDone && !isHostLocked && (dayNum === 1 || myScoresByDay.has(dayNum - 1));
-                  if (isInProgressOrBonus || isNext) return "active";
+                  const isNext = !isClosed && !isDone && !isHostLocked && (dayNum === 1 || myScoresByDay.has(dayNum - 1));
+                  if (!isClosed && (isInProgressOrBonus || isNext)) return "active";
                   if (isDone) return "completed";
                   return "locked";
                 }}
@@ -1865,7 +1981,7 @@ export default function LeagueArenaClient({
                   const hasBonusQuestions = isDone && totalDayQuestions > baseDayCount && answeredCount >= baseDayCount && totalDayQuestions > answeredCount;
                   const bonusCount = totalDayQuestions - answeredCount;
 
-                  const isNext = !isDone && !isHostLocked && (dayNum === 1 || myScoresByDay.has(dayNum - 1));
+                  const isNext = !isClosed && !isDone && !isHostLocked && (dayNum === 1 || myScoresByDay.has(dayNum - 1));
 
                   return (
                     <div
@@ -1923,7 +2039,11 @@ export default function LeagueArenaClient({
                       </div>
 
                       <div className="pt-3">
-                        {isInProgressCheckpoint ? (
+                        {isClosed && !isDone ? (
+                          <div className="text-[11px] text-[var(--text-mute)] font-mono py-1">
+                            Game closed by host
+                          </div>
+                        ) : isInProgressCheckpoint && !isClosed ? (
                           <div className="space-y-2">
                             <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[var(--bg-input)] border border-[var(--border-dim)] text-[11px] font-mono">
                               <span className="text-[var(--text-dim)]">Answered: <strong>{answeredCount}/{totalDayQuestions}</strong></span>
@@ -1938,7 +2058,7 @@ export default function LeagueArenaClient({
                               <ArrowRight size={13} />
                             </button>
                           </div>
-                        ) : hasBonusQuestions ? (
+                        ) : hasBonusQuestions && !isClosed ? (
                           <div className="space-y-2">
                             <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[var(--bg-input)] border border-[var(--border-dim)] text-[11px] font-mono">
                               <span className="text-[var(--text-dim)]">Current: <strong>{score.score}/{answeredCount}</strong></span>
@@ -1963,7 +2083,7 @@ export default function LeagueArenaClient({
                                 +{score.points} pts
                               </span>
                             </div>
-                            {isCreator && (
+                            {isCreator && !isClosed && (
                               <div className="flex items-center justify-between pt-1 text-[10px]">
                                 <span className="text-[var(--text-mute)] font-mono">Host:</span>
                                 <div className="flex items-center gap-1">
@@ -2657,7 +2777,7 @@ export default function LeagueArenaClient({
             )}
 
             {/* Host End-of-Round Power: Add dynamic bonus questions */}
-            {isCreator && !bonusCountdown && (
+            {isCreator && !isClosed && !bonusCountdown && (
               <div
                 className="p-4 rounded-2xl surface border text-left space-y-3 max-w-md mx-auto"
                 style={{ borderColor: "var(--border-dim)" }}
@@ -2694,7 +2814,7 @@ export default function LeagueArenaClient({
             )}
 
             <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
-              {nextUncompletedDay && nextUncompletedDay <= league.durationDays && (
+              {!isClosed && nextUncompletedDay && nextUncompletedDay <= league.durationDays && (
                 <button
                   type="button"
                   onClick={() => startDailyRound(nextUncompletedDay)}
