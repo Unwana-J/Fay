@@ -178,7 +178,7 @@ export default function GamesAlternativesPage() {
         </div>
       </header>
 
-      {/* Clean Semantic Comparison Table */}
+      {/* Clean Semantic Comparison (Cards on Mobile, Table on Desktop) */}
       <section aria-labelledby="comparison-table-heading" className="mb-12 space-y-4">
         <h2
           id="comparison-table-heading"
@@ -188,14 +188,91 @@ export default function GamesAlternativesPage() {
           Side-by-Side Comparison
         </h2>
 
+        {/* Mobile stacked cards */}
+        <div className="space-y-3 md:hidden">
+          {COMPARISON_ROWS.map((row) => (
+            <article
+              key={row.feyMode}
+              className="rounded-2xl border p-4 space-y-3"
+              style={{
+                background: "var(--bg-card)",
+                borderColor: "var(--border-dim)",
+              }}
+            >
+              <div className="space-y-1">
+                <p
+                  className="text-[10px] font-semibold uppercase tracking-[0.12em]"
+                  style={{ color: "var(--olive)" }}
+                >
+                  If You Are Looking For
+                </p>
+                <h3
+                  className="text-sm font-semibold leading-snug"
+                  style={{ color: "var(--text)" }}
+                >
+                  {row.lookingFor}
+                </h3>
+              </div>
+
+              <div
+                className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 border"
+                style={{
+                  background: "var(--bg-base)",
+                  borderColor: "var(--border-dim)",
+                }}
+              >
+                <span
+                  className="text-[10px] font-semibold uppercase tracking-[0.1em]"
+                  style={{ color: "var(--text-mute)" }}
+                >
+                  Play on Fey
+                </span>
+                <Link
+                  href={row.href}
+                  className="inline-flex items-center gap-1 text-sm font-semibold hover:underline"
+                  style={{ color: "var(--terra)" }}
+                >
+                  {row.feyMode}
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                </Link>
+              </div>
+
+              <p
+                className="text-xs leading-relaxed"
+                style={{ color: "var(--text-dim)" }}
+              >
+                {row.howItCompares}
+              </p>
+
+              <div
+                className="flex items-center justify-between gap-3 pt-2.5 border-t text-xs"
+                style={{ borderColor: "var(--border-dim)" }}
+              >
+                <span style={{ color: "var(--text-dim)" }}>
+                  <span style={{ color: "var(--text-mute)" }}>Players: </span>
+                  {row.players}
+                </span>
+                <span
+                  className="inline-flex items-center gap-1 font-semibold"
+                  style={{ color: "var(--olive)" }}
+                >
+                  <Check size={13} aria-hidden="true" />
+                  {row.cost}
+                </span>
+              </div>
+            </article>
+          ))}
+        </div>
+
+        {/* Desktop semantic table */}
         <div
-          className="overflow-x-auto rounded-2xl border"
+          className="hidden md:block overflow-x-auto rounded-2xl border"
           style={{
             background: "var(--bg-card)",
             borderColor: "var(--border-dim)",
           }}
         >
-          <table className="w-full text-left border-collapse text-sm">
+          <table className="w-full min-w-[720px] text-left border-collapse text-sm">
             <thead>
               <tr
                 className="border-b text-[11px] font-semibold uppercase tracking-[0.1em]"
