@@ -1398,3 +1398,18 @@
   3. **Host Controls & Lounge UX (`app/games/trivia/league/[code]/LeagueArenaClient.tsx`, `components/trivia/TriviaLeagueLounge.tsx`)**: Replaced `Delete League` with `Close Game` / `Reopen Game` in Host Controls, the arena header bar, and host cards in `TriviaLeagueLounge` (participants can still remove/leave a league from their own list without affecting the host's link). Removed the stale calendar `status.isCompleted` guard in `startDailyRound` so reopened links work immediately regardless of calendar age.
 - **"Building in Public" Content Takeaway**:
   > *"Shared game links live forever in group chats. Replacing 'Delete League' with reversible 'Close Game / Reopen Game'—stored schema-safely with timestamped sync metadata—keeps every shared URL alive so friends can pick the same tournament back up weeks later."*
+
+---
+
+## Recency-First Ordering Across Live Games & League Lounges
+
+- **Date / Phase**: 17 Dec 2026 — Phase 2, Live Games Feed & Local Storage Ordering
+- **The Problem / Context**:
+  `getAllLocalLeagues()` and `getAllLocalMathleticsLeagues()` read keys by scanning `localStorage` (`localStorage.key(i)`), which yields arbitrary browser hash-table order. In `ActiveArenasShowcase` ("Live Games"), Trivia pending drops were rendered before Quant pending drops without recency sorting, caught-up leagues and challenges were also unsorted, and older leagues (e.g., Day 63 / Day 71) could appear above newly created games or push new Quant leagues below the 6-card visible fold.
+- **User Insight & Guiding Philosophy**:
+  Most recent games should always appear at the top so newly created or joined leagues, drops, rooms, and challenges are immediately visible without digging through older active games.
+- **Architectural & Product Landing**:
+  1. **Recency-Sorted Local League Getters (`lib/trivia-league.ts`, `lib/mathletics-league.ts`)**: Sorted `getAllLocalLeagues()` and `getAllLocalMathleticsLeagues()` descending by `createdAt` (falling back to `startDate`), automatically ordering `TriviaLeagueLounge`, `MathleticsLeagueLounge`, and `TriviaLeaderboardView` newest-first.
+  2. **Unified Recency Sorting in Live Games (`components/games/ActiveArenasShowcase.tsx`)**: Combined Trivia and Quant pending drops into one recency-sorted list (newest first), added recency tie-breaking to online Articulate rooms (`last_activity_at || updated_at || created_at`), combined and sorted `doneToday` leagues newest-first, and sorted `activeChallenges` by `createdAt` descending so user-created challenges sit above older curated ones.
+- **"Building in Public" Content Takeaway**:
+  > *"Never trust `localStorage` iteration order for user-facing feeds. Sorting locally cached leagues and interleaving multi-game drops by `createdAt` ensures the game you just created is always card #1—not buried behind a 70-day-old tournament."*

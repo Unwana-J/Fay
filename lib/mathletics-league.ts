@@ -621,7 +621,11 @@ export function getAllLocalMathleticsLeagues(): MathleticsLeague[] {
       } catch {}
     }
 
-    return Array.from(codeMap.values());
+    return Array.from(codeMap.values()).sort((a, b) => {
+      const aTs = (a.createdAt ? Date.parse(a.createdAt) : NaN) || (a.startDate ? Date.parse(a.startDate) : 0) || 0;
+      const bTs = (b.createdAt ? Date.parse(b.createdAt) : NaN) || (b.startDate ? Date.parse(b.startDate) : 0) || 0;
+      return bTs - aTs;
+    });
   } catch {
     return [];
   }

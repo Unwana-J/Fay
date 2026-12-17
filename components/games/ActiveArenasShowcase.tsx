@@ -59,6 +59,18 @@ import type { ArticulateRoom } from "@/lib/articulate-room";
 const ARTICULATE_STALE_MS = 24 * 60 * 60 * 1000;
 const MAX_VISIBLE_ARENAS = 6;
 
+function getLeagueRecencyMs(league: { createdAt?: string; startDate?: string }): number {
+  if (league.createdAt) {
+    const ts = Date.parse(league.createdAt);
+    if (!Number.isNaN(ts)) return ts;
+  }
+  if (league.startDate) {
+    const ts = Date.parse(league.startDate);
+    if (!Number.isNaN(ts)) return ts;
+  }
+  return 0;
+}
+
 function GamePill({ label }: { label: string }) {
   return (
     <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-mute)]">
@@ -230,7 +242,8 @@ export default function ActiveArenasShowcase({
         const attempt = getUserChallengeAttempt(c.id, profile.username || "");
         return { challenge: c, countdown, attempt };
       })
-      .filter(({ countdown }) => !countdown.isExpired);
+      .filter(({ countdown }) => !countdown.isExpired)
+      .sort((a, b) => (b.challenge.createdAt || 0) - (a.challenge.createdAt || 0));
   }, [challenges, dismissedIds, profile.username]);
 
   const completedActiveChallengeIds = useMemo(() => {
@@ -389,73 +402,99 @@ export default function ActiveArenasShowcase({
           {(() => {
             const cards: React.ReactNode[] = [];
 
-            // 1. Pending drops (Trivia + Quant) — unified Drop terminology + separate calendar Day age
-            pendingDailyDrops.forEach(({ league, summary }) => {
-              const targetDrop = summary.nextDropNumber ?? summary.activeDropNumber;
-              cards.push(
-                <div
-                  key={`trivia-${league.code}`}
-                  onClick={() => handleLeagueClick(league.code)}
-                  className="p-3.5 sm:p-4 rounded-2xl border surface flex items-center justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
-                  style={{ borderColor: "rgba(122, 28, 46, 0.3)" }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 mb-1 flex-wrap">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--terra)] text-white uppercase tracking-wider whitespace-nowrap">
-                        <Zap size={10} /> Drop {targetDrop}/{summary.totalDrops}
-                      </span>
-                      <GamePill label="Trivia" />
-                      <span className="text-[10px] font-mono text-[var(--text-mute)]">{league.code}</span>
+            // 1. Pending drops (Trivia + Quant combined, most recent first)
+            const pendingDrops: Array<
+              | { kind: "trivia"; league: FriendshipLeague; summary: ReturnType<typeof computeUserLeagueSummary>; sortMs: number }
+              | { kind: "quant"; league: MathleticsLeague; summary: ReturnType<typeof computeUserMathleticsLeagueSummary>; sortMs: number }
+            > = [
+              ...pendingDailyDrops.map(({ league, summary }) => ({
+                kind: "trivia" as const,
+                league,
+                summary,
+                sortMs: getLeagueRecencyMs(league),
+              })),
+              ...pendingMathDrops.map(({ league, summary }) => ({
+                kind: "quant" as const,
+                league,
+                summary,
+                sortMs: getLeagueRecencyMs(league),
+              })),
+            ].sort((a, b) => b.sortMs - a.sortMs);
+
+            pendingDrops.forEach((item) => {
+              if (item.kind === "trivia") {
+                const { league, summary } = item;
+                const targetDrop = summary.nextDropNumber ?? summary.activeDropNumber;
+                cards.push(
+                  <div
+                    key={`trivia-${league.code}`}
+                    onClick={() => handleLeagueClick(league.code)}
+                    className="p-3.5 sm:p-4 rounded-2xl border surface flex items-center justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
+                    style={{ borderColor: "rgba(122, 28, 46, 0.3)" }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--terra)] text-white uppercase tracking-wider whitespace-nowrap">
+                          <Zap size={10} /> Drop {targetDrop}/{summary.totalDrops}
+                        </span>
+                        <GamePill label="Trivia" />
+                        <span className="text-[10px] font-mono text-[var(--text-mute)]">{league.code}</span>
+                      </div>
+                      <h4 className="font-space font-bold text-sm sm:text-base text-[var(--text)] group-hover:text-[var(--terra)] transition-colors truncate">
+                        {league.title}
+                      </h4>
+                      <p className="text-[11px] text-[var(--text-dim)] truncate">
+                        @{league.creatorName} • Day {Math.max(1, summary.elapsedDays)} • {league.questionsPerDay} Qs
+                      </p>
                     </div>
-                    <h4 className="font-space font-bold text-sm sm:text-base text-[var(--text)] group-hover:text-[var(--terra)] transition-colors truncate">
-                      {league.title}
-                    </h4>
-                    <p className="text-[11px] text-[var(--text-dim)] truncate">
-                      @{league.creatorName} • Day {Math.max(1, summary.elapsedDays)} • {league.questionsPerDay} Qs
-                    </p>
+                    <div className="btn-terra px-3 py-1.5 rounded-xl font-space font-bold text-xs shadow-xs shrink-0 whitespace-nowrap">
+                      <span>Play Drop {targetDrop}</span>
+                    </div>
                   </div>
-                  <div className="btn-terra px-3 py-1.5 rounded-xl font-space font-bold text-xs shadow-xs shrink-0 whitespace-nowrap">
-                    <span>Play Drop {targetDrop}</span>
+                );
+              } else {
+                const { league, summary } = item;
+                const isSprint = league.format === "sprint_duel" || summary.totalDrops === 1;
+                const targetDrop = summary.nextDropNumber ?? summary.activeDropNumber;
+                cards.push(
+                  <div
+                    key={`quant-${league.code}`}
+                    onClick={() => router.push(`/games/mathletics/league/${league.code}`)}
+                    className="p-3.5 sm:p-4 rounded-2xl border surface flex items-center justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
+                    style={{ borderColor: "rgba(122, 28, 46, 0.3)" }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--terra)] text-white uppercase tracking-wider whitespace-nowrap">
+                          <Zap size={10} /> {isSprint ? "Sprint Duel" : `Drop ${targetDrop}/${summary.totalDrops}`}
+                        </span>
+                        <GamePill label="Quant" />
+                        <span className="text-[10px] font-mono text-[var(--text-mute)]">{league.code}</span>
+                      </div>
+                      <h4 className="font-space font-bold text-sm sm:text-base text-[var(--text)] group-hover:text-[var(--terra)] transition-colors truncate">
+                        {league.title}
+                      </h4>
+                      <p className="text-[11px] text-[var(--text-dim)] truncate">
+                        @{league.creatorName} • Day {Math.max(1, summary.elapsedDays)} • {league.questionsPerDay || 10} Qs
+                      </p>
+                    </div>
+                    <div className="btn-terra px-3 py-1.5 rounded-xl font-space font-bold text-xs shadow-xs shrink-0 whitespace-nowrap">
+                      <span>{isSprint ? "Play Sprint" : `Play Drop ${targetDrop}`}</span>
+                    </div>
                   </div>
-                </div>
-              );
+                );
+              }
             });
 
-            pendingMathDrops.forEach(({ league, summary }) => {
-              const isSprint = league.format === "sprint_duel" || summary.totalDrops === 1;
-              const targetDrop = summary.nextDropNumber ?? summary.activeDropNumber;
-              cards.push(
-                <div
-                  key={`quant-${league.code}`}
-                  onClick={() => router.push(`/games/mathletics/league/${league.code}`)}
-                  className="p-3.5 sm:p-4 rounded-2xl border surface flex items-center justify-between gap-3 cursor-pointer hover:shadow-sm transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99] relative group"
-                  style={{ borderColor: "rgba(122, 28, 46, 0.3)" }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 mb-1 flex-wrap">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--terra)] text-white uppercase tracking-wider whitespace-nowrap">
-                        <Zap size={10} /> {isSprint ? "Sprint Duel" : `Drop ${targetDrop}/${summary.totalDrops}`}
-                      </span>
-                      <GamePill label="Quant" />
-                      <span className="text-[10px] font-mono text-[var(--text-mute)]">{league.code}</span>
-                    </div>
-                    <h4 className="font-space font-bold text-sm sm:text-base text-[var(--text)] group-hover:text-[var(--terra)] transition-colors truncate">
-                      {league.title}
-                    </h4>
-                    <p className="text-[11px] text-[var(--text-dim)] truncate">
-                      @{league.creatorName} • Day {Math.max(1, summary.elapsedDays)} • {league.questionsPerDay || 10} Qs
-                    </p>
-                  </div>
-                  <div className="btn-terra px-3 py-1.5 rounded-xl font-space font-bold text-xs shadow-xs shrink-0 whitespace-nowrap">
-                    <span>{isSprint ? "Play Sprint" : `Play Drop ${targetDrop}`}</span>
-                  </div>
-                </div>
-              );
-            });
-
-            // 2. Online Articulate rooms (live matches before lobbies)
+            // 2. Online Articulate rooms (live matches before lobbies, most recent first)
             [...articulateRooms]
-              .sort((a, b) => Number(b.status !== "lobby") - Number(a.status !== "lobby"))
+              .sort((a, b) => {
+                const liveDiff = Number(b.status !== "lobby") - Number(a.status !== "lobby");
+                if (liveDiff !== 0) return liveDiff;
+                const aTs = Date.parse(a.last_activity_at || a.updated_at || a.created_at || "") || 0;
+                const bTs = Date.parse(b.last_activity_at || b.updated_at || b.created_at || "") || 0;
+                return bTs - aTs;
+              })
               .forEach((room) => {
                 const isLive = room.status === "playing" || room.status === "round_end";
                 const teams = [room.teams?.teamA, room.teams?.teamB, room.teams?.teamC, room.teams?.teamD].filter(
@@ -519,7 +558,7 @@ export default function ActiveArenasShowcase({
                 );
               });
 
-            // 3. Leagues already caught up (Trivia + Quant)
+            // 3. Leagues already caught up (Trivia + Quant combined, most recent first)
             const doneToday: Array<{
               key: string;
               game: string;
@@ -533,6 +572,7 @@ export default function ActiveArenasShowcase({
               attemptPolicy?: string;
               rank: number;
               totalPoints: number;
+              sortMs: number;
             }> = [
               ...activeLeagues
                 .filter(({ summary }) => summary.status.isActive && summary.hasCompletedToday)
@@ -549,6 +589,7 @@ export default function ActiveArenasShowcase({
                   attemptPolicy: league.attemptPolicy,
                   rank: summary.userRank,
                   totalPoints: summary.userTotalPoints,
+                  sortMs: getLeagueRecencyMs(league),
                 })),
               ...activeMathLeagues
                 .filter(({ summary }) => summary.status.isActive && summary.hasCompletedToday)
@@ -565,8 +606,9 @@ export default function ActiveArenasShowcase({
                   attemptPolicy: league.attemptPolicy,
                   rank: summary.userRank,
                   totalPoints: summary.userTotalPoints,
+                  sortMs: getLeagueRecencyMs(league),
                 })),
-            ];
+            ].sort((a, b) => b.sortMs - a.sortMs);
 
             doneToday.forEach((item) => {
               const allDropsDone = item.dropsCompleted >= item.totalDrops;
