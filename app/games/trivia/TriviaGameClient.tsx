@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import PostGameFriendStreakModal from "@/components/notifications/PostGameFriendStreakModal";
@@ -45,7 +45,7 @@ import {
   type TriviaDifficultyFilter,
 } from "@/lib/trivia-questions";
 import { useAppStore } from "@/store/useAppStore";
-import { isAnswerAccepted, fetchAndApplyAnswerOverrides, subscribeAnswerOverrides } from "@/lib/trivia-answer-overrides";
+import { isAnswerAccepted, startAnswerOverridesSync, subscribeAnswerOverrides } from "@/lib/trivia-answer-overrides";
 import {
   savePersistedAttempt,
   loadPersistedAttempt,
@@ -1231,6 +1231,25 @@ function ResultsScreen({
   const total = redemptionSummary ? redemptionSummary.originalTotal : rawTotal;
   const pct = redemptionSummary ? redemptionSummary.cappedPct : Math.round((rawCorrect / rawTotal) * 100);
 
+  const upheldCount = questions.filter(
+    (q, i) =>
+      answers[i] !== null &&
+      (answers[i] as number) >= 0 &&
+      answers[i] !== q.answer &&
+      isAnswerAccepted(q, answers[i] as number)
+  ).length;
+
+  const isChallengeGame = Boolean(activeChallenge || challenger);
+  const recomputedXp = redemptionSummary
+    ? xpEarned
+    : isChallengeGame
+    ? rawCorrect * 12 +
+      30 +
+      (pct === 100 ? 100 : pct >= 80 ? 60 : pct >= 60 ? 30 : 0) +
+      (challenger?.score !== undefined && rawCorrect >= challenger.score ? 40 : 0)
+    : rawCorrect * 5 + (pct === 100 ? 40 : pct >= 80 ? 25 : pct >= 60 ? 10 : 0);
+  const displayXp = Math.max(xpEarned, recomputedXp);
+
   const missedQuestions = questions.filter(
     (q, i) => answers[i] === null || !isAnswerAccepted(q, answers[i] as number)
   );
@@ -1451,13 +1470,13 @@ function ResultsScreen({
             </>
           )}
         </div>
-        {xpEarned > 0 && (
+        {displayXp > 0 && (
           <div className="mt-3 flex flex-col items-center gap-1.5">
             <div
               className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-space font-extrabold shadow-xs"
               style={{ background: "var(--gold-bg)", color: "var(--gold)" }}
             >
-              <span>⚡ +{xpEarned} XP Earned</span>
+              <span>+{displayXp} XP Earned</span>
               {Boolean(activeChallenge || challenger) && (
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--gold)] text-black uppercase font-mono tracking-wider font-extrabold">
                   High-Stakes Challenge
@@ -1466,9 +1485,24 @@ function ResultsScreen({
             </div>
             {Boolean(activeChallenge || challenger) && (
               <span className="text-[11px] text-[var(--gold)] font-medium">
-                🔒 One-Trial Locked Multiplier &amp; Conviction Bonus applied!
+                One-Trial Locked Multiplier &amp; Conviction Bonus applied
               </span>
             )}
+          </div>
+        )}
+        {upheldCount > 0 && (
+          <div
+            className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-space font-bold border"
+            style={{
+              background: "rgba(68, 78, 44, 0.1)",
+              borderColor: "rgba(68, 78, 44, 0.3)",
+              color: "var(--olive)",
+            }}
+          >
+            <CheckCircle2 size={13} />
+            <span>
+              Contest Upheld · +{upheldCount} {upheldCount === 1 ? "point" : "points"} awarded
+            </span>
           </div>
         )}
 
@@ -1638,7 +1672,7 @@ function ResultsScreen({
               Track your daily streak &amp; lock your rank
             </div>
             <p className="text-xs text-[var(--text-dim)] max-w-md leading-relaxed">
-              Link a free account in 10 seconds so today&apos;s trivia match counts towards your daily streak and keeps your +{xpEarned} XP and score ({pct}%) safe across devices.
+              Link a free account in 10 seconds so today&apos;s trivia match counts towards your daily streak and keeps your +{displayXp} XP and score ({pct}%) safe across devices.
             </p>
           </div>
           <button
@@ -1713,6 +1747,11 @@ function ResultsScreen({
                   </div>
                   <div className="ml-6 space-y-1 text-xs">
                     <div className="text-green-700 font-semibold">Correct: {q.options[q.answer]}</div>
+                    {isCorrect && answers[i] !== null && answers[i] !== q.answer && (
+                      <div className="font-semibold" style={{ color: "var(--olive)" }}>
+                        Your answer: {q.options[answers[i]!]} · Contest Upheld
+                      </div>
+                    )}
                     {!isCorrect && answers[i] !== null && (
                       <div className="text-red-600">Your answer: {q.options[answers[i]!]}</div>
                     )}
@@ -1778,7 +1817,7 @@ function ResultsScreen({
         total={total}
         pct={pct}
         gradeLabel={remark.gradeTitle}
-        xpEarned={xpEarned}
+        xpEarned={displayXp}
         byCategory={byCategory}
         questionIds={questions.map((q) => q.id)}
       />
@@ -1803,6 +1842,7 @@ export default function TriviaGameClient({
     resetSeenTriviaQuestions,
     triviaHistory = [],
     saveTriviaRound,
+    reconcileTriviaHistoryWithOverrides,
     triggerActivityFeedbackIfEligible,
     hasSeenTriviaGuide,
     dismissTriviaGuide,
@@ -1899,10 +1939,30 @@ export default function TriviaGameClient({
     setPhase("playing");
   }, []);
 
-  // Load accepted answer-contest overrides so grading reflects corrected answer keys
+  const questionLookup = useMemo(
+    () => new Map(TRIVIA_QUESTIONS.map((q) => [q.id, { id: q.id, answer: q.answer, category: q.category }])),
+    []
+  );
+
+  // Keep accepted answer-contest overrides synced live (mount, window focus, and light poll)
+  // and retroactively regrade stored solo/challenge rounds + credit any newly awarded XP
   useEffect(() => {
-    fetchAndApplyAnswerOverrides();
-  }, []);
+    const syncHistory = () => {
+      reconcileTriviaHistoryWithOverrides(questionLookup);
+    };
+    const unsubscribe = subscribeAnswerOverrides(syncHistory);
+    const stopSync = startAnswerOverridesSync(10_000);
+    return () => {
+      unsubscribe();
+      stopSync();
+    };
+  }, [questionLookup, reconcileTriviaHistoryWithOverrides]);
+
+  useEffect(() => {
+    if (storeHydrated) {
+      reconcileTriviaHistoryWithOverrides(questionLookup);
+    }
+  }, [storeHydrated, questionLookup, reconcileTriviaHistoryWithOverrides]);
 
   // Automatically display the How to Play guide for new users who have never played before
   useEffect(() => {
@@ -2197,6 +2257,8 @@ export default function TriviaGameClient({
       xpEarned: totalXP,
       durationMinutes: Math.max(1, Math.round(totalSeconds / 60)),
       questionIds: activeQuestions.map((q) => q.id),
+      selectedAnswers: finalAnswers,
+      isChallenge: isChallengeGame,
       categoryBreakdown: byCategory,
       reviewMode,
       difficultyMode: currentDifficulty,

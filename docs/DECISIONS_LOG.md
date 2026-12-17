@@ -1413,3 +1413,20 @@
   2. **Unified Recency Sorting in Live Games (`components/games/ActiveArenasShowcase.tsx`)**: Combined Trivia and Quant pending drops into one recency-sorted list (newest first), added recency tie-breaking to online Articulate rooms (`last_activity_at || updated_at || created_at`), combined and sorted `doneToday` leagues newest-first, and sorted `activeChallenges` by `createdAt` descending so user-created challenges sit above older curated ones.
 - **"Building in Public" Content Takeaway**:
   > *"Never trust `localStorage` iteration order for user-facing feeds. Sorting locally cached leagues and interleaving multi-game drops by `createdAt` ensures the game you just created is always card #1—not buried behind a 70-day-old tournament."*
+
+
+---
+
+## Live Answer-Contest Sync & Retroactive Solo Trivia Regrading
+
+- **Date / Phase**: 17 Dec 2026 — Phase 2, Answer Contests & Scoring Integrity
+- **The Problem / Context**:
+  When a player contested a trivia answer and the AI referee was unavailable (sending the contest to `/admin`), upholding the contest in the Admin Portal did not update an already-open `Results & Analysis` screen—`fetchAndApplyAnswerOverrides()` only ran once on mount, and the server override cache had a 30s TTL. Worse, while League Trivia stored per-question `selected` answers for retroactive regrading, Solo/Random Trivia rounds (`triviaHistory`) only stored final `score`, `pct`, and `xpEarned`, so admin-upheld points never updated past solo rounds or credited missing XP.
+- **User Insight & Guiding Philosophy**:
+  When an admin upholds a contested answer, the player should see their score, agility points, and XP update automatically—whether they are still sitting on the Results screen or return later—without needing a manual reload or losing credit in Solo mode.
+- **Architectural & Product Landing**:
+  1. **Live Override Sync & Shorter Server TTL (`lib/trivia-answer-overrides.ts`, `lib/trivia-contests.ts`)**: Added `startAnswerOverridesSync()` to fetch on mount, re-fetch on `window.focus` / `visibilitychange`, and lightly poll while visible, with serialized diff checks in `setAnswerOverrides()` to prevent redundant re-renders. Lowered server `OVERRIDE_TTL_MS` from 30s to 5s so serverless instances reflect admin verdicts promptly.
+  2. **Idempotent Retroactive Solo Regrading (`store/useAppStore.ts`)**: Extended `TriviaHistoryItem` with optional `selectedAnswers` and `isChallenge`, and added `reconcileTriviaHistoryWithOverrides(questionLookup)` (taking the question lookup map from trivia views so `useAppStore` stays lean without bundling the 1,000+ question bank). When an override credits a previously missed question, the round's `score`, `pct`, `gradeLabel`, `categoryBreakdown`, and `xpEarned` upgrade in place and `addXP(xpDelta)` credits the exact difference idempotently.
+  3. **Live UI Feedback (`app/games/trivia/TriviaGameClient.tsx`, `app/games/trivia/league/[code]/LeagueArenaClient.tsx`, `components/trivia/ContestAnswerButton.tsx`)**: Wired `startAnswerOverridesSync()` and `reconcileTriviaHistoryWithOverrides()` into both Solo and League trivia; updated `ResultsScreen` to recompute XP dynamically, display a `Contest Upheld · +N point awarded` badge, and mark upheld items in Answer Review; updated `ContestAnswerButton` to flip pending contests to upheld live.
+- **"Building in Public" Content Takeaway**:
+  > *"If an admin awards a contested point and the player's screen still says `0/15`, the feature feels broken. Storing per-question `selectedAnswers` alongside an idempotent override reconciler—plus focus-triggered override syncing—turns answer contests into real-time, retroactive justice across both Solo and League play."*

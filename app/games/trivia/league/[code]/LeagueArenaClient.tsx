@@ -53,7 +53,7 @@ import {
   normalizeLeagueScoreRow,
 } from "@/lib/trivia-league";
 import {
-  fetchAndApplyAnswerOverrides,
+  startAnswerOverridesSync,
   subscribeAnswerOverrides,
   isAnswerAccepted,
 } from "@/lib/trivia-answer-overrides";
@@ -80,7 +80,7 @@ export default function LeagueArenaClient({
   initialLeaderboard,
 }: LeagueArenaClientProps) {
   const router = useRouter();
-  const { profile, streak, settings, addXP, saveTriviaRound, openClaimAccountPrompt } = useAppStore();
+  const { profile, streak, settings, addXP, saveTriviaRound, reconcileTriviaHistoryWithOverrides, openClaimAccountPrompt } = useAppStore();
 
   const [league, setLeague] = useState<FriendshipLeague>(initialLeague);
   const [scores, setScores] = useState<LeagueDailyScore[]>(initialScores);
@@ -344,7 +344,12 @@ export default function LeagueArenaClient({
     }
   }, [code, initialLeague, initialScores, profile.username, profile.id]);
 
-  // Pull accepted answer contests and regrade scores + leaderboard whenever overrides change
+  const questionLookup = useMemo(
+    () => new Map(TRIVIA_QUESTIONS.map((q) => [q.id, { id: q.id, answer: q.answer, category: q.category }])),
+    []
+  );
+
+  // Pull accepted answer contests live (mount, focus, light poll) and regrade scores, leaderboard & local history
   useEffect(() => {
     const regrade = () => {
       setScores((prev) => {
@@ -353,11 +358,15 @@ export default function LeagueArenaClient({
         setLeaderboard(aggregateLeagueLeaderboard(next, st.dayNumber));
         return next;
       });
+      reconcileTriviaHistoryWithOverrides(questionLookup);
     };
     const unsubscribe = subscribeAnswerOverrides(regrade);
-    fetchAndApplyAnswerOverrides();
-    return unsubscribe;
-  }, [league.startDate, league.durationDays]);
+    const stopSync = startAnswerOverridesSync(15_000);
+    return () => {
+      unsubscribe();
+      stopSync();
+    };
+  }, [league.startDate, league.durationDays, questionLookup, reconcileTriviaHistoryWithOverrides]);
 
   const [phase, setPhase] = useState<"overview" | "playing" | "round_summary">("overview");
 
@@ -1369,6 +1378,7 @@ export default function LeagueArenaClient({
       xpEarned: xpBonus,
       durationMinutes: Math.round(totalDuration / 60),
       questionIds: mergedResults.map((q) => q.questionId),
+      selectedAnswers: mergedResults.map((q) => q.selected),
       categoryBreakdown: [],
     });
 

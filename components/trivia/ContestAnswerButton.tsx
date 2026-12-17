@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Flag, Loader2, CheckCircle2, XCircle, Hourglass } from "lucide-react";
 import type { TriviaQuestion } from "@/lib/trivia-questions";
-import { setAnswerOverrides } from "@/lib/trivia-answer-overrides";
+import { isAnswerAccepted, setAnswerOverrides, subscribeAnswerOverrides } from "@/lib/trivia-answer-overrides";
 import { useAppStore } from "@/store/useAppStore";
 
 type ContestResult = "accepted" | "rejected" | "pending";
@@ -36,6 +36,23 @@ export default function ContestAnswerButton({
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<ContestResult | null>(null);
   const [message, setMessage] = useState("");
+
+  // Flip pending/declined UI to upheld live if an admin approves the contest while this stays mounted
+  useEffect(() => {
+    const syncAccepted = () => {
+      if (isAnswerAccepted(question, selected)) {
+        setResult((prev) => {
+          if (prev === "accepted") return prev;
+          onAccepted?.(question.id, selected);
+          return "accepted";
+        });
+        setMessage("Contest upheld. Your point has been awarded.");
+        setOpen(false);
+      }
+    };
+    syncAccepted();
+    return subscribeAnswerOverrides(syncAccepted);
+  }, [question, selected, onAccepted]);
 
   if (selected < 0 || selected === question.answer) return null;
 

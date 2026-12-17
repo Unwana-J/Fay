@@ -43,7 +43,7 @@ const MAX_MEMORY_CONTESTS = 500;
 
 const memoryContests: AnswerContest[] = [];
 let overrideCache: { at: number; map: AnswerOverrideMap } | null = null;
-const OVERRIDE_TTL_MS = 30_000;
+const OVERRIDE_TTL_MS = 5_000;
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs = 2500, fallback: T): Promise<T> {
   let timer: NodeJS.Timeout;

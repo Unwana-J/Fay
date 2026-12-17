@@ -10,16 +10,20 @@ import type { TriviaQuestion } from "@/lib/trivia-questions";
 export type AnswerOverrideMap = Record<string, number[]>;
 
 let overrides: AnswerOverrideMap = {};
+let overridesSignature = "{}";
 const listeners = new Set<() => void>();
 
 export function setAnswerOverrides(next: AnswerOverrideMap | null | undefined) {
   const clean: AnswerOverrideMap = {};
   for (const [qId, list] of Object.entries(next || {})) {
     if (!Array.isArray(list)) continue;
-    const valid = Array.from(new Set(list.filter((n) => Number.isInteger(n) && n >= 0)));
+    const valid = Array.from(new Set(list.filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
     if (valid.length > 0) clean[qId] = valid;
   }
+  const nextSig = JSON.stringify(clean);
+  if (nextSig === overridesSignature) return;
   overrides = clean;
+  overridesSignature = nextSig;
   listeners.forEach((fn) => {
     try {
       fn();
@@ -64,4 +68,31 @@ export async function fetchAndApplyAnswerOverrides(): Promise<AnswerOverrideMap>
     }
   } catch {}
   return overrides;
+}
+
+/**
+ * Keeps browser answer-contest overrides fresh while a trivia view is open:
+ * fetches immediately, re-fetches on tab focus / visibility return, and polls
+ * lightly while the tab is visible so admin-upheld contests appear without reload.
+ */
+export function startAnswerOverridesSync(intervalMs = 12_000): () => void {
+  if (typeof window === "undefined") return () => {};
+  let active = true;
+  const pull = () => {
+    if (!active) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    void fetchAndApplyAnswerOverrides();
+  };
+
+  void fetchAndApplyAnswerOverrides();
+  window.addEventListener("focus", pull);
+  document.addEventListener("visibilitychange", pull);
+  const timer = window.setInterval(pull, intervalMs);
+
+  return () => {
+    active = false;
+    window.removeEventListener("focus", pull);
+    document.removeEventListener("visibilitychange", pull);
+    window.clearInterval(timer);
+  };
 }

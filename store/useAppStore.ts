@@ -12,6 +12,8 @@ import { triggerCelestialAscension } from "@/lib/celestial-events";
 import { syncFriendStreakCheckin } from "@/lib/push-notifications";
 import { setOnboardedCookie } from "@/lib/onboarding-cookie";
 import { setSoundEnabled } from "@/lib/sound";
+import { isAnswerAccepted } from "@/lib/trivia-answer-overrides";
+import { getTriviaPerformanceRemark } from "@/lib/trivia-remarks";
 import {
   signUpWithEmail,
   signInWithEmail,
@@ -295,6 +297,8 @@ export interface TriviaHistoryItem {
   xpEarned: number;
   durationMinutes: number;
   questionIds: string[];
+  selectedAnswers?: (number | null)[];
+  isChallenge?: boolean;
   categoryBreakdown: { category: string; correct: number; total: number }[];
   reviewMode?: "instant" | "suspense";
   difficultyMode?: "random" | "easy" | "medium" | "hard";
@@ -315,6 +319,8 @@ export interface MathleticsHistoryItem {
   xpEarned: number;
   agilityScore: number;
   questionIds: string[];
+  selectedAnswers?: (number | null)[];
+  isChallenge?: boolean;
   categoryBreakdown: { category: string; correct: number; total: number }[];
   difficultyMode?: "random" | "easy" | "medium" | "hard";
   challengerName?: string;
@@ -461,6 +467,9 @@ export interface AppState {
   markTriviaQuestionsSeen: (ids: string[]) => void;
   resetSeenTriviaQuestions: () => void;
   saveTriviaRound: (round: Omit<TriviaHistoryItem, "id" | "timestamp" | "date">) => void;
+  reconcileTriviaHistoryWithOverrides: (
+    questionLookup: Map<string, { id: string; answer: number; category: string }>
+  ) => { updatedRounds: number; addedPoints: number; addedXp: number };
   clearTriviaHistory: () => void;
   markMathleticsQuestionsSeen: (ids: string[]) => void;
   resetSeenMathleticsQuestions: () => void;
@@ -1514,6 +1523,103 @@ export const useAppStore = create<AppState>()(
             category: topCat,
           });
         }
+      },
+
+      reconcileTriviaHistoryWithOverrides: (questionLookup) => {
+        const state = get();
+        const existing = Array.isArray(state.triviaHistory) ? state.triviaHistory : [];
+        if (existing.length === 0) return { updatedRounds: 0, addedPoints: 0, addedXp: 0 };
+
+        let updatedRounds = 0;
+        let addedPoints = 0;
+        let addedXp = 0;
+
+        const nextHistory = existing.map((item) => {
+          const selected = item.selectedAnswers;
+          if (!Array.isArray(selected) || selected.length === 0 || selected.length !== item.questionIds.length) {
+            return item;
+          }
+
+          let regradedCorrect = 0;
+          const byCat: Record<string, { correct: number; total: number }> = {};
+          let matchedAll = true;
+
+          for (let i = 0; i < item.questionIds.length; i++) {
+            const q = questionLookup.get(item.questionIds[i]);
+            if (!q) {
+              matchedAll = false;
+              continue;
+            }
+            if (!byCat[q.category]) byCat[q.category] = { correct: 0, total: 0 };
+            byCat[q.category].total++;
+            const ans = selected[i];
+            if (ans !== null && ans !== undefined && ans >= 0 && isAnswerAccepted(q, ans)) {
+              regradedCorrect++;
+              byCat[q.category].correct++;
+            }
+          }
+
+          const total = item.total || item.questionIds.length || 1;
+          const cappedCorrect = Math.min(total, regradedCorrect);
+          if (cappedCorrect <= item.score) return item;
+
+          const delta = cappedCorrect - item.score;
+          const newPct = Math.round((cappedCorrect / total) * 100);
+          const isLeagueDrop = Boolean(item.gradeLabel && item.gradeLabel.includes(" · Drop "));
+          const isChallenge = Boolean(item.isChallenge || item.challengerName);
+
+          let targetXp = item.xpEarned;
+          if (isLeagueDrop) {
+            targetXp = item.xpEarned + delta * 10;
+          } else if (isChallenge) {
+            const baseXP = cappedCorrect * 12;
+            const convictionBonus = 30;
+            const accuracyBonus = newPct === 100 ? 100 : newPct >= 80 ? 60 : newPct >= 60 ? 30 : 0;
+            const victorBonus =
+              item.challengerScore !== undefined && cappedCorrect >= item.challengerScore ? 40 : 0;
+            targetXp = Math.max(item.xpEarned, baseXP + convictionBonus + accuracyBonus + victorBonus);
+          } else {
+            const baseXP = cappedCorrect * 5;
+            const accuracyBonus = newPct === 100 ? 40 : newPct >= 80 ? 25 : newPct >= 60 ? 10 : 0;
+            targetXp = Math.max(item.xpEarned, baseXP + accuracyBonus);
+          }
+
+          const xpDelta = Math.max(0, targetXp - item.xpEarned);
+          const newGradeLabel = isLeagueDrop
+            ? item.gradeLabel
+            : getTriviaPerformanceRemark(newPct, item.questionIds.join("")).gradeTitle;
+
+          const nextBreakdown =
+            matchedAll && Object.keys(byCat).length > 0
+              ? Object.entries(byCat).map(([category, stat]) => ({
+                  category,
+                  correct: stat.correct,
+                  total: stat.total,
+                }))
+              : item.categoryBreakdown;
+
+          updatedRounds++;
+          addedPoints += delta;
+          addedXp += xpDelta;
+
+          return {
+            ...item,
+            score: cappedCorrect,
+            pct: newPct,
+            xpEarned: targetXp,
+            gradeLabel: newGradeLabel,
+            categoryBreakdown: nextBreakdown,
+          };
+        });
+
+        if (updatedRounds > 0) {
+          set({ triviaHistory: nextHistory });
+          if (addedXp > 0) {
+            get().addXP(addedXp);
+          }
+        }
+
+        return { updatedRounds, addedPoints, addedXp };
       },
 
       clearTriviaHistory: () =>
