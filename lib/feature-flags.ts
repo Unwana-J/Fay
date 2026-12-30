@@ -14,6 +14,7 @@ export interface FeatureFlags {
   enableTriviaLeagues: boolean; // Friendship Tournament Leagues in Trivia
   enableTriviaLeaderboard: boolean; // Live Scholar Leaderboards in Trivia
   enableCustomTrivia: boolean; // Custom Trivia Studio + Host Pass (/games/trivia/create)
+  enablePoliticianQuiz: boolean; // Limited-Time "Which Nigerian Politician Are You?" quiz (/games/politician)
 }
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
@@ -27,6 +28,7 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   enableTriviaLeagues: true,
   enableTriviaLeaderboard: true,
   enableCustomTrivia: false,
+  enablePoliticianQuiz: true,
 };
 
 export type FeatureSectionId = "games" | "study_rooms";
@@ -183,6 +185,16 @@ export const FEATURE_DEFINITIONS: FeatureDefinition[] = [
     route: "/classroom",
     userImpact: "Controls access to Classrooms, public topic primers, and peer audio circles.",
     iconName: "radio",
+  },
+  {
+    key: "enablePoliticianQuiz",
+    name: "Which Nigerian Politician Are You?",
+    category: "Party Games",
+    section: "games",
+    description: "Limited-time 10-question culturally rooted Nigerian personality quiz with Canvas share cards and 2-player coalition links.",
+    route: "/games/politician",
+    userImpact: "When disabled, hides the Limited-Time Special banner from The Parlor (/games) for easy campaign sunsetting.",
+    iconName: "trophy",
   },
 ];
 

@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useEffect } from "react";
-import { ChevronRight, Sparkles, Target, CheckCircle2 } from "lucide-react";
+import { ChevronRight, Landmark, Sparkles, Target, CheckCircle2 } from "lucide-react";
 import { useFeatureStore } from "@/store/useFeatureStore";
 import { useAppStore } from "@/store/useAppStore";
 import { shortCategoryName } from "@/lib/quant-plan";
@@ -125,6 +125,46 @@ export default function GamesHub() {
         <h1 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] mb-2" style={{ color: "var(--text)" }}>The Parlor</h1>
         <p style={{ color: "var(--text-dim)" }}>Take a break, challenge friends, or compete in daily tournament drops.</p>
       </div>
+
+      {/* ── Limited-Time Viral Acquisition Special ── */}
+      {(features?.enablePoliticianQuiz ?? true) && (
+        <div
+          className="mb-8 rounded-3xl p-5 sm:p-6 surface border shadow-xs flex flex-wrap items-center justify-between gap-4"
+          style={{
+            borderColor: "rgba(122, 28, 46, 0.28)",
+            backgroundColor: "rgba(122, 28, 46, 0.04)",
+          }}
+        >
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Landmark className="w-4 h-4 shrink-0" style={{ color: "var(--terra)" }} />
+              <span
+                className="text-[11px] font-semibold uppercase tracking-wider"
+                style={{ color: "var(--terra)" }}
+              >
+                Limited-Time Special · 10 Scenarios · 90s
+              </span>
+            </div>
+            <h2 className="font-serif text-lg sm:text-xl font-normal" style={{ color: "var(--text)" }}>
+              Which Nigerian Politician Are You?
+            </h2>
+            <p className="text-xs sm:text-sm" style={{ color: "var(--text-dim)" }}>
+              From ₦18,500 Bolt surges to VI group dinner bills — discover your Electoral Match, Running Mate, and Coalition score with friends.
+            </p>
+          </div>
+
+          <Link
+            href="/games/politician"
+            className="px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: "var(--terra)",
+              color: "#ffffff",
+            }}
+          >
+            Take the Test
+          </Link>
+        </div>
+      )}
 
       {/* ── Active Live Games (hidden when empty so the 4 game cards sit cleanly above the fold) ── */}
       <ActiveArenasShowcase showParlorLinks={false} hideWhenEmpty={true} className="mb-8" />

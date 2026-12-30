@@ -1,0 +1,1593 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import confetti from "canvas-confetti";
+import {
+  ArrowLeft,
+  Check,
+  Clock,
+  Copy,
+  Download,
+  Landmark,
+  Lock,
+  Mic,
+  RotateCcw,
+  Share2,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import {
+  POLITICIAN_MAP,
+  POLITICIAN_QUESTIONS,
+  TRAIT_META,
+  calculatePoliticianResult,
+  decodePoliticianChallenge,
+  encodePoliticianChallenge,
+  getCoalitionCompatibility,
+  type PoliticianTrait,
+  type QuizResult,
+} from "@/lib/politician-quiz";
+import {
+  shareOrDownloadPoliticianCardPng,
+  type CardFormat,
+} from "@/lib/politician-card-canvas";
+import { useAppStore } from "@/store/useAppStore";
+import { setOnboardedCookie } from "@/lib/onboarding-cookie";
+import { analytics } from "@/lib/analytics";
+
+type Phase = "intro" | "playing" | "collating" | "capture" | "result";
+
+const LAST_RESULT_KEY = "fey_politician_last_result";
+const XP_CLAIMED_KEY = "fey_politician_xp_claimed";
+const OWN_CODE_KEY = "fey_politician_own_code";
+const STORAGE_EVENT = "fey_politician_storage_change";
+
+interface SavedPoliticianRecord {
+  playerName: string;
+  result: QuizResult;
+  fastCount: number;
+  timedMode: boolean;
+}
+
+function subscribeStorage(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", callback);
+  window.addEventListener(STORAGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(STORAGE_EVENT, callback);
+  };
+}
+
+function getSavedRaw(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(LAST_RESULT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function getXpClaimedSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(XP_CLAIMED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function getOwnCodeSnapshot(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(OWN_CODE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorageItem(key: string, value: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (value === null) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, value);
+    }
+    window.dispatchEvent(new Event(STORAGE_EVENT));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
+const COLLATION_STATES = [
+  "Lagos",
+  "Abuja FCT",
+  "Rivers",
+  "Anambra",
+  "Kano",
+  "Ogun",
+  "Oyo",
+  "Enugu",
+  "Kaduna",
+  "Delta",
+  "36 States + FCT",
+];
+
+const QUICK_CATEGORIES = [
+  "Politics",
+  "Economics",
+  "Personal Finance",
+  "Business",
+  "History",
+  "Culture",
+  "Public Speaking",
+  "Philosophy",
+  "Internet Culture",
+  "Product Management",
+];
+
+export default function PoliticianQuizClient() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const challengeCode = searchParams.get("c");
+
+  const challenge = useMemo(
+    () => decodePoliticianChallenge(challengeCode),
+    [challengeCode]
+  );
+
+  const profile = useAppStore((s) => s.profile);
+  const authEmail = useAppStore((s) => s.authEmail);
+  const isCloudSynced = useAppStore((s) => s.isCloudSynced);
+  const registerWithCloud = useAppStore((s) => s.registerWithCloud);
+  const loginWithCloud = useAppStore((s) => s.loginWithCloud);
+  const updateProfile = useAppStore((s) => s.updateProfile);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const addXP = useAppStore((s) => s.addXP);
+  const recordDailyActivity = useAppStore((s) => s.recordDailyActivity);
+  const startSession = useAppStore((s) => s.startSession);
+
+  const isAlreadySignedIn = Boolean(authEmail && isCloudSynced);
+
+  const defaultProfileName = useMemo(() => {
+    const existing = profile?.username?.trim();
+    if (
+      existing &&
+      existing !== "Scholar" &&
+      existing !== "Learner" &&
+      existing !== "Player"
+    ) {
+      return existing;
+    }
+    return "";
+  }, [profile?.username]);
+
+  const [phase, setPhase] = useState<Phase>("intro");
+  const [hasRetaken, setHasRetaken] = useState<boolean>(false);
+  const [customName, setCustomName] = useState<string | null>(null);
+  const [timedMode, setTimedMode] = useState<boolean>(true);
+  const [currentIndex, setCurrentIndex] = useState<number>(0);
+  const [answers, setAnswers] = useState<string[]>([]);
+  const [selectedNow, setSelectedNow] = useState<string | null>(null);
+  const [reactionText, setReactionText] = useState<string | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number>(12);
+  const [fastFlags, setFastFlags] = useState<boolean[]>([]);
+
+  // Persisted snapshots (hydration-safe via useSyncExternalStore)
+  const savedRaw = useSyncExternalStore(subscribeStorage, getSavedRaw, () => null);
+  const xpAlreadyClaimed = useSyncExternalStore(
+    subscribeStorage,
+    getXpClaimedSnapshot,
+    () => false
+  );
+  const ownSavedCode = useSyncExternalStore(
+    subscribeStorage,
+    getOwnCodeSnapshot,
+    () => null
+  );
+
+  const savedRecord = useMemo<SavedPoliticianRecord | null>(() => {
+    if (!savedRaw) return null;
+    try {
+      const parsed = JSON.parse(savedRaw) as SavedPoliticianRecord;
+      if (parsed?.result?.primary?.id && parsed.result.primary.id in POLITICIAN_MAP) {
+        return parsed;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, [savedRaw]);
+
+  const playerName = customName ?? savedRecord?.playerName ?? defaultProfileName;
+  const setPlayerName = (val: string) => setCustomName(val);
+
+  // Collation animation
+  const [collationStep, setCollationStep] = useState<number>(0);
+  const [result, setResult] = useState<QuizResult | null>(null);
+
+  // Stage 2 soft capture / micro-onboarding
+  const [authMode, setAuthMode] = useState<"signup" | "login">("signup");
+  const [email, setEmail] = useState<string>("");
+  const [password, setPassword] = useState<string>("");
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(false);
+
+  // Share & export states
+  const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const [downloadingFormat, setDownloadingFormat] = useState<CardFormat | null>(
+    null
+  );
+
+  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // If the user opened their own shared challenge link, detect it cleanly
+  const isSelfChallenge = useMemo(() => {
+    if (!challenge) return false;
+    if (challengeCode && ownSavedCode && challengeCode === ownSavedCode) {
+      return true;
+    }
+    if (
+      savedRecord &&
+      savedRecord.result.primary.id === challenge.p &&
+      savedRecord.result.matchPct === challenge.m &&
+      savedRecord.playerName.trim().toLowerCase() ===
+        challenge.n.trim().toLowerCase()
+    ) {
+      return true;
+    }
+    return false;
+  }, [challenge, challengeCode, ownSavedCode, savedRecord]);
+
+  // Restore saved result seamlessly after mobile tab reloads (unless taking a friend's challenge or retaking)
+  const effectivePhase: Phase =
+    phase === "intro" && !hasRetaken && savedRecord && (!challenge || isSelfChallenge)
+      ? "result"
+      : phase;
+  const activeResult = result ?? (effectivePhase === "result" ? savedRecord?.result ?? null : null);
+  const fastStreak =
+    fastFlags.length > 0
+      ? fastFlags.filter(Boolean).length
+      : savedRecord?.fastCount ?? 0;
+  const effectiveTimedMode =
+    fastFlags.length > 0 ? timedMode : savedRecord?.timedMode ?? timedMode;
+
+  // Countdown timer during playing phase
+  useEffect(() => {
+    if (phase !== "playing" || !timedMode || selectedNow) return;
+    if (secondsLeft <= 0) return;
+    const t = setTimeout(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [phase, timedMode, secondsLeft, selectedNow]);
+
+  // Clean up advance timer on unmount
+  useEffect(() => {
+    return () => {
+      if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+    };
+  }, []);
+
+  // Collation sequence
+  useEffect(() => {
+    if (phase !== "collating") return;
+    const interval = setInterval(() => {
+      setCollationStep((prev) => {
+        if (prev >= COLLATION_STATES.length - 1) {
+          clearInterval(interval);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 150);
+
+    const doneTimer = setTimeout(() => {
+      if (isAlreadySignedIn) {
+        setPhase("result");
+        fireCelebration();
+      } else {
+        setPhase("capture");
+      }
+    }, 1750);
+
+    return () => {
+      clearInterval(interval);
+      clearTimeout(doneTimer);
+    };
+  }, [phase, isAlreadySignedIn]);
+
+  function fireCelebration() {
+    confetti({
+      particleCount: 70,
+      spread: 68,
+      origin: { y: 0.6 },
+      colors: ["#7A1C2E", "#444E2C", "#A67C1E", "#FAF8F2"],
+    });
+  }
+
+  function handleStart() {
+    const cleanName = playerName.trim() || "Guest Voter";
+    setPlayerName(cleanName);
+    if (!isAlreadySignedIn && cleanName !== "Guest Voter") {
+      updateProfile({ username: cleanName });
+    }
+    setCurrentIndex(0);
+    setAnswers([]);
+    setSelectedNow(null);
+    setReactionText(null);
+    setSecondsLeft(12);
+    setFastFlags([]);
+    setHasRetaken(true);
+    setPhase("playing");
+    analytics.track("politician_quiz_started", {
+      hasChallenge: Boolean(challenge),
+      timedMode,
+    });
+  }
+
+  function handleSelectOption(optionId: string, reaction: string) {
+    if (selectedNow) return;
+    setSelectedNow(optionId);
+    setReactionText(reaction);
+
+    const updatedFast = [...fastFlags];
+    updatedFast[currentIndex] = Boolean(timedMode && secondsLeft > 0);
+    setFastFlags(updatedFast);
+
+    const updated = [...answers];
+    updated[currentIndex] = optionId;
+    setAnswers(updated);
+
+    advanceTimerRef.current = setTimeout(() => {
+      if (currentIndex + 1 < POLITICIAN_QUESTIONS.length) {
+        setCurrentIndex((i) => i + 1);
+        setSelectedNow(null);
+        setReactionText(null);
+        setSecondsLeft(12);
+      } else {
+        const computed = calculatePoliticianResult(updated);
+        const finalName = playerName.trim() || "Guest Voter";
+        setResult(computed);
+        setSelectedCategories(computed.primary.suggestedCategories);
+        setCollationStep(0);
+        writeStorageItem(
+          LAST_RESULT_KEY,
+          JSON.stringify({
+            playerName: finalName,
+            result: computed,
+            fastCount: updatedFast.filter(Boolean).length,
+            timedMode,
+          } satisfies SavedPoliticianRecord)
+        );
+        const ownCode = encodePoliticianChallenge({
+          n: finalName,
+          p: computed.primary.id,
+          m: computed.matchPct,
+          r: computed.runningMate.id,
+        });
+        if (ownCode) writeStorageItem(OWN_CODE_KEY, ownCode);
+        setPhase("collating");
+        analytics.track("politician_quiz_completed", {
+          matchedPolitician: computed.primary.id,
+          matchPct: computed.matchPct,
+          runningMate: computed.runningMate.id,
+        });
+      }
+    }, 520);
+  }
+
+  function handleBackQuestion() {
+    if (currentIndex === 0 || selectedNow) return;
+    setCurrentIndex((i) => i - 1);
+    setSecondsLeft(12);
+    setReactionText(null);
+  }
+
+  function toggleCategory(cat: string) {
+    setSelectedCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  }
+
+  async function handleClaimAccount(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setAuthError("Enter a valid email address.");
+      return;
+    }
+    if (password.length < 6) {
+      setAuthError("Password must be at least 6 characters.");
+      return;
+    }
+
+    setAuthLoading(true);
+    try {
+      const chosenName = playerName.trim() || "Scholar";
+      const cats =
+        selectedCategories.length > 0
+          ? selectedCategories
+          : activeResult?.primary.suggestedCategories || ["Politics", "Economics", "Culture"];
+
+      updateProfile({ username: chosenName });
+      updateSettings({
+        enabledCategories: cats,
+        favoriteCategories: cats,
+      });
+
+      const res =
+        authMode === "signup"
+          ? await registerWithCloud(trimmedEmail, password, chosenName)
+          : await loginWithCloud(trimmedEmail, password);
+
+      if (!res.success) {
+        if ("emailExists" in res && res.emailExists) {
+          setAuthMode("login");
+          setAuthError("That email already has a Fey account. Enter your password to sign in.");
+        } else {
+          setAuthError(res.error || "Could not save your account. Please try again.");
+        }
+        return;
+      }
+
+      setOnboardedCookie(true);
+      if (!xpAlreadyClaimed) {
+        addXP(100);
+        recordDailyActivity();
+        writeStorageItem(XP_CLAIMED_KEY, "1");
+      }
+      analytics.track("politician_quiz_converted", {
+        mode: authMode,
+        matchedPolitician: activeResult?.primary.id,
+      });
+      setPhase("result");
+      fireCelebration();
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  function handleSkipCapture() {
+    analytics.track("politician_quiz_capture_skipped", {
+      matchedPolitician: result?.primary.id,
+    });
+    setPhase("result");
+    fireCelebration();
+  }
+
+  function getChallengeUrl(): string {
+    if (!activeResult) return "";
+    const origin =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://fey.lokinlabs.com.ng";
+    const code = encodePoliticianChallenge({
+      n: playerName.trim() || "A friend",
+      p: activeResult.primary.id,
+      m: activeResult.matchPct,
+      r: activeResult.runningMate.id,
+    });
+    if (code) writeStorageItem(OWN_CODE_KEY, code);
+    return `${origin}/games/politician?c=${code}`;
+  }
+
+  async function handleCopyChallengeLink() {
+    const url = getChallengeUrl();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2200);
+      analytics.track("politician_quiz_shared", { channel: "copy_link" });
+    } catch {
+      // Fallback
+    }
+  }
+
+  function handleShareWhatsApp() {
+    if (!activeResult) return;
+    const url = getChallengeUrl();
+    const text = `I got ${activeResult.matchPct}% ${activeResult.primary.name} (${activeResult.primary.archetype}) with ${activeResult.runningMate.name} as my Running Mate.\n\nTake the 10-question test and check our Coalition Compatibility:\n${url}`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(text)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+    analytics.track("politician_quiz_shared", { channel: "whatsapp" });
+  }
+
+  function handleShareX() {
+    if (!activeResult) return;
+    const url = getChallengeUrl();
+    const text = `I got ${activeResult.matchPct}% ${activeResult.primary.name} (${activeResult.primary.archetype}) — Running Mate: ${activeResult.runningMate.name}.\n\nWhich Nigerian politician are you? Check our coalition compatibility:`;
+    window.open(
+      `https://twitter.com/intent/tweet?text=${encodeURIComponent(
+        text
+      )}&url=${encodeURIComponent(url)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+    analytics.track("politician_quiz_shared", { channel: "x" });
+  }
+
+  async function handleDownloadCard(format: CardFormat) {
+    if (!activeResult || downloadingFormat) return;
+    setDownloadingFormat(format);
+    try {
+      const coalitionData =
+        challenge && !isSelfChallenge && activeResult
+          ? {
+              challengerName: challenge.n,
+              challengerPoliticianName: POLITICIAN_MAP[challenge.p].name,
+              compatibility: getCoalitionCompatibility(
+                challenge.p,
+                activeResult.primary.id
+              ),
+            }
+          : undefined;
+
+      const shareUrl = getChallengeUrl();
+      const shareText = `I got ${activeResult.matchPct}% ${activeResult.primary.name} (${activeResult.primary.archetype}). Check your match: ${shareUrl}`;
+
+      const method = await shareOrDownloadPoliticianCardPng(
+        {
+          playerName: playerName.trim() || "Guest Voter",
+          result: activeResult,
+          coalition: coalitionData,
+        },
+        format,
+        shareText
+      );
+      analytics.track("politician_quiz_card_downloaded", {
+        format,
+        method,
+        matchedPolitician: activeResult.primary.id,
+      });
+    } finally {
+      setDownloadingFormat(null);
+    }
+  }
+
+  function handleDefendManifesto() {
+    if (!activeResult) return;
+    const sessionId = startSession(
+      {
+        id: `politician-manifesto-${activeResult.primary.id}`,
+        text: activeResult.primary.manifestoPrompt,
+        category: activeResult.primary.suggestedCategories[0] || "Politics",
+        difficulty: "Novice",
+        tags: ["Politics", "Articulation", activeResult.primary.shortName],
+      },
+      0,
+      "speaking",
+      60
+    );
+    analytics.track("politician_quiz_manifesto_sprint", {
+      matchedPolitician: activeResult.primary.id,
+    });
+    router.push(`/session/${sessionId}`);
+  }
+
+  function handleRetake() {
+    writeStorageItem(LAST_RESULT_KEY, null);
+    setHasRetaken(true);
+    setPhase("intro");
+    setCurrentIndex(0);
+    setAnswers([]);
+    setFastFlags([]);
+    setSelectedNow(null);
+    setReactionText(null);
+    setResult(null);
+  }
+
+  const currentQuestion = POLITICIAN_QUESTIONS[currentIndex];
+  const coalition =
+    challenge && !isSelfChallenge && activeResult
+      ? getCoalitionCompatibility(challenge.p, activeResult.primary.id)
+      : null;
+
+  return (
+    <div className="min-h-dvh px-4 py-6 sm:px-6 sm:py-10 max-w-2xl mx-auto">
+      {/* Top Navigation */}
+      <div className="flex items-center justify-between mb-6">
+        <Link
+          href="/games"
+          className="inline-flex items-center gap-1.5 text-sm font-medium transition-opacity hover:opacity-75"
+          style={{ color: "var(--text-dim)" }}
+        >
+          <ArrowLeft className="w-4 h-4" />
+          The Parlor
+        </Link>
+        <span
+          className="text-[11px] font-semibold uppercase tracking-[0.12em] px-2.5 py-1 rounded-full border"
+          style={{
+            color: "var(--olive-text)",
+            borderColor: "rgba(68, 78, 44, 0.28)",
+            backgroundColor: "rgba(68, 78, 44, 0.08)",
+          }}
+        >
+          Limited-Time Special
+        </span>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {/* ─────────────────────── STAGE 1: INTRO ─────────────────────── */}
+        {effectivePhase === "intro" && (
+          <motion.div
+            key="intro"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25 }}
+            className="space-y-6"
+          >
+            {challenge && !isSelfChallenge && (
+              <div
+                className="rounded-2xl p-4 sm:p-5 border flex items-start gap-3.5"
+                style={{
+                  backgroundColor: "rgba(122, 28, 46, 0.06)",
+                  borderColor: "rgba(122, 28, 46, 0.24)",
+                }}
+              >
+                <div
+                  className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center font-serif font-bold text-sm"
+                  style={{
+                    backgroundColor: POLITICIAN_MAP[challenge.p].accentColor,
+                    color: "#FAF8F2",
+                  }}
+                >
+                  {POLITICIAN_MAP[challenge.p].initials}
+                </div>
+                <div className="min-w-0">
+                  <p
+                    className="text-xs font-semibold uppercase tracking-wider mb-0.5"
+                    style={{ color: "var(--terra)" }}
+                  >
+                    Coalition Challenge from {challenge.n}
+                  </p>
+                  <p className="text-sm leading-relaxed" style={{ color: "var(--text)" }}>
+                    {challenge.n} matched{" "}
+                    <strong>
+                      {challenge.m}% {POLITICIAN_MAP[challenge.p].name}
+                    </strong>
+                    . Finish the 10 questions to see your match and whether you
+                    two could run on the same ticket.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div
+              className="rounded-3xl p-6 sm:p-8 surface border shadow-xs space-y-6"
+              style={{ borderColor: "var(--border-dim)" }}
+            >
+              <div className="space-y-3">
+                <p
+                  className="text-xs font-semibold uppercase tracking-[0.14em]"
+                  style={{ color: "var(--olive-text)" }}
+                >
+                  Fey Cultural Match · 10 Scenarios · 90 Seconds
+                </p>
+                <h1
+                  className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] leading-[1.15]"
+                  style={{ color: "var(--text)" }}
+                >
+                  Which Nigerian Politician Are You?
+                </h1>
+                <p
+                  className="text-sm sm:text-base leading-relaxed"
+                  style={{ color: "var(--text-dim)" }}
+                >
+                  No boring policy questions. Answer 10 everyday Nigerian
+                  dilemmas — from ₦18,500 Bolt surges to VI group dinner bills —
+                  and unlock your Electoral Match Card, Running Mate, and
+                  Political DNA.
+                </p>
+              </div>
+
+              {/* Name Input */}
+              <div className="space-y-2">
+                <label
+                  htmlFor="voter-name"
+                  className="block text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: "var(--olive-text)" }}
+                >
+                  Name on your Electoral Card
+                </label>
+                <input
+                  id="voter-name"
+                  type="text"
+                  maxLength={28}
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleStart();
+                  }}
+                  placeholder="e.g. Tunde, Ada, Chidi"
+                  className="w-full rounded-xl px-4 py-3 text-base border outline-none transition-colors"
+                  style={{
+                    backgroundColor: "var(--bg)",
+                    borderColor: "var(--border-dim)",
+                    color: "var(--text)",
+                  }}
+                />
+              </div>
+
+              {/* Pacing Toggle */}
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-dim)" }}>
+                  <Clock className="w-4 h-4 shrink-0" style={{ color: "var(--olive)" }} />
+                  <span>12s Gut-Instinct Timer</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={timedMode}
+                  onClick={() => setTimedMode((v) => !v)}
+                  className="w-11 h-6 rounded-full transition-colors relative cursor-pointer"
+                  style={{
+                    backgroundColor: timedMode
+                      ? "var(--olive)"
+                      : "rgba(68, 78, 44, 0.22)",
+                  }}
+                >
+                  <span
+                    className="block w-5 h-5 rounded-full bg-white shadow-xs transition-transform"
+                    style={{
+                      transform: timedMode
+                        ? "translateX(22px)"
+                        : "translateX(2px)",
+                    }}
+                  />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleStart}
+                className="w-full rounded-xl py-3.5 px-5 text-base font-semibold transition-transform active:scale-[0.99] cursor-pointer"
+                style={{
+                  backgroundColor: "var(--terra)",
+                  color: "#FAF8F2",
+                }}
+              >
+                Start 10-Question Test
+              </button>
+
+              <p className="text-xs text-center" style={{ color: "var(--text-dim)" }}>
+                Satirical &amp; lighthearted cultural quiz built for banter.
+              </p>
+            </div>
+          </motion.div>
+        )}
+
+        {/* ─────────────────────── PLAYING ─────────────────────── */}
+        {effectivePhase === "playing" && currentQuestion && (
+          <motion.div
+            key={`q-${currentQuestion.id}`}
+            initial={{ opacity: 0, x: 18 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -18 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-5"
+          >
+            {/* Progress Header */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <div className="flex items-center gap-2">
+                  <span style={{ color: "var(--olive-text)" }}>
+                    QUESTION {currentIndex + 1} OF {POLITICIAN_QUESTIONS.length}
+                  </span>
+                  <span
+                    className="px-2 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: "rgba(68, 78, 44, 0.1)",
+                      color: "var(--olive-text)",
+                    }}
+                  >
+                    {currentQuestion.scenarioTag}
+                  </span>
+                </div>
+
+                {timedMode && (
+                  <span
+                    className="inline-flex items-center gap-1 tabular-nums px-2 py-0.5 rounded-full"
+                    style={{
+                      color:
+                        secondsLeft <= 3 ? "var(--red)" : "var(--text-dim)",
+                      backgroundColor:
+                        secondsLeft <= 3
+                          ? "rgba(181, 58, 58, 0.1)"
+                          : "rgba(68, 78, 44, 0.08)",
+                    }}
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    {secondsLeft}s
+                  </span>
+                )}
+              </div>
+
+              <div
+                className="h-1.5 w-full rounded-full overflow-hidden"
+                style={{ backgroundColor: "rgba(68, 78, 44, 0.14)" }}
+              >
+                <motion.div
+                  className="h-full rounded-full"
+                  style={{ backgroundColor: "var(--olive)" }}
+                  initial={false}
+                  animate={{
+                    width: `${
+                      ((currentIndex + (selectedNow ? 1 : 0)) /
+                        POLITICIAN_QUESTIONS.length) *
+                      100
+                    }%`,
+                  }}
+                  transition={{ duration: 0.28 }}
+                />
+              </div>
+            </div>
+
+            {/* Question Card */}
+            <div
+              className="rounded-3xl p-5 sm:p-7 surface border shadow-xs space-y-5"
+              style={{ borderColor: "var(--border-dim)" }}
+            >
+              <h2
+                className="font-serif text-xl sm:text-2xl font-normal leading-snug"
+                style={{ color: "var(--text)" }}
+              >
+                {currentQuestion.prompt}
+              </h2>
+
+              <div className="space-y-3">
+                {currentQuestion.options.map((opt, idx) => {
+                  const isPicked = selectedNow === opt.id;
+                  const wasPrevPicked = !selectedNow && answers[currentIndex] === opt.id;
+                  const letter = String.fromCharCode(65 + idx);
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={Boolean(selectedNow)}
+                      onClick={() => handleSelectOption(opt.id, opt.reaction)}
+                      className="w-full text-left rounded-2xl p-4 border transition-all cursor-pointer active:scale-[0.99] disabled:cursor-default"
+                      style={{
+                        backgroundColor: isPicked
+                          ? "rgba(68, 78, 44, 0.12)"
+                          : wasPrevPicked
+                          ? "rgba(68, 78, 44, 0.06)"
+                          : "var(--bg)",
+                        borderColor:
+                          isPicked || wasPrevPicked
+                            ? "var(--olive)"
+                            : "var(--border-dim)",
+                      }}
+                    >
+                      <div className="flex items-start gap-3">
+                        <span
+                          className="w-6 h-6 rounded-full shrink-0 text-xs font-semibold flex items-center justify-center mt-0.5"
+                          style={{
+                            backgroundColor: isPicked
+                              ? "var(--olive)"
+                              : "rgba(68, 78, 44, 0.12)",
+                            color: isPicked ? "#FAF8F2" : "var(--olive-text)",
+                          }}
+                        >
+                          {isPicked ? <Check className="w-3.5 h-3.5" /> : letter}
+                        </span>
+                        <div className="space-y-0.5">
+                          <p
+                            className="text-sm sm:text-base font-medium leading-snug"
+                            style={{ color: "var(--text)" }}
+                          >
+                            {opt.label}
+                          </p>
+                          {opt.sublabel && (
+                            <p
+                              className="text-xs sm:text-sm"
+                              style={{ color: "var(--text-dim)" }}
+                            >
+                              {opt.sublabel}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Constituency Pulse Micro-Reaction or Back Button */}
+              <div className="min-h-[28px] flex items-center justify-between pt-1">
+                {reactionText ? (
+                  <motion.p
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="text-xs sm:text-sm font-medium"
+                    style={{ color: "var(--olive-text)" }}
+                  >
+                    {reactionText}
+                  </motion.p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleBackQuestion}
+                    disabled={currentIndex === 0}
+                    className="text-xs font-medium transition-opacity disabled:opacity-30 cursor-pointer"
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    Previous question
+                  </button>
+                )}
+
+                {timedMode && secondsLeft === 0 && !selectedNow && (
+                  <span
+                    className="text-xs font-medium"
+                    style={{ color: "var(--terra)" }}
+                  >
+                    Trust your gut — pick one
+                  </span>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* ─────────────────────── COLLATING ─────────────────────── */}
+        {effectivePhase === "collating" && (
+          <motion.div
+            key="collating"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            className="rounded-3xl p-8 sm:p-12 surface border text-center space-y-5"
+            style={{ borderColor: "var(--border-dim)" }}
+          >
+            <div
+              className="w-14 h-14 rounded-full mx-auto flex items-center justify-center animate-pulse"
+              style={{
+                backgroundColor: "rgba(68, 78, 44, 0.12)",
+                color: "var(--olive)",
+              }}
+            >
+              <ShieldCheck className="w-7 h-7" />
+            </div>
+            <div className="space-y-2">
+              <p
+                className="text-xs font-semibold uppercase tracking-[0.14em]"
+                style={{ color: "var(--olive-text)" }}
+              >
+                Collation Center
+              </p>
+              <h2
+                className="font-serif text-2xl sm:text-3xl font-normal"
+                style={{ color: "var(--text)" }}
+              >
+                Collating results from {COLLATION_STATES[collationStep]}…
+              </h2>
+              <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+                Matching your Political DNA across 5 cultural dimensions
+              </p>
+            </div>
+          </motion.div>
+        )}
+
+        {/* ─────────────────────── STAGE 2: SOFT CAPTURE ─────────────────────── */}
+        {effectivePhase === "capture" && activeResult && (
+          <motion.div
+            key="capture"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="space-y-5"
+          >
+            {/* Teaser Card */}
+            <div
+              className="rounded-3xl p-6 sm:p-7 border text-center space-y-3"
+              style={{
+                backgroundColor: "rgba(68, 78, 44, 0.06)",
+                borderColor: "rgba(68, 78, 44, 0.25)",
+              }}
+            >
+              <div
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider"
+                style={{
+                  backgroundColor: "rgba(166, 124, 30, 0.16)",
+                  color: "var(--gold)",
+                }}
+              >
+                <Landmark className="w-3.5 h-3.5" />
+                {activeResult.matchPct}% Match Ready
+              </div>
+              <h2
+                className="font-serif text-2xl sm:text-3xl font-normal"
+                style={{ color: "var(--text)" }}
+              >
+                {playerName || "Your"} Electoral Card Is Collated
+              </h2>
+              <p className="text-sm max-w-md mx-auto" style={{ color: "var(--text-dim)" }}>
+                Save your result to a free Fey account to claim{" "}
+                <strong style={{ color: "var(--gold)" }}>+100 starter XP</strong>
+                , save your match card, and personalize your Parlor feed.
+              </p>
+            </div>
+
+            {/* Micro-Onboarding Form */}
+            <form
+              onSubmit={handleClaimAccount}
+              className="rounded-3xl p-6 sm:p-7 surface border shadow-xs space-y-5"
+              style={{ borderColor: "var(--border-dim)" }}
+            >
+              <div className="flex items-center justify-between">
+                <h3
+                  className="text-sm font-semibold uppercase tracking-wider"
+                  style={{ color: "var(--olive-text)" }}
+                >
+                  {authMode === "signup"
+                    ? "Create Free Fey Profile"
+                    : "Sign In to Fey"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode((m) => (m === "signup" ? "login" : "signup"));
+                    setAuthError(null);
+                  }}
+                  className="text-xs font-medium underline cursor-pointer"
+                  style={{ color: "var(--text-dim)" }}
+                >
+                  {authMode === "signup"
+                    ? "Already have an account?"
+                    : "New to Fey?"}
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email address"
+                  className="w-full rounded-xl px-4 py-3 text-sm border outline-none"
+                  style={{
+                    backgroundColor: "var(--bg)",
+                    borderColor: "var(--border-dim)",
+                    color: "var(--text)",
+                  }}
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={
+                    authMode === "signup"
+                      ? "Create a password (6+ chars)"
+                      : "Your password"
+                  }
+                  className="w-full rounded-xl px-4 py-3 text-sm border outline-none"
+                  style={{
+                    backgroundColor: "var(--bg)",
+                    borderColor: "var(--border-dim)",
+                    color: "var(--text)",
+                  }}
+                />
+              </div>
+
+              {authMode === "signup" && (
+                <div className="space-y-2.5">
+                  <p
+                    className="text-xs font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    Topic Categories (Pre-matched to your result)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {QUICK_CATEGORIES.map((cat) => {
+                      const active = selectedCategories.includes(cat);
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => toggleCategory(cat)}
+                          className="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
+                          style={{
+                            backgroundColor: active
+                              ? "var(--olive)"
+                              : "transparent",
+                            color: active ? "#FAF8F2" : "var(--text-dim)",
+                            borderColor: active
+                              ? "var(--olive)"
+                              : "var(--border-dim)",
+                          }}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {authError && (
+                <p
+                  className="text-xs font-medium px-3 py-2 rounded-lg"
+                  style={{
+                    color: "var(--red)",
+                    backgroundColor: "rgba(181, 58, 58, 0.08)",
+                  }}
+                >
+                  {authError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full rounded-xl py-3.5 px-5 text-sm sm:text-base font-semibold transition-opacity disabled:opacity-60 cursor-pointer"
+                style={{
+                  backgroundColor: "var(--terra)",
+                  color: "#FAF8F2",
+                }}
+              >
+                {authLoading
+                  ? "Saving Profile…"
+                  : authMode === "signup"
+                  ? "Claim Card & +100 XP"
+                  : "Sign In & Reveal Card"}
+              </button>
+
+              <div className="text-center pt-1">
+                <button
+                  type="button"
+                  onClick={handleSkipCapture}
+                  className="text-xs font-medium transition-opacity hover:opacity-75 cursor-pointer"
+                  style={{ color: "var(--text-dim)" }}
+                >
+                  Skip and reveal my result
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        )}
+
+        {/* ─────────────────────── STAGE 3: RESULT ─────────────────────── */}
+        {effectivePhase === "result" && activeResult && (
+          <motion.div
+            key="result"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="space-y-6"
+          >
+            {isSelfChallenge && (
+              <div
+                className="rounded-2xl p-4 border text-xs sm:text-sm"
+                style={{
+                  backgroundColor: "rgba(166, 124, 30, 0.08)",
+                  borderColor: "rgba(166, 124, 30, 0.3)",
+                  color: "var(--text)",
+                }}
+              >
+                You opened your own challenge link — forward it to a friend or group chat to see your Coalition Compatibility score together.
+              </div>
+            )}
+
+            {/* Official Electoral Match Card */}
+            <div
+              className="rounded-3xl p-6 sm:p-8 surface border shadow-sm space-y-6 relative overflow-hidden"
+              style={{ borderColor: "rgba(68, 78, 44, 0.35)" }}
+            >
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.14em]">
+                <span style={{ color: "var(--olive-text)" }}>
+                  Official Match · {playerName || "Guest Voter"}
+                </span>
+                <span style={{ color: "var(--gold)" }}>
+                  {activeResult.primary.sealLabel}
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
+                <div
+                  className="w-24 h-24 rounded-full shrink-0 flex items-center justify-center font-serif text-3xl font-bold shadow-xs border-4"
+                  style={{
+                    backgroundColor: activeResult.primary.accentColor,
+                    borderColor: "rgba(250, 248, 242, 0.65)",
+                    color: "#FAF8F2",
+                  }}
+                >
+                  {activeResult.primary.initials}
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+                    <span
+                      className="px-3 py-0.5 rounded-full text-xs font-bold tracking-wider"
+                      style={{
+                        backgroundColor: "var(--terra)",
+                        color: "#FAF8F2",
+                      }}
+                    >
+                      {activeResult.matchPct}% MATCH
+                    </span>
+                    {effectiveTimedMode && fastStreak >= 7 && (
+                      <span
+                        className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                        style={{
+                          backgroundColor: "rgba(166, 124, 30, 0.14)",
+                          color: "var(--gold)",
+                        }}
+                      >
+                        Sharp Instinct ({fastStreak}/10)
+                      </span>
+                    )}
+                  </div>
+
+                  <h1
+                    className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em]"
+                    style={{ color: "var(--text)" }}
+                  >
+                    {activeResult.primary.name}
+                  </h1>
+                  <p
+                    className="font-serif italic text-base"
+                    style={{ color: "var(--olive-text)" }}
+                  >
+                    {activeResult.primary.archetype}
+                  </p>
+                </div>
+              </div>
+
+              {/* Roast Quote */}
+              <div
+                className="rounded-2xl p-4 sm:p-5 border"
+                style={{
+                  backgroundColor: "rgba(68, 78, 44, 0.05)",
+                  borderColor: "rgba(68, 78, 44, 0.18)",
+                }}
+              >
+                <p
+                  className="font-serif text-base sm:text-lg leading-relaxed"
+                  style={{ color: "var(--text)" }}
+                >
+                  “{activeResult.primary.roast}”
+                </p>
+                <p
+                  className="text-xs mt-3 font-medium"
+                  style={{ color: "var(--text-dim)" }}
+                >
+                  Signature tell: {activeResult.primary.signatureHabit}
+                </p>
+              </div>
+
+              {/* Running Mate */}
+              <div
+                className="rounded-2xl p-4 border flex items-center justify-between gap-4"
+                style={{
+                  borderColor: "rgba(166, 124, 30, 0.35)",
+                  backgroundColor: "rgba(166, 124, 30, 0.06)",
+                }}
+              >
+                <div className="min-w-0">
+                  <p
+                    className="text-[11px] font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--gold)" }}
+                  >
+                    Your Running Mate (2nd Match)
+                  </p>
+                  <p
+                    className="font-serif text-lg font-medium truncate"
+                    style={{ color: "var(--text)" }}
+                  >
+                    {activeResult.runningMate.name}
+                  </p>
+                  <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+                    {activeResult.runningMate.archetype}
+                  </p>
+                </div>
+                <span
+                  className="text-sm font-bold tabular-nums shrink-0"
+                  style={{ color: "var(--gold)" }}
+                >
+                  {activeResult.runningMatePct}%
+                </span>
+              </div>
+
+              {/* 5-Trait Political DNA */}
+              <div className="space-y-3">
+                <p
+                  className="text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: "var(--olive-text)" }}
+                >
+                  Political DNA Breakdown
+                </p>
+                <div className="space-y-2.5">
+                  {(
+                    [
+                      "frugality",
+                      "strategy",
+                      "bluntness",
+                      "diplomacy",
+                      "showmanship",
+                    ] as PoliticianTrait[]
+                  ).map((trait) => {
+                    const val = activeResult.traits[trait];
+                    return (
+                      <div key={trait} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span
+                            className="font-medium"
+                            style={{ color: "var(--text)" }}
+                          >
+                            {TRAIT_META[trait].label}
+                          </span>
+                          <span
+                            className="font-mono font-semibold tabular-nums"
+                            style={{ color: "var(--olive-text)" }}
+                          >
+                            {val}%
+                          </span>
+                        </div>
+                        <div
+                          className="h-2 rounded-full overflow-hidden"
+                          style={{
+                            backgroundColor: "rgba(68, 78, 44, 0.12)",
+                          }}
+                        >
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${val}%` }}
+                            transition={{ duration: 0.6, ease: "easeOut" }}
+                            className="h-full rounded-full"
+                            style={{
+                              backgroundColor:
+                                val >= 75 ? "var(--terra)" : "var(--olive)",
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* 2-Player Coalition Compatibility (if opened via friend's challenge link) */}
+            {challenge && !isSelfChallenge && coalition && (
+              <div
+                className="rounded-3xl p-5 sm:p-6 border space-y-3"
+                style={{
+                  backgroundColor: "rgba(122, 28, 46, 0.06)",
+                  borderColor: "rgba(122, 28, 46, 0.28)",
+                }}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Users
+                      className="w-4 h-4"
+                      style={{ color: "var(--terra)" }}
+                    />
+                    <span
+                      className="text-xs font-semibold uppercase tracking-wider"
+                      style={{ color: "var(--terra)" }}
+                    >
+                      Coalition Check with {challenge.n}
+                    </span>
+                  </div>
+                  <span
+                    className="text-lg font-bold tabular-nums"
+                    style={{ color: "var(--terra)" }}
+                  >
+                    {coalition.score}%
+                  </span>
+                </div>
+                <p
+                  className="font-serif text-xl"
+                  style={{ color: "var(--text)" }}
+                >
+                  {POLITICIAN_MAP[challenge.p].shortName} +{" "}
+                  {activeResult.primary.shortName}: {coalition.ticketTitle}
+                </p>
+                <p className="text-sm" style={{ color: "var(--text-dim)" }}>
+                  {coalition.verdict}
+                </p>
+              </div>
+            )}
+
+            {/* Share & Download Toolbar */}
+            <div
+              className="rounded-3xl p-5 sm:p-6 surface border space-y-4"
+              style={{ borderColor: "var(--border-dim)" }}
+            >
+              <div className="space-y-1">
+                <h3
+                  className="text-sm font-semibold uppercase tracking-wider"
+                  style={{ color: "var(--olive-text)" }}
+                >
+                  Challenge Your Group Chat
+                </h3>
+                <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+                  Friends who open your link see your match and get a Coalition
+                  Compatibility score with you.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleShareWhatsApp}
+                  className="rounded-xl py-3 px-4 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                  style={{ backgroundColor: "var(--terra)", color: "#FAF8F2" }}
+                >
+                  <Share2 className="w-4 h-4" />
+                  WhatsApp
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleShareX}
+                  className="rounded-xl py-3 px-4 text-sm font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer"
+                  style={{
+                    borderColor: "var(--border-dim)",
+                    color: "var(--text)",
+                    backgroundColor: "var(--bg)",
+                  }}
+                >
+                  <Share2 className="w-4 h-4" />
+                  Post on X
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyChallengeLink}
+                  className="rounded-xl py-3 px-4 text-sm font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer"
+                  style={{
+                    borderColor: "var(--border-dim)",
+                    color: "var(--text)",
+                    backgroundColor: "var(--bg)",
+                  }}
+                >
+                  {copiedLink ? (
+                    <Check className="w-4 h-4" style={{ color: "var(--olive)" }} />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                  {copiedLink ? "Link Copied" : "Copy Link"}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={Boolean(downloadingFormat)}
+                  onClick={() => handleDownloadCard("story")}
+                  className="rounded-xl py-2.5 px-4 text-xs font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  style={{
+                    borderColor: "rgba(68, 78, 44, 0.3)",
+                    color: "var(--olive-text)",
+                    backgroundColor: "rgba(68, 78, 44, 0.06)",
+                  }}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {downloadingFormat === "story"
+                    ? "Preparing…"
+                    : "Share / Save Status Card (9:16)"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(downloadingFormat)}
+                  onClick={() => handleDownloadCard("landscape")}
+                  className="rounded-xl py-2.5 px-4 text-xs font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  style={{
+                    borderColor: "rgba(68, 78, 44, 0.3)",
+                    color: "var(--olive-text)",
+                    backgroundColor: "rgba(68, 78, 44, 0.06)",
+                  }}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {downloadingFormat === "landscape"
+                    ? "Preparing…"
+                    : "Share / Save Wide Card (X / LinkedIn)"}
+                </button>
+              </div>
+            </div>
+
+            {/* Second-Chance Account Capture (if they skipped Stage 2) */}
+            {!isAlreadySignedIn && !xpAlreadyClaimed && (
+              <div
+                className="rounded-3xl p-5 sm:p-6 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                style={{
+                  borderColor: "rgba(166, 124, 30, 0.35)",
+                  backgroundColor: "rgba(166, 124, 30, 0.06)",
+                }}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--gold)" }}>
+                    <Lock className="w-3.5 h-3.5" />
+                    Unclaimed Reward
+                  </div>
+                  <p className="text-sm font-medium" style={{ color: "var(--text)" }}>
+                    Save your match to Fey and claim +100 starter XP
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPhase("capture")}
+                  className="rounded-xl py-2.5 px-4 text-sm font-semibold shrink-0 cursor-pointer"
+                  style={{ backgroundColor: "var(--olive)", color: "#FAF8F2" }}
+                >
+                  Save Profile
+                </button>
+              </div>
+            )}
+
+            {/* Fey Core Loop Conversion Bridge */}
+            <div
+              className="rounded-3xl p-5 sm:p-6 surface border space-y-4"
+              style={{ borderColor: "var(--border-dim)" }}
+            >
+              <div className="space-y-1">
+                <p
+                  className="text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: "var(--olive-text)" }}
+                >
+                  Next on Fey · 60-Second Articulation Sprint
+                </p>
+                <h3
+                  className="font-serif text-xl"
+                  style={{ color: "var(--text)" }}
+                >
+                  Defend Your Manifesto Out Loud
+                </h3>
+                <p className="text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+                  {activeResult.primary.manifestoPrompt}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleDefendManifesto}
+                  className="rounded-xl py-3 px-5 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                  style={{ backgroundColor: "var(--terra)", color: "#FAF8F2" }}
+                >
+                  <Mic className="w-4 h-4" />
+                  Speak for 60s
+                </button>
+
+                <Link
+                  href="/games"
+                  className="rounded-xl py-3 px-5 text-sm font-semibold border"
+                  style={{
+                    borderColor: "var(--border-dim)",
+                    color: "var(--text)",
+                  }}
+                >
+                  Explore The Parlor
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={handleRetake}
+                  className="ml-auto text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  style={{ color: "var(--text-dim)" }}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Retake
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
