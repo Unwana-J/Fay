@@ -543,3 +543,27 @@ alter table public.play_sessions enable row level security;
 
 create index if not exists idx_play_sessions_game_created on public.play_sessions (game, created_at desc);
 create index if not exists idx_play_sessions_user on public.play_sessions (user_id, created_at desc);
+
+
+-- Scheduled Admin Push Broadcasts (with @username personalization)
+create table if not exists public.scheduled_push_broadcasts (
+  id                  uuid primary key default gen_random_uuid(),
+  title               text not null,
+  body                text not null,
+  url                 text not null default '/',
+  audience            text not null default 'registered' check (audience in ('registered', 'all')),
+  include_paused      boolean not null default true,
+  respect_quiet_hours boolean not null default true,
+  fallback_name       text not null default 'friend',
+  scheduled_for       timestamptz not null,
+  status              text not null default 'scheduled' check (status in ('scheduled', 'sending', 'sent', 'cancelled', 'failed')),
+  sent_at             timestamptz,
+  result_summary      jsonb,
+  error_message       text,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now()
+);
+create index if not exists scheduled_push_broadcasts_due_idx
+  on public.scheduled_push_broadcasts (status, scheduled_for)
+  where status = 'scheduled';
+alter table public.scheduled_push_broadcasts enable row level security;

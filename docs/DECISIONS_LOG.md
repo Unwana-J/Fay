@@ -1499,3 +1499,36 @@
   4. **Hold-to-Confirm & Brand Stragglers (`components/ui/HoldToConfirmButton.tsx`, `app/play/page.tsx`, `app/play/SpeakerView.tsx`, `components/games/ShareTriviaModal.tsx`, `components/games/ArticulateGuideModal.tsx`, `app/play/room/[code]/components/RoomGuesserView.tsx`)**: Created a `clip-path` hold-to-confirm button (`1.4s linear` fill, `200ms ease-out` snap-back, pointer + keyboard accessible) to replace native `window.confirm()` on Pass-the-Phone `End Session` and `Quit Game`, renamed `Broadside Proof Card` → `Shareable Score Card`, and replaced raw emojis in UI controls/badges with Lucide icons (`Trophy`, `Map`, `Dice5`).
 - **"Building in Public" Content Takeaway**:
   > *"Never draw a mobile bottom-sheet grab handle that doesn't drag. Fixing dead affordances with one shared `useDragControls` sheet wrapper upgraded 12 modals at once—and made the PWA feel noticeably more native without adding a single decorative animation."*
+
+
+---
+
+## Admin Portal Editorial Sidebar Architecture & Console Polish
+
+- **Date / Phase**: 30 Dec 2026 — Phase 2, Operations & Admin UX Polish
+- **The Problem / Context**:
+  The `/admin` console had grown to 7 distinct views (`Overview`, `Feedback`, `Safety Reports`, `Scholars`, `Notifications`, `Feature Controls`, `Answer Contests`) crammed into a single horizontal scrolling tab bar. Sections lacked logical grouping, forced horizontal scrolling on narrower viewports, mixed inconsistent page headers across tabs, and rendered the consumer-facing `FloatingFeedbackWidget` over admin controls.
+- **User Insight & Guiding Philosophy**:
+  An operations console with 7+ views belongs in a persistent, grouped vertical sidebar that matches Fey's warm archival sand `.surface-panel` navigation rather than a cramped horizontal tab strip—giving every section clear hierarchy, scannable live status badges, and a consistent editorial header.
+- **Architectural & Product Landing**:
+  1. **Grouped Editorial Admin Sidebar (`components/admin/AdminSidebar.tsx`)**: Created a persistent left sidebar (`w-64` on desktop, responsive slide-over drawer with Escape dismissal on mobile) grouping views into **Insights** (*Overview*), **Community** (*Scholars*, *Feedback*, *Safety Reports*, *Answer Contests*), and **Operations** (*Notifications*, *Feature Controls*), complete with semantic live badges (`--red` pending reports, `--gold` pending contests/hidden flags) and a footer utility dock (*Supabase Live / Memory Fallback* indicator, *PostHog Analytics*, *Return to Fey*, *Sign Out*).
+  2. **Unified Workspace Shell & View Polish (`app/admin/page.tsx`, `components/admin/AdminOverviewTab.tsx`, `components/admin/AdminNotificationsTab.tsx`, `components/ui/AppLayout.tsx`)**: Added a sticky section context bar showing active title, subtitle, last-synced timestamp, and refresh control; upgraded the passcode gate with `FeyLogo` and `.surface-hero` / `.btn-terra` styling; standardized `tabular-nums`, `--gold` star semantics, and crisp hover borders on clickable KPI cards; removed duplicate tab headers; and hid `FloatingFeedbackWidget` on `/admin`.
+- **"Building in Public" Content Takeaway**:
+  > *"Horizontal tab bars break down the moment an internal admin tool crosses five views. Moving `/admin` to a grouped vertical sidebar with live status badges and a single sticky context bar made the console feel like a real operations desk instead of a row of bolted-on tabs."*
+
+
+---
+
+## Scheduled Push Broadcasts & `@username` Personalization with Neutral Fallbacks
+
+- **Date / Phase**: 30 Dec 2026 — Phase 2, Admin Notifications & Retention Ops
+- **The Problem / Context**:
+  Admin broadcasts could only be sent immediately and used identical copy for every subscriber. Admins couldn't queue notifications in advance for specific times (like New Year's morning or weekend drops), nor address scholars by username without risking awkward blank or `"Scholar"` greetings for guests.
+- **User Insight & Guiding Philosophy**:
+  Let admins write naturally with `@username` (automatically falling back to a warm neutral word like `friend` when a recipient has no real username), preview both variants live before sending, and schedule broadcasts for any time of day using the existing 5-minute reminder scheduler.
+- **Architectural & Product Landing**:
+  1. **Shared Broadcast & Personalization Engine (`lib/admin-broadcasts.ts`)**: Added `personalizeBroadcastText` (`@username` token replacement, stripping leading `@`, treating empty/`Scholar`/`Guest`/`Anonymous`/`User` as missing and swapping in the configurable fallback defaulting to `"friend"`), unified `executeBroadcast` across immediate sends, single-device test pushes, and scheduled runs, and implemented atomic `scheduled` → `sending` claiming in `dispatchScheduledBroadcasts` so overlapping 5-minute `pg_cron` and 15-minute GitHub Actions pings can never double-send.
+  2. **Database & API Wiring (`supabase/migrations/20261230_scheduled_push_broadcasts.sql`, `supabase/schema.sql`, `app/api/admin/push/route.ts`, `lib/push-cron-runner.ts`)**: Added `scheduled_push_broadcasts` (service-role RLS, partial index on due scheduled rows) plus an in-memory fallback for local dev, exposed `schedule_broadcast`, `cancel_scheduled`, and `send_scheduled_now` actions on `/api/admin/push`, and hooked `dispatchScheduledBroadcasts` into `runPushReminderCron`.
+  3. **Composer & Queue UI (`components/admin/AdminNotificationsTab.tsx`)**: Added one-click `Insert @username` pills, editable neutral fallback selector (`friend`, `there`, `scholar`, or custom), dual live preview (*With username: Chidi* vs. *Fallback: friend*), `Send Now` vs. `Schedule for Later` date/time picker, and a **Scheduled Broadcast Queue** card with `Send Now` and `Cancel` actions.
+- **"Building in Public" Content Takeaway**:
+  > *"Personalizing a push with `@username` fails the moment a guest gets 'Hey Scholar,' or 'Hey ,'. Resolving usernames server-side with a customizable neutral fallback ('friend') and showing a side-by-side live preview makes every broadcast feel handwritten—and hooking scheduled broadcasts into our existing 5-minute `pg_cron` loop with atomic status claiming prevents double-sends for free."*

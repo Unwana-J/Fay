@@ -191,7 +191,7 @@ export default function AdminOverviewTab({
             <Clock size={14} style={{ color: "var(--olive)" }} />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-mono text-3xl font-bold" style={{ color: "var(--olive)" }}>
+            <span className="font-mono text-3xl font-bold tabular-nums" style={{ color: "var(--olive)" }}>
               {fmtHours(engagement?.totals.playerHours ?? 0)}
               <span className="text-sm font-normal ml-1" style={{ color: "var(--text-mute)" }}>
                 hrs
@@ -199,7 +199,7 @@ export default function AdminOverviewTab({
             </span>
             {hoursDelta !== null && (
               <span
-                className="inline-flex items-center gap-0.5 text-[11px] font-mono font-bold px-1.5 py-0.5 rounded"
+                className="inline-flex items-center gap-0.5 text-[11px] font-mono font-bold tabular-nums px-1.5 py-0.5 rounded"
                 style={{
                   background:
                     hoursDelta >= 0 ? "rgba(68, 78, 44, 0.15)" : "rgba(181, 58, 58, 0.15)",
@@ -211,16 +211,17 @@ export default function AdminOverviewTab({
               </span>
             )}
           </div>
-          <div className="text-xs mt-1" style={{ color: "var(--text-dim)" }}>
+          <div className="text-xs mt-1.5 tabular-nums" style={{ color: "var(--text-dim)" }}>
             {fmtHours(engagement?.totals.gameHours ?? 0)} clock hrs ·{" "}
             {(engagement?.totals.totalSessions ?? 0).toLocaleString()} rounds
           </div>
         </div>
 
         {/* 2. Scholars (Consistent Total / Active / Suspended) */}
-        <div
+        <button
+          type="button"
           onClick={() => onOpenTab("users")}
-          className="surface border rounded-2xl p-5 cursor-pointer hover:brightness-105 transition-all"
+          className="surface border rounded-2xl p-5 text-left cursor-pointer hover:border-[var(--olive)] hover:shadow-sm transition-all"
           style={{ borderColor: "var(--border-dim)" }}
         >
           <div
@@ -231,23 +232,24 @@ export default function AdminOverviewTab({
             <Users size={14} style={{ color: "var(--olive)" }} />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-mono text-3xl font-bold" style={{ color: "var(--olive)" }}>
-              {totalScholars}
+            <span className="font-mono text-3xl font-bold tabular-nums" style={{ color: "var(--olive)" }}>
+              {totalScholars.toLocaleString()}
             </span>
-            <span className="text-xs font-mono" style={{ color: "var(--text-mute)" }}>
-              total ({activeScholars} active)
+            <span className="text-xs font-mono tabular-nums" style={{ color: "var(--text-mute)" }}>
+              ({activeScholars} active)
             </span>
           </div>
-          <div className="text-xs mt-1" style={{ color: "var(--text-dim)" }}>
+          <div className="text-xs mt-1.5 tabular-nums" style={{ color: "var(--text-dim)" }}>
             {registeredScholars} registered · {totalScholars - registeredScholars} guest
             {suspendedScholars > 0 ? ` · ${suspendedScholars} suspended` : ""}
           </div>
-        </div>
+        </button>
 
         {/* 3. Satisfaction */}
-        <div
+        <button
+          type="button"
           onClick={() => onOpenTab("feedback")}
-          className="surface border rounded-2xl p-5 cursor-pointer hover:brightness-105 transition-all"
+          className="surface border rounded-2xl p-5 text-left cursor-pointer hover:border-[var(--olive)] hover:shadow-sm transition-all"
           style={{ borderColor: "var(--border-dim)" }}
         >
           <div
@@ -255,12 +257,12 @@ export default function AdminOverviewTab({
             style={{ color: "var(--text-mute)" }}
           >
             <span>Satisfaction</span>
-            <Star size={14} style={{ color: "var(--olive)" }} />
+            <Star size={14} style={{ color: "var(--gold)" }} />
           </div>
           <div className="flex items-baseline gap-2">
             {totalRatings > 0 ? (
               <>
-                <span className="font-mono text-3xl font-bold" style={{ color: "var(--olive)" }}>
+                <span className="font-mono text-3xl font-bold tabular-nums" style={{ color: "var(--olive)" }}>
                   {overviewData?.csat?.average ?? "0.0"}
                   <span className="text-sm font-normal" style={{ color: "var(--text-mute)" }}>
                     {" "}
@@ -268,19 +270,19 @@ export default function AdminOverviewTab({
                   </span>
                 </span>
                 <span
-                  className="text-[10px] font-mono px-1.5 py-0.5 rounded"
+                  className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded"
                   style={{ background: "var(--bg-input)", color: "var(--text-mute)" }}
                 >
                   n = {totalRatings}
                 </span>
               </>
             ) : (
-              <span className="text-2xl font-sans" style={{ color: "var(--text-mute)" }}>
+              <span className="text-2xl font-serif" style={{ color: "var(--text-mute)" }}>
                 No ratings yet
               </span>
             )}
           </div>
-          <div className="text-xs mt-1" style={{ color: "var(--text-dim)" }}>
+          <div className="text-xs mt-1.5 tabular-nums" style={{ color: "var(--text-dim)" }}>
             {totalRatings > 0 ? (
               <>
                 {overviewData?.csat?.csatPercent ?? 0}% Happy (4–5★)
@@ -290,12 +292,13 @@ export default function AdminOverviewTab({
               "Awaiting scholar ratings"
             )}
           </div>
-        </div>
+        </button>
 
         {/* 4. Open Safety Reports */}
-        <div
+        <button
+          type="button"
           onClick={() => onOpenTab("safety")}
-          className="surface border rounded-2xl p-5 cursor-pointer hover:brightness-105 transition-all"
+          className="surface border rounded-2xl p-5 text-left cursor-pointer hover:border-[var(--olive)] hover:shadow-sm transition-all"
           style={{
             borderColor: pendingIncidents > 0 ? "var(--red)" : "var(--border-dim)",
           }}
@@ -311,17 +314,17 @@ export default function AdminOverviewTab({
             />
           </div>
           <div
-            className="font-mono text-3xl font-bold"
+            className="font-mono text-3xl font-bold tabular-nums"
             style={{ color: pendingIncidents > 0 ? "var(--red)" : "var(--olive)" }}
           >
             {pendingIncidents}
           </div>
-          <div className="text-xs mt-1" style={{ color: "var(--text-dim)" }}>
+          <div className="text-xs mt-1.5 tabular-nums" style={{ color: "var(--text-dim)" }}>
             {pendingIncidents > 0
               ? `${pendingIncidents} awaiting review · ${investigatingIncidents} investigating`
               : `All clear · ${resolvedIncidents} resolved`}
           </div>
-        </div>
+        </button>
       </div>
 
       {/* ── Social, Retention & System Health ── */}

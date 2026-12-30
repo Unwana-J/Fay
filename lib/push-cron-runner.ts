@@ -9,6 +9,7 @@ import {
 import { ensureWebPushConfigured, sendPushToRow, type DeliveryOutcome } from "@/lib/push-sender";
 import { dispatchScheduledLeagueDrops } from "@/lib/league-reminders";
 import { dispatchScheduledFriendStreakReminders } from "@/lib/friend-streak-reminders";
+import { dispatchScheduledBroadcasts } from "@/lib/admin-broadcasts";
 
 const TABLE = "push_subscriptions";
 const PAGE_SIZE = 1000;
@@ -83,9 +84,10 @@ export async function runPushReminderCron(dryRun: boolean) {
   }
 
   if (dryRun) {
-    const [leagues, friendStreaks] = await Promise.all([
+    const [leagues, friendStreaks, scheduledBroadcasts] = await Promise.all([
       dispatchScheduledLeagueDrops(rows, now, true),
       dispatchScheduledFriendStreakReminders(rows, now, true),
+      dispatchScheduledBroadcasts(now, true),
     ]);
     return {
       serverNowUtc: now.toISOString(),
@@ -105,6 +107,7 @@ export async function runPushReminderCron(dryRun: boolean) {
       })),
       leagues,
       friendStreaks,
+      scheduledBroadcasts,
     };
   }
 
@@ -126,9 +129,10 @@ export async function runPushReminderCron(dryRun: boolean) {
     });
   }
 
-  const [leagues, friendStreaks] = await Promise.all([
+  const [leagues, friendStreaks, scheduledBroadcasts] = await Promise.all([
     dispatchScheduledLeagueDrops(rows, now, false),
     dispatchScheduledFriendStreakReminders(rows, now, false),
+    dispatchScheduledBroadcasts(now, false),
   ]);
 
   return {
@@ -142,5 +146,6 @@ export async function runPushReminderCron(dryRun: boolean) {
     ...tally,
     leagues,
     friendStreaks,
+    scheduledBroadcasts,
   };
 }

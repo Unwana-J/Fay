@@ -113,7 +113,7 @@ export default function AppLayout({
             <main className="min-h-dvh flex flex-col w-full max-w-full overflow-x-clip">
               {children}
             </main>
-            {!isPublicLanding && <FloatingFeedbackWidget />}
+            {!isPublicLanding && !pathname?.startsWith("/admin") && <FloatingFeedbackWidget />}
             <CelestialAscensionOverlay />
           </AuthGate>
         </MotionConfig>

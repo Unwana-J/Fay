@@ -1,13 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthorized } from "@/lib/admin-auth";
 import { supabase } from "@/lib/supabase";
-import {
-  diagnoseReminder,
-  localParts,
-  QUIET_END_MIN,
-  QUIET_START_MIN,
-  type PushSubscriptionRow,
-} from "@/lib/reminder-rules";
+import { diagnoseReminder } from "@/lib/reminder-rules";
 import {
   ensureWebPushConfigured,
   sendPushToRow,
@@ -15,73 +9,66 @@ import {
   type PushTargetRow,
 } from "@/lib/push-sender";
 import { runPushReminderCron } from "@/lib/push-cron-runner";
+import {
+  cancelScheduledBroadcast,
+  createScheduledBroadcast,
+  executeBroadcast,
+  fetchAllSubscriptions,
+  fetchRegisteredAndUsernames,
+  listScheduledBroadcasts,
+  lookupUsernameByUserId,
+  personalizeBroadcastText,
+  sanitizeFallbackName,
+  sendScheduledBroadcastNow,
+} from "@/lib/admin-broadcasts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const SUB_TABLE = "push_subscriptions";
-const PAGE_SIZE = 1000;
-const SEND_CONCURRENCY = 25;
 
-type RawSubRow = PushSubscriptionRow & {
-  enabled?: boolean | null;
-  created_at?: string | null;
-};
+function validateBroadcastFields(body: Record<string, unknown> | null) {
+  const title = typeof body?.title === "string" ? body.title.trim() : "";
+  const message = typeof body?.body === "string" ? body.body.trim() : "";
+  const rawUrl = typeof body?.url === "string" ? body.url.trim() : "/";
+  const url = rawUrl.startsWith("/") ? rawUrl : "/";
+  const audience = body?.audience === "all" ? ("all" as const) : ("registered" as const);
+  const includePaused = Boolean(body?.includePaused);
+  const respectQuietHours = body?.respectQuietHours !== false;
+  const fallbackName = sanitizeFallbackName(
+    typeof body?.fallbackName === "string" ? body.fallbackName : undefined
+  );
 
-async function fetchAllSubscriptions(): Promise<RawSubRow[]> {
-  if (!supabase) return [];
-  const rows: RawSubRow[] = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from(SUB_TABLE)
-      .select("*")
-      .order("created_at", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
-    if (error) throw new Error(error.message);
-    rows.push(...((data ?? []) as RawSubRow[]));
-    if (!data || data.length < PAGE_SIZE) break;
+  if (!title || title.length > 90) {
+    return { error: "Title is required (max 90 characters)." as const };
   }
-  return rows;
-}
-
-async function fetchRegisteredUserIds(): Promise<Set<string>> {
-  const ids = new Set<string>();
-  if (!supabase) return ids;
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from("user_profiles")
-      .select("id, email, is_banned, is_deactivated")
-      .range(from, from + PAGE_SIZE - 1);
-    if (error || !data) break;
-    for (const row of data as Array<{
-      id?: string | null;
-      email?: string | null;
-      is_banned?: boolean | null;
-      is_deactivated?: boolean | null;
-    }>) {
-      if (row.id && row.email && row.email.trim().length > 0 && !row.is_banned && !row.is_deactivated) {
-        ids.add(row.id.trim());
-      }
-    }
-    if (data.length < PAGE_SIZE) break;
+  if (!message || message.length > 240) {
+    return { error: "Message body is required (max 240 characters)." as const };
   }
-  return ids;
+
+  return {
+    title,
+    message,
+    url,
+    audience,
+    includePaused,
+    respectQuietHours,
+    fallbackName,
+  };
 }
 
 export async function GET(req: NextRequest) {
   if (!isAdminAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
-  if (!supabase) {
-    return NextResponse.json({ error: "Supabase not configured." }, { status: 500 });
-  }
 
   try {
     const now = new Date();
-    const [subs, registeredIds] = await Promise.all([
+    const [subs, { registeredIds }, scheduledBroadcasts] = await Promise.all([
       fetchAllSubscriptions(),
-      fetchRegisteredUserIds(),
+      fetchRegisteredAndUsernames(),
+      listScheduledBroadcasts(),
     ]);
 
     let activeDevices = 0;
@@ -140,6 +127,7 @@ export async function GET(req: NextRequest) {
         success: true,
         data: {
           serverNowUtc: now.toISOString(),
+          supabaseConnected: Boolean(supabase),
           vapidConfigured: ensureWebPushConfigured(),
           cronSecretConfigured: Boolean(process.env.CRON_SECRET),
           fleet: {
@@ -157,6 +145,7 @@ export async function GET(req: NextRequest) {
             lastAnySentIso: lastAnySentMs > 0 ? new Date(lastAnySentMs).toISOString() : null,
           },
           diagnostics,
+          scheduledBroadcasts,
         },
       },
       { headers: { "Cache-Control": "no-store" } }
@@ -170,14 +159,69 @@ export async function POST(req: NextRequest) {
   if (!isAdminAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
-  if (!supabase) {
-    return NextResponse.json({ error: "Supabase not configured." }, { status: 500 });
-  }
 
-  const body = await req.json().catch(() => null);
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const action = typeof body?.action === "string" ? body.action : "";
 
   try {
+    if (action === "schedule_broadcast") {
+      const parsed = validateBroadcastFields(body);
+      if ("error" in parsed) {
+        return NextResponse.json({ error: parsed.error }, { status: 400 });
+      }
+      const rawScheduledFor = typeof body?.scheduledFor === "string" ? body.scheduledFor.trim() : "";
+      const scheduledDate = new Date(rawScheduledFor);
+      if (!rawScheduledFor || !Number.isFinite(scheduledDate.getTime())) {
+        return NextResponse.json({ error: "Choose a valid date and time to schedule." }, { status: 400 });
+      }
+      if (scheduledDate.getTime() < Date.now() - 60_000) {
+        return NextResponse.json(
+          { error: "Scheduled time must be in the future." },
+          { status: 400 }
+        );
+      }
+
+      const item = await createScheduledBroadcast({
+        title: parsed.title,
+        body: parsed.message,
+        url: parsed.url,
+        audience: parsed.audience,
+        includePaused: parsed.includePaused,
+        respectQuietHours: parsed.respectQuietHours,
+        fallbackName: parsed.fallbackName,
+        scheduledFor: scheduledDate.toISOString(),
+      });
+      return NextResponse.json({ success: true, item });
+    }
+
+    if (action === "cancel_scheduled") {
+      const id = typeof body?.id === "string" ? body.id.trim() : "";
+      if (!id) {
+        return NextResponse.json({ error: "Missing scheduled broadcast ID." }, { status: 400 });
+      }
+      const cancelled = await cancelScheduledBroadcast(id);
+      if (!cancelled) {
+        return NextResponse.json(
+          { error: "Scheduled broadcast not found or already sent/cancelled." },
+          { status: 404 }
+        );
+      }
+      return NextResponse.json({ success: true, id });
+    }
+
+    if (action === "send_scheduled_now") {
+      const id = typeof body?.id === "string" ? body.id.trim() : "";
+      if (!id) {
+        return NextResponse.json({ error: "Missing scheduled broadcast ID." }, { status: 400 });
+      }
+      const summary = await sendScheduledBroadcastNow(id);
+      return NextResponse.json({ success: true, ...summary });
+    }
+
+    if (!supabase) {
+      return NextResponse.json({ error: "Supabase not configured." }, { status: 500 });
+    }
+
     if (action === "trigger_cron") {
       const dryRun = Boolean(body?.dryRun);
       const result = await runPushReminderCron(dryRun);
@@ -199,40 +243,19 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "broadcast") {
-      if (!ensureWebPushConfigured()) {
-        return NextResponse.json({ error: "VAPID keys are not configured." }, { status: 500 });
+      const parsed = validateBroadcastFields(body);
+      if ("error" in parsed) {
+        return NextResponse.json({ error: parsed.error }, { status: 400 });
       }
 
-      const title = typeof body?.title === "string" ? body.title.trim() : "";
-      const message = typeof body?.body === "string" ? body.body.trim() : "";
-      const rawUrl = typeof body?.url === "string" ? body.url.trim() : "/";
-      const url = rawUrl.startsWith("/") ? rawUrl : "/";
-      const audience = body?.audience === "all" ? "all" : "registered";
-      const includePaused = Boolean(body?.includePaused);
-      const respectQuietHours = body?.respectQuietHours !== false;
       const dryRun = Boolean(body?.dryRun);
       const testEndpoint = typeof body?.testEndpoint === "string" ? body.testEndpoint.trim() : "";
 
-      if (!title || title.length > 90) {
-        return NextResponse.json({ error: "Title is required (max 90 characters)." }, { status: 400 });
-      }
-      if (!message || message.length > 240) {
-        return NextResponse.json({ error: "Message body is required (max 240 characters)." }, { status: 400 });
-      }
-
-      const now = new Date();
-      const todayKey = now.toISOString().slice(0, 10);
-      const payload: PushPayload = {
-        title,
-        body: message,
-        url,
-        tag: `fey-broadcast-${todayKey}`,
-        template: "admin_broadcast",
-        renotify: true,
-      };
-
-      // Single-device test send (lets the admin preview on their own phone before broadcasting)
       if (testEndpoint) {
+        if (!ensureWebPushConfigured()) {
+          return NextResponse.json({ error: "VAPID keys are not configured." }, { status: 500 });
+        }
+
         const { data: testRow, error: testErr } = await supabase
           .from(SUB_TABLE)
           .select("id, endpoint, p256dh, auth, user_id, timezone")
@@ -241,12 +264,27 @@ export async function POST(req: NextRequest) {
 
         if (testErr || !testRow) {
           return NextResponse.json(
-            { error: "Your current browser does not have an active push subscription yet. Enable reminders in /profile first." },
+            {
+              error:
+                "Your current browser does not have an active push subscription yet. Enable reminders in /profile first.",
+            },
             { status: 404 }
           );
         }
 
-        const outcome = await sendPushToRow(testRow as PushTargetRow, payload, {
+        const row = testRow as PushTargetRow & { user_id?: string | null };
+        const username = await lookupUsernameByUserId(row.user_id);
+        const todayKey = new Date().toISOString().slice(0, 10);
+        const payload: PushPayload = {
+          title: personalizeBroadcastText(parsed.title, username, parsed.fallbackName),
+          body: personalizeBroadcastText(parsed.message, username, parsed.fallbackName),
+          url: parsed.url,
+          tag: `fey-broadcast-${todayKey}`,
+          template: "admin_broadcast",
+          renotify: true,
+        };
+
+        const outcome = await sendPushToRow(row, payload, {
           ttlSeconds: 3600,
           urgency: "high",
         });
@@ -257,67 +295,26 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const [subs, registeredIds] = await Promise.all([
-        fetchAllSubscriptions(),
-        audience === "registered" ? fetchRegisteredUserIds() : Promise.resolve(new Set<string>()),
-      ]);
-
-      const audienceMatched = subs.filter((row) => {
-        if (row.enabled === false) return false;
-        if (!includePaused && row.paused_at) return false;
-        if (audience === "registered") {
-          const uid = (row.user_id || "").trim();
-          return Boolean(uid && registeredIds.has(uid));
-        }
-        return true;
-      });
-
-      const eligible = audienceMatched.filter((row) => {
-        if (!respectQuietHours) return true;
-        const local = localParts(now, row.timezone || "Africa/Lagos");
-        return local.minutes >= QUIET_END_MIN && local.minutes < QUIET_START_MIN;
-      });
-      const quietSkipped = audienceMatched.length - eligible.length;
-
-      const uniqueUsers = new Set(
-        eligible.map((r) => (r.user_id || "").trim() || r.id)
-      ).size;
-
-      if (dryRun) {
-        return NextResponse.json({
-          success: true,
-          dryRun: true,
-          audience,
-          includePaused,
-          respectQuietHours,
-          targeted: eligible.length,
-          uniqueUsers,
-          quietSkipped,
-        });
-      }
-
-      const tally = { sent: 0, expired: 0, failed: 0 };
-      for (let i = 0; i < eligible.length; i += SEND_CONCURRENCY) {
-        const batch = eligible.slice(i, i + SEND_CONCURRENCY);
-        const results = await Promise.all(
-          batch.map((row) =>
-            sendPushToRow(row, payload, {
-              ttlSeconds: 24 * 3600,
-              urgency: "normal",
-            })
-          )
-        );
-        for (const outcome of results) tally[outcome] += 1;
-      }
+      const summary = await executeBroadcast(
+        {
+          title: parsed.title,
+          body: parsed.message,
+          url: parsed.url,
+          audience: parsed.audience,
+          includePaused: parsed.includePaused,
+          respectQuietHours: parsed.respectQuietHours,
+          fallbackName: parsed.fallbackName,
+        },
+        { dryRun }
+      );
 
       return NextResponse.json({
         success: true,
-        dryRun: false,
-        audience,
-        targeted: eligible.length,
-        uniqueUsers,
-        quietSkipped,
-        ...tally,
+        dryRun,
+        includePaused: parsed.includePaused,
+        respectQuietHours: parsed.respectQuietHours,
+        fallbackName: parsed.fallbackName,
+        ...summary,
       });
     }
 
