@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
     auth: sub.keys.auth,
     user_id: typeof body.userId === "string" ? body.userId.slice(0, 128) : null,
     timezone: isValidTimezone(body.timezone) ? body.timezone : "Africa/Lagos",
-    reminder_minutes: clampInt(body.reminderMinutes, 0, 24 * 60 - 1, 20 * 60),
+    reminder_minutes: clampInt(body.reminderMinutes, 8 * 60, 21 * 60 + 30, 20 * 60),
     streak: clampInt(body.streak, 0, 100000, 0),
     categories: sanitizeCategories(body.categories) ?? [],
     consecutive_ignored: 0,
@@ -90,15 +90,26 @@ export async function PATCH(req: NextRequest) {
   if (rateLimited(req)) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
 
   const body = await req.json().catch(() => null);
-  if (!isValidEndpoint(body?.endpoint)) return NextResponse.json({ error: "Invalid endpoint." }, { status: 400 });
+  const hasEndpoint = isValidEndpoint(body?.endpoint);
+  const userId =
+    typeof body?.userId === "string" &&
+    body.userId.trim().length > 0 &&
+    body.userId.trim() !== "anonymous" &&
+    body.userId.trim() !== "local-scholar"
+      ? body.userId.trim().slice(0, 128)
+      : null;
+
+  if (!hasEndpoint && !userId) {
+    return NextResponse.json({ error: "Invalid endpoint or userId." }, { status: 400 });
+  }
   if (!supabase) return NextResponse.json({ stored: false });
 
   const update: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
   };
 
-  if (typeof body.userId === "string" && body.userId.trim().length > 0) {
-    update.user_id = body.userId.trim().slice(0, 128);
+  if (hasEndpoint && userId) {
+    update.user_id = userId;
   }
   if (typeof body.lastPracticedAt === "string") {
     update.last_practiced_at = body.lastPracticedAt;
@@ -124,7 +135,11 @@ export async function PATCH(req: NextRequest) {
   const categories = sanitizeCategories(body.categories);
   if (categories) update.categories = categories;
 
-  const { error } = await supabase.from(TABLE).update(update).eq("endpoint", body.endpoint);
+  const query = hasEndpoint
+    ? supabase.from(TABLE).update(update).eq("endpoint", body.endpoint)
+    : supabase.from(TABLE).update(update).eq("user_id", userId!).eq("enabled", true);
+
+  const { error } = await query;
   return NextResponse.json({ stored: !error });
 }
 

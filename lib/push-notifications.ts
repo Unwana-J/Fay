@@ -180,22 +180,24 @@ export async function subscribeToReminders(opts: {
  * Tell the server the user practised, so tonight's reminder / streak-at-risk nudge is skipped.
  * Fire-and-forget; no-op if the user never subscribed.
  */
-export function syncPracticeActivity(streak: number, categories?: string[]) {
+export function syncPracticeActivity(streak: number, categories?: string[], userId?: string | null) {
   if (typeof window === "undefined") return;
   let endpoint: string | null = null;
   try {
     endpoint = localStorage.getItem(SUBSCRIPTION_ENDPOINT_KEY);
   } catch {
-    return;
+    endpoint = null;
   }
-  if (!endpoint) return;
+  const cleanUserId = typeof userId === "string" && userId.trim().length > 0 ? userId.trim() : null;
+  if (!endpoint && !cleanUserId) return;
 
   fetch("/api/push/subscribe", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     keepalive: true,
     body: JSON.stringify({
-      endpoint,
+      ...(endpoint ? { endpoint } : {}),
+      ...(cleanUserId ? { userId: cleanUserId } : {}),
       streak,
       categories,
       lastPracticedAt: new Date().toISOString(),
@@ -217,7 +219,7 @@ export function syncFriendStreakCheckin(userId: string | null | undefined, today
   if (!cleanId) return;
 
   if (typeof streak === "number") {
-    syncPracticeActivity(streak);
+    syncPracticeActivity(streak, undefined, cleanId);
   }
 
   const stamp = `${cleanId}:${today}`;

@@ -25,10 +25,12 @@ import {
   Eye,
   EyeOff,
   Flag,
+  Bell,
 } from "lucide-react";
 import AnswerContestsAdminPanel from "@/components/trivia/AnswerContestsAdminPanel";
 import AdminOverviewTab, { type OverviewApiPayload } from "@/components/admin/AdminOverviewTab";
 import AdminScholarsTab from "@/components/admin/AdminScholarsTab";
+import AdminNotificationsTab from "@/components/admin/AdminNotificationsTab";
 import BanScholarDialog from "@/components/admin/BanScholarDialog";
 import FeatureControlsPanel from "@/components/admin/FeatureControlsPanel";
 import { useAppStore } from "@/store/useAppStore";
@@ -37,7 +39,7 @@ import { FEATURE_DEFINITIONS, type FeatureFlags } from "@/lib/feature-flags";
 import type { FeedbackItem, IncidentReportItem, AdminUserItem } from "@/lib/admin-data";
 import type { AdminRange } from "@/lib/admin-engagement";
 
-type AdminTab = "overview" | "feedback" | "safety" | "users" | "features" | "contests";
+type AdminTab = "overview" | "feedback" | "safety" | "users" | "notifications" | "features" | "contests";
 
 export default function AdminPage() {
   const currentProfile = useAppStore((s) => s.profile);
@@ -560,6 +562,19 @@ export default function AdminPage() {
           </button>
 
           <button
+            onClick={() => setActiveTab("notifications")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-medium transition-colors cursor-pointer ${
+              activeTab === "notifications"
+                ? "bg-[var(--bg-card)] shadow-sm font-bold border"
+                : "text-[var(--text-dim)] hover:bg-[var(--bg-input)]"
+            }`}
+            style={activeTab === "notifications" ? { borderColor: "var(--border-dim)", color: "var(--olive)" } : {}}
+          >
+            <Bell size={15} />
+            <span>Notifications</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab("features")}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-mono font-medium transition-colors cursor-pointer ${
               activeTab === "features"
@@ -996,6 +1011,9 @@ export default function AdminPage() {
             }}
           />
         )}
+
+        {/* ── TAB: NOTIFICATIONS & BROADCAST ── */}
+        {activeTab === "notifications" && <AdminNotificationsTab />}
 
         {/* ── TAB 5: FEATURE CONTROLS ── */}
         {activeTab === "features" && (

@@ -14,9 +14,22 @@ import { TOPIC_BANK, type Topic } from "@/lib/topics";
 export const QUIET_START_MIN = 22 * 60;
 export const QUIET_END_MIN = 8 * 60;
 export const RISK_WINDOW_START_MIN = 21 * 60;
-export const DAILY_WINDOW_MIN = 60; // tolerate scheduler delays
 export const MIN_GAP_MS = 90 * 60 * 1000;
 export const MAX_IGNORED_BEFORE_PAUSE = 5;
+
+export type ReminderSkipReason =
+  | "paused"
+  | "holdout"
+  | "quiet_hours"
+  | "practiced_today"
+  | "min_gap"
+  | "already_sent_today"
+  | "before_reminder_time";
+
+export interface ReminderDiagnosis {
+  plan: ReminderPlan | null;
+  reason: ReminderSkipReason | `planned_${ReminderKind}`;
+}
 
 export interface PushSubscriptionRow {
   id: string;
@@ -203,16 +216,22 @@ export function isInReminderHoldout(endpoint: string): boolean {
 
 // ─── Planner ───────────────────────────────────────────────────────────────
 
-export function planReminder(row: PushSubscriptionRow, now: Date): ReminderPlan | null {
-  if (row.paused_at) return null;
-  if (isInReminderHoldout(row.endpoint)) return null;
+export function diagnoseReminder(row: PushSubscriptionRow, now: Date): ReminderDiagnosis {
+  if (row.paused_at) return { plan: null, reason: "paused" };
+  if (isInReminderHoldout(row.endpoint)) return { plan: null, reason: "holdout" };
 
   const tz = row.timezone || "Africa/Lagos";
   const local = localParts(now, tz);
 
-  if (local.minutes < QUIET_END_MIN || local.minutes >= QUIET_START_MIN) return null;
-  if (sameLocalDay(row.last_practiced_at, local.date, tz)) return null;
-  if (row.last_sent_at && now.getTime() - new Date(row.last_sent_at).getTime() < MIN_GAP_MS) return null;
+  if (local.minutes < QUIET_END_MIN || local.minutes >= QUIET_START_MIN) {
+    return { plan: null, reason: "quiet_hours" };
+  }
+  if (sameLocalDay(row.last_practiced_at, local.date, tz)) {
+    return { plan: null, reason: "practiced_today" };
+  }
+  if (row.last_sent_at && now.getTime() - new Date(row.last_sent_at).getTime() < MIN_GAP_MS) {
+    return { plan: null, reason: "min_gap" };
+  }
 
   const dailySentToday = sameLocalDay(row.last_daily_sent_at, local.date, tz);
   const riskSentToday = sameLocalDay(row.last_risk_sent_at, local.date, tz);
@@ -227,26 +246,47 @@ export function planReminder(row: PushSubscriptionRow, now: Date): ReminderPlan 
   if (streakAlive && !riskSentToday && local.minutes >= RISK_WINDOW_START_MIN) {
     const t = chooseTemplate(RISK_TEMPLATES, ctx, row.last_template, seed);
     const minutesToMidnight = 24 * 60 - local.minutes;
-    return {
+    const plan: ReminderPlan = {
       kind: "streak_risk",
       payload: render(t, ctx, "streak_risk"),
       ttlSeconds: Math.max(600, minutesToMidnight * 60),
       urgency: "high",
     };
+    return { plan, reason: "planned_streak_risk" };
   }
 
-  // 2. Daily reminder at the user's habit time
-  const inDailyWindow =
-    local.minutes >= row.reminder_minutes && local.minutes < row.reminder_minutes + DAILY_WINDOW_MIN;
-  if (!dailySentToday && !riskSentToday && inDailyWindow) {
+  if (dailySentToday || riskSentToday) {
+    return { plan: null, reason: "already_sent_today" };
+  }
+
+  // 2. Daily reminder — eligible anytime from the user's habit time until quiet hours (22:00).
+  // No narrow upper window so throttled schedulers or a daily fallback cron never drop today's reminder.
+  const effectiveReminderMin = Math.min(QUIET_START_MIN - 30, Math.max(QUIET_END_MIN, row.reminder_minutes));
+  if (local.minutes >= effectiveReminderMin) {
     if (row.consecutive_ignored >= MAX_IGNORED_BEFORE_PAUSE) {
-      return { kind: "farewell", payload: render(FAREWELL, ctx, "farewell"), ttlSeconds: 6 * 3600, urgency: "normal" };
+      const plan: ReminderPlan = {
+        kind: "farewell",
+        payload: render(FAREWELL, ctx, "farewell"),
+        ttlSeconds: 6 * 3600,
+        urgency: "normal",
+      };
+      return { plan, reason: "planned_farewell" };
     }
     const t = chooseTemplate(DAILY_TEMPLATES, ctx, row.last_template, seed);
-    return { kind: "daily", payload: render(t, ctx, "daily"), ttlSeconds: 4 * 3600, urgency: "normal" };
+    const plan: ReminderPlan = {
+      kind: "daily",
+      payload: render(t, ctx, "daily"),
+      ttlSeconds: 4 * 3600,
+      urgency: "normal",
+    };
+    return { plan, reason: "planned_daily" };
   }
 
-  return null;
+  return { plan: null, reason: "before_reminder_time" };
+}
+
+export function planReminder(row: PushSubscriptionRow, now: Date): ReminderPlan | null {
+  return diagnoseReminder(row, now).plan;
 }
 
 /** Column updates to apply after a successful send. */
