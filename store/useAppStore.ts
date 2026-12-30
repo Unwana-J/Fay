@@ -9,7 +9,7 @@ import { todayStr, daysBetween, uid, formatDateToIso, getYesterdayStr } from "@/
 import { analytics } from "@/lib/analytics";
 import { renameLocalChallengeParticipant } from "@/lib/trivia-challenge";
 import { triggerCelestialAscension } from "@/lib/celestial-events";
-import { syncFriendStreakCheckin } from "@/lib/push-notifications";
+import { syncFriendStreakCheckin, linkPushSubscriptionToUser } from "@/lib/push-notifications";
 import { setOnboardedCookie } from "@/lib/onboarding-cookie";
 import { setSoundEnabled } from "@/lib/sound";
 import { isAnswerAccepted } from "@/lib/trivia-answer-overrides";
@@ -731,6 +731,7 @@ export const useAppStore = create<AppState>()(
           if (typeof window !== "undefined") {
             localStorage.setItem("fey_player_name", chosenUsername);
             localStorage.setItem("fey_device_player_id", res.user!.id);
+            linkPushSubscriptionToUser(res.user!.id);
 
             // Migrate pre-auth scores from local deviceId to the cloud account ID
             if (prevDeviceId && prevDeviceId !== res.user.id && chosenUsername) {
@@ -857,6 +858,7 @@ export const useAppStore = create<AppState>()(
             }
           }
           setOnboardedCookie(true);
+          linkPushSubscriptionToUser(res.user.id);
 
           // Immediately push the merged state back to Supabase so all other devices see it
           syncStateToCloud(res.user.id, {

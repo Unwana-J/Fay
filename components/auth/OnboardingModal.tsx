@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Sparkles,
@@ -24,6 +24,10 @@ import {
   RotateCcw,
   X,
   Target,
+  BellRing,
+  Share,
+  SquarePlus,
+  Clock,
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { CATEGORIES } from "@/lib/topics";
@@ -32,6 +36,37 @@ import UserAvatar from "@/components/ui/UserAvatar";
 import { FeyLogo } from "@/components/ui/FeyLogo";
 import CategoryIcon from "@/components/ui/CategoryIcon";
 import { useRouter, usePathname } from "next/navigation";
+import { analytics } from "@/lib/analytics";
+import {
+  formatReminderTime,
+  getPushEnvironment,
+  getStoredPushEndpoint,
+  setPromptState,
+  subscribeToReminders,
+  suggestedReminderMinutes,
+  type PushEnvironment,
+} from "@/lib/push-notifications";
+
+const REMINDER_TIME_SLOTS: number[] = [];
+for (let m = 8 * 60; m <= 21 * 60 + 30; m += 30) REMINDER_TIME_SLOTS.push(m);
+
+function getDefaultReminderSlot(): number {
+  const raw = suggestedReminderMinutes();
+  return Math.min(21 * 60 + 30, Math.max(8 * 60, Math.round(raw / 30) * 30));
+}
+
+function shouldOfferOnboardingNotifications(): { offer: boolean; env: PushEnvironment } {
+  const env = getPushEnvironment();
+  if (env === "unsupported") return { offer: false, env };
+  if (env === "ios-needs-install") return { offer: true, env };
+  if (typeof Notification !== "undefined") {
+    if (Notification.permission === "denied") return { offer: false, env };
+    if (Notification.permission === "granted" && getStoredPushEndpoint()) {
+      return { offer: false, env };
+    }
+  }
+  return { offer: true, env };
+}
 
 /* ─── Archetype Quiz Configuration ────────────────────────────────────── */
 
@@ -212,21 +247,46 @@ export default function OnboardingModal({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { createAccount, loginWithCloud, pendingTopic } = useAppStore();
+  const { profile, createAccount, loginWithCloud, pendingTopic } = useAppStore();
 
   const [mode, setMode] = useState<"create" | "signin">(initialMode);
-  const [signInType, setSignInType] = useState<"cloud" | "guest">("cloud");
-
-  useEffect(() => {
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
+  if (initialMode !== prevInitialMode) {
+    setPrevInitialMode(initialMode);
     setMode(initialMode);
-  }, [initialMode]);
+  }
+  const [signInType, setSignInType] = useState<"cloud" | "guest">("cloud");
 
   // Quiz & Reveal flow states
   const [quizStep, setQuizStep] = useState<1 | 2 | 3>(1);
-  const [phase, setPhase] = useState<"quiz" | "calibrating" | "reveal">("quiz");
+  const [phase, setPhase] = useState<"quiz" | "calibrating" | "reveal" | "notifications">("quiz");
   const [instinctAns, setInstinctAns] = useState<QuizInstinctOption["id"]>("systems");
   const [arenaAns, setArenaAns] = useState<QuizArenaOption["id"]>("clarity");
   const [clusterAns, setClusterAns] = useState<QuizClusterOption["id"]>("frontier_tech");
+
+  // Notification opt-in step state
+  const [canOfferNotifications, setCanOfferNotifications] = useState<boolean>(
+    () => shouldOfferOnboardingNotifications().offer
+  );
+  const [pushEnv, setPushEnv] = useState<PushEnvironment>(
+    () => shouldOfferOnboardingNotifications().env
+  );
+  const [reminderMinutes, setReminderMinutes] = useState<number>(() => getDefaultReminderSlot());
+  const [notifStatus, setNotifStatus] = useState<"idle" | "working" | "done" | "denied" | "dismissed">("idle");
+  const finalizeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasFinalizedRef = useRef(false);
+
+  useEffect(() => {
+    hasFinalizedRef.current = false;
+  }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (finalizeTimerRef.current) {
+        clearTimeout(finalizeTimerRef.current);
+      }
+    };
+  }, []);
 
   // Profile customization state
   const [username, setUsername] = useState("");
@@ -357,10 +417,12 @@ export default function OnboardingModal({
     }
   }
 
-  function handleComplete() {
-    if (!username.trim()) {
-      setError("Please enter your display name to claim your profile.");
-      return;
+  function finalizeAccount() {
+    if (hasFinalizedRef.current) return;
+    hasFinalizedRef.current = true;
+    if (finalizeTimerRef.current) {
+      clearTimeout(finalizeTimerRef.current);
+      finalizeTimerRef.current = null;
     }
 
     const finalBio = mission.startsWith("Custom")
@@ -379,7 +441,85 @@ export default function OnboardingModal({
     }
   }
 
-  const progressNumber = phase === "quiz" ? quizStep : 4;
+  function handleComplete() {
+    if (!username.trim()) {
+      setError("Please enter your display name to claim your profile.");
+      return;
+    }
+
+    const check = shouldOfferOnboardingNotifications();
+    if (check.offer) {
+      setPushEnv(check.env);
+      setCanOfferNotifications(true);
+      setNotifStatus("idle");
+      setPhase("notifications");
+      analytics.track("reminder_prompt_shown", {
+        variant: check.env,
+        streak: 0,
+        presentation: "onboarding",
+        context: "onboarding",
+      });
+      return;
+    }
+
+    finalizeAccount();
+  }
+
+  async function handleEnableOnboardingNotifications() {
+    setNotifStatus("working");
+    const result = await subscribeToReminders({
+      userId: profile.id,
+      reminderMinutes,
+      streak: 0,
+      categories: selectedCategories,
+      lastPracticedAt: null,
+    });
+
+    if (result.ok) {
+      setPromptState({ status: "accepted", at: Date.now(), reminderMinutes });
+      analytics.track("reminder_opt_in", {
+        stored: result.stored,
+        reminderMinutes,
+        streak: 0,
+        presentation: "onboarding",
+      });
+      setNotifStatus("done");
+      finalizeTimerRef.current = setTimeout(() => {
+        finalizeAccount();
+      }, 650);
+    } else if (result.reason === "denied") {
+      setPromptState({ status: "denied", at: Date.now() });
+      analytics.track("reminder_permission_denied", {
+        streak: 0,
+        presentation: "onboarding",
+      });
+      setNotifStatus("denied");
+    } else {
+      analytics.track("reminder_permission_dismissed", {
+        reason: result.reason,
+        streak: 0,
+        presentation: "onboarding",
+      });
+      setNotifStatus("dismissed");
+    }
+  }
+
+  function handleSkipOnboardingNotifications() {
+    if (notifStatus === "working") return;
+    if (pushEnv === "supported" && notifStatus !== "denied" && notifStatus !== "done") {
+      setPromptState({ status: "dismissed", at: Date.now() });
+      analytics.track("reminder_prompt_dismissed", {
+        variant: pushEnv,
+        streak: 0,
+        presentation: "onboarding",
+      });
+    }
+    finalizeAccount();
+  }
+
+  const totalSteps = canOfferNotifications ? 5 : 4;
+  const progressNumber =
+    phase === "quiz" ? quizStep : phase === "notifications" ? 5 : 4;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 surface-modal backdrop-blur-md">
@@ -394,13 +534,20 @@ export default function OnboardingModal({
         {mode === "create" ? (
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2">
-              {phase === "quiz" && quizStep > 1 ? (
+              {(phase === "quiz" && quizStep > 1) || phase === "notifications" ? (
                 <button
                   type="button"
-                  onClick={() => setQuizStep((prev) => (prev === 3 ? 2 : 1))}
-                  className="w-7 h-7 rounded-full border flex items-center justify-center transition-colors hover:bg-[var(--bg-input)] cursor-pointer"
+                  disabled={phase === "notifications" && notifStatus === "working"}
+                  onClick={() => {
+                    if (phase === "notifications") {
+                      setPhase("reveal");
+                    } else {
+                      setQuizStep((prev) => (prev === 3 ? 2 : 1));
+                    }
+                  }}
+                  className="w-7 h-7 rounded-full border flex items-center justify-center transition-colors hover:bg-[var(--bg-input)] disabled:opacity-40 cursor-pointer"
                   style={{ borderColor: "var(--border)", color: "var(--text)" }}
-                  title="Previous question"
+                  title="Previous step"
                 >
                   <ArrowLeft size={13} />
                 </button>
@@ -420,6 +567,8 @@ export default function OnboardingModal({
                   ? "Profile Calibration"
                   : phase === "calibrating"
                   ? "Synthesizing Archetype..."
+                  : phase === "notifications"
+                  ? "Stay Connected"
                   : "Archetype Unlocked"}
               </span>
             </div>
@@ -427,7 +576,7 @@ export default function OnboardingModal({
             <div className="flex items-center gap-2.5">
               {/* Step pills */}
               <div className="hidden xs:flex gap-1">
-                {[1, 2, 3, 4].map((s) => (
+                {Array.from({ length: totalSteps }, (_, idx) => idx + 1).map((s) => (
                   <div
                     key={s}
                     className="h-1.5 rounded-full transition-all duration-300"
@@ -435,7 +584,7 @@ export default function OnboardingModal({
                       width: s === progressNumber ? "20px" : "7px",
                       background:
                         s <= progressNumber
-                          ? s === 4
+                          ? s === totalSteps
                             ? "var(--gold)"
                             : "var(--olive)"
                           : "var(--border)",
@@ -1307,9 +1456,240 @@ export default function OnboardingModal({
                   onClick={handleComplete}
                   className="btn-terra px-6 py-3 rounded-xl text-sm font-bold cursor-pointer shadow-md"
                 >
-                  {pendingTopic ? "Claim Identity & Start Sprint" : "Claim Identity & Enter Fey"}
+                  {canOfferNotifications
+                    ? "Claim Identity & Continue"
+                    : pendingTopic
+                    ? "Claim Identity & Start Sprint"
+                    : "Claim Identity & Enter Fey"}
                 </button>
               </div>
+            </motion.div>
+          )}
+
+          {/* ─── PHASE 4: NOTIFICATIONS OPT-IN ─────────────────────────────── */}
+          {mode === "create" && phase === "notifications" && (
+            <motion.div
+              key="notifications"
+              initial={{ opacity: 0, x: 18 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -18 }}
+              transition={{ duration: 0.2 }}
+              className="space-y-5"
+            >
+              <div className="flex items-start gap-3.5">
+                <div
+                  className="w-11 h-11 rounded-2xl flex items-center justify-center border shrink-0"
+                  style={{
+                    borderColor: "var(--olive)",
+                    background: "rgba(68, 78, 44, 0.1)",
+                    color: "var(--olive)",
+                  }}
+                >
+                  {notifStatus === "done" ? <Check size={20} /> : <BellRing size={20} />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span
+                    className="inline-block font-mono text-[10px] uppercase tracking-widest font-bold px-2.5 py-0.5 rounded-full mb-1.5"
+                    style={{ background: "rgba(68, 78, 44, 0.1)", color: "var(--olive)" }}
+                  >
+                    Final Step · Notifications
+                  </span>
+                  <h2
+                    className="font-serif text-xl sm:text-2xl font-bold leading-snug"
+                    style={{ color: "var(--text)" }}
+                  >
+                    {pushEnv === "ios-needs-install"
+                      ? "Get Notifications on iPhone"
+                      : notifStatus === "done"
+                      ? "Notifications Are On"
+                      : notifStatus === "denied"
+                      ? "Notifications Are Blocked"
+                      : `Stay in the Loop, ${username.trim()}`}
+                  </h2>
+                </div>
+              </div>
+
+              {pushEnv === "ios-needs-install" ? (
+                <>
+                  <div
+                    className="rounded-2xl p-4 sm:p-5 border space-y-3"
+                    style={{ background: "var(--bg-base)", borderColor: "var(--border)" }}
+                  >
+                    <p className="text-xs sm:text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+                      On iPhone, notifications only work once Fey is added to your Home Screen. It takes two quick taps:
+                    </p>
+                    <ol className="space-y-2.5 text-sm" style={{ color: "var(--text)" }}>
+                      <li className="flex items-center gap-2.5">
+                        <span
+                          className="w-5 h-5 rounded-full text-[11px] font-mono font-bold flex items-center justify-center shrink-0"
+                          style={{ background: "rgba(68, 78, 44, 0.12)", color: "var(--olive)" }}
+                        >
+                          1
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          Tap <Share size={14} className="text-[var(--olive)]" /> <strong>Share</strong> in Safari
+                        </span>
+                      </li>
+                      <li className="flex items-center gap-2.5">
+                        <span
+                          className="w-5 h-5 rounded-full text-[11px] font-mono font-bold flex items-center justify-center shrink-0"
+                          style={{ background: "rgba(68, 78, 44, 0.12)", color: "var(--olive)" }}
+                        >
+                          2
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          Choose <SquarePlus size={14} className="text-[var(--olive)]" /> <strong>Add to Home Screen</strong>
+                        </span>
+                      </li>
+                    </ol>
+                    <p className="text-xs pt-1" style={{ color: "var(--text-mute)" }}>
+                      When you open Fey from your Home Screen, you can turn on notifications in one tap.
+                    </p>
+                  </div>
+
+                  <div className="pt-1 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleSkipOnboardingNotifications}
+                      className="btn-terra w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-bold cursor-pointer shadow-md"
+                    >
+                      {pendingTopic ? "Continue & Start Sprint" : "Continue to Fey"}
+                    </button>
+                  </div>
+                </>
+              ) : notifStatus === "done" ? (
+                <>
+                  <div
+                    className="rounded-2xl p-4 border text-sm leading-relaxed"
+                    style={{
+                      background: "rgba(68, 78, 44, 0.08)",
+                      borderColor: "var(--olive)",
+                      color: "var(--text)",
+                    }}
+                  >
+                    You&apos;re all set. We&apos;ll send your daily nudge around{" "}
+                    <strong>{formatReminderTime(reminderMinutes)}</strong> along with updates from Fey.
+                  </div>
+                  <div className="pt-1 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={finalizeAccount}
+                      className="btn-terra w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-bold cursor-pointer shadow-md"
+                    >
+                      {pendingTopic ? "Start Sprint" : "Enter Fey"}
+                    </button>
+                  </div>
+                </>
+              ) : notifStatus === "denied" ? (
+                <>
+                  <div
+                    className="rounded-2xl p-4 border text-sm leading-relaxed"
+                    style={{
+                      background: "var(--bg-base)",
+                      borderColor: "var(--border)",
+                      color: "var(--text-dim)",
+                    }}
+                  >
+                    Notifications are currently blocked for Fey in your browser settings. You can allow them anytime from your Profile.
+                  </div>
+                  <div className="pt-1 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={finalizeAccount}
+                      className="btn-terra w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-bold cursor-pointer shadow-md"
+                    >
+                      {pendingTopic ? "Continue & Start Sprint" : "Continue to Fey"}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs sm:text-sm leading-relaxed" style={{ color: "var(--text-dim)" }}>
+                    Get daily practice nudges, new trivia drops, friend streak alerts, and announcements from Fey. Never late at night, and you can pause anytime.
+                  </p>
+
+                  {/* Daily Reminder Time Selector */}
+                  <div
+                    className="rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    style={{ background: "var(--bg-base)", borderColor: "var(--border)" }}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ background: "rgba(68, 78, 44, 0.1)", color: "var(--olive)" }}
+                      >
+                        <Clock size={15} />
+                      </span>
+                      <div>
+                        <div className="text-xs font-semibold" style={{ color: "var(--text)" }}>
+                          Daily Practice Reminder
+                        </div>
+                        <div className="text-[11px]" style={{ color: "var(--text-mute)" }}>
+                          Skipped automatically if you already practised
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="relative shrink-0">
+                      <select
+                        aria-label="Daily reminder time"
+                        value={reminderMinutes}
+                        onChange={(e) => setReminderMinutes(Number(e.target.value))}
+                        disabled={notifStatus === "working"}
+                        className="w-full sm:w-auto pl-3 pr-8 py-2 rounded-xl border text-xs font-mono font-semibold focus:outline-none surface-input appearance-none cursor-pointer"
+                        style={{
+                          borderColor: "var(--border)",
+                          color: "var(--text)",
+                          appearance: "none",
+                          WebkitAppearance: "none",
+                          MozAppearance: "none",
+                        }}
+                      >
+                        {REMINDER_TIME_SLOTS.map((m) => (
+                          <option
+                            key={m}
+                            value={m}
+                            style={{ background: "var(--bg-card)", color: "var(--text)" }}
+                          >
+                            {formatReminderTime(m)}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        size={13}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        style={{ color: "var(--text-mute)" }}
+                      />
+                    </div>
+                  </div>
+
+                  {notifStatus === "dismissed" && (
+                    <p className="text-xs" style={{ color: "var(--text-mute)" }}>
+                      Browser prompt was closed. You can try again below or skip for now.
+                    </p>
+                  )}
+
+                  <div className="pt-1 flex flex-col-reverse sm:flex-row items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleSkipOnboardingNotifications}
+                      disabled={notifStatus === "working"}
+                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors hover:bg-[var(--bg-input)] disabled:opacity-40 cursor-pointer"
+                      style={{ color: "var(--text-dim)" }}
+                    >
+                      Maybe later
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleEnableOnboardingNotifications}
+                      disabled={notifStatus === "working"}
+                      className="btn-terra w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-bold cursor-pointer shadow-md disabled:opacity-60"
+                    >
+                      {notifStatus === "working" ? "Setting up..." : "Turn On Notifications"}
+                    </button>
+                  </div>
+                </>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

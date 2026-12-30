@@ -1532,3 +1532,36 @@
   3. **Composer & Queue UI (`components/admin/AdminNotificationsTab.tsx`)**: Added one-click `Insert @username` pills, editable neutral fallback selector (`friend`, `there`, `scholar`, or custom), dual live preview (*With username: Chidi* vs. *Fallback: friend*), `Send Now` vs. `Schedule for Later` date/time picker, and a **Scheduled Broadcast Queue** card with `Send Now` and `Cancel` actions.
 - **"Building in Public" Content Takeaway**:
   > *"Personalizing a push with `@username` fails the moment a guest gets 'Hey Scholar,' or 'Hey ,'. Resolving usernames server-side with a customizable neutral fallback ('friend') and showing a side-by-side live preview makes every broadcast feel handwritten—and hooking scheduled broadcasts into our existing 5-minute `pg_cron` loop with atomic status claiming prevents double-sends for free."*
+
+
+---
+
+## Multi-Channel Admin Broadcasts (Resend Email + Push Fallback)
+
+- **Date / Phase**: 30 Dec 2026 — Phase 2, Full-Reach Member Communications
+- **The Problem / Context**:
+  Web Push can only reach devices where a user explicitly clicked "Allow" on browser notifications—leaving the majority of registered Fey scholars unreachable for major moments like New Year's Eve or feature launches.
+- **User Insight & Guiding Philosophy**:
+  Give admins a single composer that reaches **100% of registered accounts** without spamming push-enabled users twice: choose **Push + Email Fallback** (push if opted-in, Fey-branded editorial email for every other registered member), **Email (All Registered)**, or **Web Push Only**, reusing the exact same `@username` personalization and 5-minute scheduled queue.
+- **Architectural & Product Landing**:
+  1. **Zero-Dependency Resend Email Sender (`lib/email-sender.ts`)**: Sends HTML + plain-text emails via `https://api.resend.com/emails` styled in Fey's archival cream (`#F7F5F0`), white card, and terracotta (`#7A1C2E`) top-rule broadside palette using `RESEND_API_KEY` and `RESEND_FROM_EMAIL`.
+  2. **Unified Channel Execution & Scheduled Support (`lib/admin-broadcasts-shared.ts`, `lib/admin-broadcasts.ts`, `app/api/admin/push/route.ts`, `supabase/migrations/20261230_scheduled_broadcasts_channel.sql`)**: Added `channel: "push" | "email" | "both"`, deduplicating registered emails and excluding push-reached `user_id`s on `"both"` so each scholar receives exactly one touchpoint; added `testEmail` single-recipient testing and `channel` column migration.
+  3. **Composer UI (`components/admin/AdminNotificationsTab.tsx`)**: Added 3-card Delivery Channel picker, `Email (Resend)` readiness badge in Server Config, inline `Send Test Email` bar, and channel badges across the Scheduled Broadcast Queue and history.
+- **"Building in Public" Content Takeaway**:
+  > *"Browser push permissions cap your reach to a fraction of registered users. Adding a 'Push + Email Fallback' mode—sending push to opted-in devices and an editorial Resend email to everyone else—lets one message reach 100% of registered members without double-notifying anyone."*
+
+
+---
+
+## Notification Opt-In Step Baked Into Onboarding & Cloud Auth Subscription Re-Linking
+
+- **Date / Phase**: 30 Dec 2026 — Phase 2, Retention & Broadcast Reach
+- **The Problem / Context**:
+  Previously, Fey only prompted for Web Push notifications after a user completed a speaking sprint, joined a league/classroom, or visited `/profile`. New users who explored Fey without finishing a full sprint right away never received a notification prompt, shrinking the reachable audience for daily practice nudges and founder broadcasts. Additionally, guest users who enabled push before signing up for a cloud account kept their local device ID on `push_subscriptions.user_id` instead of migrating to their Supabase `authUserId`.
+- **User Insight & Guiding Philosophy**:
+  Bake a calm, one-tap notification opt-in right into the final moment of onboarding—after the user has unlocked their archetype and signed their card, when excitement and commitment are highest—while respecting browser constraints (no jarring auto-prompts, automatic skip when already enabled/blocked/unsupported, and clear 2-tap Home Screen guidance for iOS Safari).
+- **Architectural & Product Landing**:
+  1. **Final Onboarding Step (`components/auth/OnboardingModal.tsx`)**: Added a `notifications` phase after `reveal` with a 30-minute daily reminder time selector (`8:00am`–`9:30pm`), a single `--terra` `"Turn On Notifications"` CTA that calls `subscribeToReminders` directly on user tap (required on mobile/iOS), a `"Maybe later"` escape hatch that records the standard 7-day snooze so post-sprint prompts don't double-nag, iPhone Safari `"Add to Home Screen"` instructions for `ios-needs-install`, and automatic bypass when notifications are unsupported, already granted, or blocked.
+  2. **Seamless Cloud Auth Re-Linking (`lib/push-notifications.ts`, `store/useAppStore.ts`)**: Added `linkPushSubscriptionToUser(userId)` (fire-and-forget `PATCH /api/push/subscribe`) and hooked it into `registerWithCloud` and `loginWithCloud`, ensuring push subscriptions created during guest onboarding immediately migrate to the user's Supabase ID so registered-audience broadcasts and `@username` personalization reach them.
+- **"Building in Public" Content Takeaway**:
+  > *"Asking for push permission on page load kills conversion, but waiting until after a user's first full session misses everyone who browses first. Placing a one-tap notification step right after users claim their identity in onboarding—and auto-migrating that push subscription when they later create a cloud account—grows reachable users from day one without adding friction."*

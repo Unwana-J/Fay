@@ -260,6 +260,30 @@ export function getStoredPushEndpoint(): string | null {
   }
 }
 
+/**
+ * Re-links an existing browser push subscription to a newly authenticated cloud userId.
+ * Fire-and-forget; no-op if this browser has not subscribed to push notifications.
+ */
+export function linkPushSubscriptionToUser(userId: string | null | undefined) {
+  if (typeof window === "undefined" || !userId) return;
+  const cleanUserId = userId.trim();
+  const endpoint = getStoredPushEndpoint();
+  if (!cleanUserId || !endpoint) return;
+
+  fetch("/api/push/subscribe", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    keepalive: true,
+    body: JSON.stringify({
+      endpoint,
+      userId: cleanUserId,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }),
+  }).catch(() => {
+    /* offline — will sync on next activity */
+  });
+}
+
 export async function updateReminderPreferences(prefs: {
   enabled?: boolean;
   reminderMinutes?: number;
