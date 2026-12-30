@@ -35,7 +35,7 @@ import BanScholarDialog from "@/components/admin/BanScholarDialog";
 import FeatureControlsPanel from "@/components/admin/FeatureControlsPanel";
 import { useAppStore } from "@/store/useAppStore";
 import { useFeatureStore } from "@/store/useFeatureStore";
-import { FEATURE_DEFINITIONS, type FeatureFlags } from "@/lib/feature-flags";
+import { DEFAULT_FEATURE_FLAGS, FEATURE_DEFINITIONS, type FeatureFlags } from "@/lib/feature-flags";
 import type { FeedbackItem, IncidentReportItem, AdminUserItem } from "@/lib/admin-data";
 import type { AdminRange } from "@/lib/admin-engagement";
 
@@ -421,7 +421,9 @@ export default function AdminPage() {
   }
 
   const pendingIncidentsCount = incidentList.filter((i) => i.status === "pending").length;
-  const activeFeatureCount = FEATURE_DEFINITIONS.filter((def) => features?.[def.key] ?? true).length;
+  const activeFeatureCount = FEATURE_DEFINITIONS.filter(
+    (def) => features?.[def.key] ?? DEFAULT_FEATURE_FLAGS[def.key]
+  ).length;
   const hiddenFeatureCount = FEATURE_DEFINITIONS.length - activeFeatureCount;
 
   return (

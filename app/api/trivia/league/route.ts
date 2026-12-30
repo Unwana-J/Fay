@@ -13,6 +13,14 @@ import {
 } from "@/lib/trivia-league";
 import { todayStr, addDaysToDate, formatDateToIso } from "@/lib/utils";
 import { loadAnswerOverrides } from "@/lib/trivia-contests";
+import {
+  buildCustomDailySeedMap,
+  CUSTOM_TRIVIA_CAPS,
+  isCustomSeedMap,
+  sanitizeCustomQuestions,
+  type CustomTriviaTier,
+} from "@/lib/custom-trivia";
+import { getFeatureFlags } from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +55,7 @@ export async function POST(req: NextRequest) {
       timerMode = "per_question",
       questionTimerSeconds = 25,
       totalDropSeconds,
+      customQuestions,
     } = body;
 
     if (!title || !creatorName || typeof title !== "string" || typeof creatorName !== "string") {
@@ -57,15 +66,77 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Action not permitted." }, { status: 403 });
     }
 
+    const isCustomPayload = Array.isArray(customQuestions);
+    let customTier: CustomTriviaTier | undefined;
+    let customMaxPlayers: number | undefined;
+    let sanitizedCustomList: ReturnType<typeof sanitizeCustomQuestions>["questions"] = [];
+
+    if (isCustomPayload) {
+      const flags = await getFeatureFlags();
+      if (!flags.enableCustomTrivia) {
+        return NextResponse.json(
+          { error: "Custom Trivia is currently turned off in platform settings." },
+          { status: 403 }
+        );
+      }
+
+      const cleanCreatorId = typeof creatorId === "string" ? creatorId.trim() : "";
+      if (!cleanCreatorId || cleanCreatorId === "anonymous" || cleanCreatorId === "local-scholar") {
+        return NextResponse.json(
+          { error: "Please sign in to create a Custom Trivia game." },
+          { status: 401 }
+        );
+      }
+
+      // Phase A enforces Free tier caps (Phase B will verify host_passes to unlock host_pass tier)
+      const cap = CUSTOM_TRIVIA_CAPS.free;
+      if (customQuestions.length > cap.maxQuestions) {
+        return NextResponse.json(
+          {
+            error: `Free Custom Trivia supports up to ${cap.maxQuestions} questions. Unlock a Host Pass for up to ${CUSTOM_TRIVIA_CAPS.host_pass.maxQuestions} questions.`,
+            requiresHostPass: true,
+          },
+          { status: 402 }
+        );
+      }
+
+      const { questions: cleaned, errors } = sanitizeCustomQuestions(customQuestions, cap.maxQuestions);
+      if (cleaned.length < 3) {
+        return NextResponse.json(
+          { error: errors[0] || "Add at least 3 complete questions (with 4 options each) to publish." },
+          { status: 400 }
+        );
+      }
+
+      sanitizedCustomList = cleaned;
+      customTier = cap.tier;
+      customMaxPlayers = cap.maxPlayers;
+    }
+
     const numDuration = Number(durationDays);
-    const validDuration =
-      attemptPolicy === "unlimited" || durationDays === "unlimited"
-        ? 30
-        : !isNaN(numDuration) && numDuration >= 1 && numDuration <= 100
-        ? numDuration
-        : 5;
-    const validQPerDay = [5, 10].includes(Number(questionsPerDay)) ? Number(questionsPerDay) : 5;
-    const validPolicy = ["flexible", "strict", "unlimited", "host_controlled"].includes(attemptPolicy) ? attemptPolicy : "host_controlled";
+    const maxFreeDrops = Math.max(1, Math.min(3, Math.floor(sanitizedCustomList.length / 1)));
+    const validDuration = isCustomPayload
+      ? Math.max(1, Math.min(maxFreeDrops, isNaN(numDuration) ? 1 : Math.round(numDuration)))
+      : attemptPolicy === "unlimited" || durationDays === "unlimited"
+      ? 30
+      : !isNaN(numDuration) && numDuration >= 1 && numDuration <= 100
+      ? numDuration
+      : 5;
+    const requestedQPerDay = Number(questionsPerDay);
+    const validQPerDay = isCustomPayload
+      ? Number.isFinite(requestedQPerDay) && requestedQPerDay >= 1
+        ? Math.min(sanitizedCustomList.length, Math.round(requestedQPerDay))
+        : Math.max(1, Math.ceil(sanitizedCustomList.length / validDuration))
+      : [5, 10].includes(requestedQPerDay)
+      ? requestedQPerDay
+      : 5;
+    const validPolicy = isCustomPayload
+      ? attemptPolicy === "host_controlled" || attemptPolicy === "strict"
+        ? attemptPolicy
+        : "flexible"
+      : ["flexible", "strict", "unlimited", "host_controlled"].includes(attemptPolicy)
+      ? attemptPolicy
+      : "host_controlled";
     const validTimerMode: "per_question" | "total_bank" = timerMode === "total_bank" ? "total_bank" : "per_question";
     const validQTimer = [10, 15, 25, 40].includes(Number(questionTimerSeconds)) ? Number(questionTimerSeconds) : 25;
     const defaultDropSeconds = validQPerDay * 30; // 150s (2m30) for 5 Qs, 300s (5m) for 10 Qs
@@ -76,19 +147,31 @@ export async function POST(req: NextRequest) {
     const endDate = formatDateToIso(addDaysToDate(new Date(), validDuration - 1));
     const code = generateLeagueCode();
 
-    const dailySeedMap = generateDailyLeagueQuestions(
-      validDuration,
-      validQPerDay,
-      difficulty,
-      category
-    );
+    const dailySeedMap: Record<string, unknown> = isCustomPayload
+      ? buildCustomDailySeedMap(
+          sanitizedCustomList.map((q) => q.id),
+          validDuration
+        )
+      : generateDailyLeagueQuestions(
+          validDuration,
+          validQPerDay,
+          difficulty,
+          category
+        );
 
     // Embed policy & timer configuration into seed map metadata for schema-safe persistence
-    (dailySeedMap as any)._policy = validPolicy;
-    (dailySeedMap as any)._timerMode = validTimerMode;
-    (dailySeedMap as any)._questionTimer = validQTimer;
-    (dailySeedMap as any)._totalDropSeconds = validTotalDropSeconds;
-    (dailySeedMap as any)._unlockedUpToDay = 1;
+    dailySeedMap._policy = validPolicy;
+    dailySeedMap._timerMode = validTimerMode;
+    dailySeedMap._questionTimer = validQTimer;
+    dailySeedMap._totalDropSeconds = validTotalDropSeconds;
+    dailySeedMap._unlockedUpToDay = isCustomPayload ? validDuration : 1;
+
+    if (isCustomPayload) {
+      dailySeedMap._isCustom = true;
+      dailySeedMap._customTier = customTier;
+      dailySeedMap._maxPlayers = customMaxPlayers;
+      dailySeedMap._customQuestions = sanitizedCustomList;
+    }
 
     const leagueData: FriendshipLeague = {
       code,
@@ -100,13 +183,16 @@ export async function POST(req: NextRequest) {
       endDate,
       questionsPerDay: validQPerDay,
       difficulty,
-      category,
+      category: isCustomPayload ? (typeof category === "string" && category.trim() ? category.trim().slice(0, 40) : "Custom") : category,
       attemptPolicy: validPolicy,
-      unlockedUpToDay: 1,
+      unlockedUpToDay: isCustomPayload ? validDuration : 1,
       timerMode: validTimerMode,
       questionTimerSeconds: validQTimer,
       totalDropSeconds: validTotalDropSeconds,
-      dailySeedMap,
+      isCustom: isCustomPayload,
+      customTier,
+      maxPlayers: customMaxPlayers,
+      dailySeedMap: dailySeedMap as FriendshipLeague["dailySeedMap"],
       createdAt: new Date().toISOString(),
     };
 
@@ -216,6 +302,9 @@ export async function GET(req: NextRequest) {
             isClosed: Boolean(row.daily_seed_map?._closed),
             closedAt: row.daily_seed_map?._closedAt || null,
             closedUpdatedAt: row.daily_seed_map?._closedUpdatedAt || null,
+            isCustom: isCustomSeedMap(row.daily_seed_map),
+            customTier: row.daily_seed_map?._customTier || undefined,
+            maxPlayers: typeof row.daily_seed_map?._maxPlayers === "number" ? row.daily_seed_map._maxPlayers : undefined,
             dailySeedMap: row.daily_seed_map,
             createdAt: row.created_at,
           });

@@ -18,6 +18,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import {
+  DEFAULT_FEATURE_FLAGS,
   FEATURE_DEFINITIONS,
   FEATURE_SECTIONS,
   type FeatureDefinition,
@@ -267,7 +268,7 @@ export default function FeatureControlsPanel({
         if (sectionDefs.length === 0) return null;
 
         const activeCount = sectionDefs.filter(
-          (d) => features?.[d.key] ?? true
+          (d) => features?.[d.key] ?? DEFAULT_FEATURE_FLAGS[d.key]
         ).length;
         const units = buildSectionUnits(sectionDefs);
 
@@ -347,7 +348,7 @@ export default function FeatureControlsPanel({
               {units.map((unit) => {
                 if (unit.kind === "named-group") {
                   const groupActive = unit.items.filter(
-                    (i) => features?.[i.key] ?? true
+                    (i) => features?.[i.key] ?? DEFAULT_FEATURE_FLAGS[i.key]
                   ).length;
 
                   return (
@@ -396,7 +397,7 @@ export default function FeatureControlsPanel({
                           <SwitchRow
                             key={def.key}
                             def={def}
-                            isEnabled={features?.[def.key] ?? true}
+                            isEnabled={features?.[def.key] ?? DEFAULT_FEATURE_FLAGS[def.key]}
                             isUpdating={featureUpdatingKey === def.key}
                             isChild
                             onToggle={onToggleFeature}
@@ -408,7 +409,7 @@ export default function FeatureControlsPanel({
                 }
 
                 if (unit.kind === "parent-with-children") {
-                  const parentEnabled = features?.[unit.parent.key] ?? true;
+                  const parentEnabled = features?.[unit.parent.key] ?? DEFAULT_FEATURE_FLAGS[unit.parent.key];
 
                   return (
                     <div key={`parent-${unit.parent.key}`}>
@@ -432,7 +433,7 @@ export default function FeatureControlsPanel({
                           <SwitchRow
                             key={child.key}
                             def={child}
-                            isEnabled={features?.[child.key] ?? true}
+                            isEnabled={features?.[child.key] ?? DEFAULT_FEATURE_FLAGS[child.key]}
                             isUpdating={featureUpdatingKey === child.key}
                             isChild
                             parentDisabled={!parentEnabled}
@@ -448,7 +449,7 @@ export default function FeatureControlsPanel({
                   <SwitchRow
                     key={unit.item.key}
                     def={unit.item}
-                    isEnabled={features?.[unit.item.key] ?? true}
+                    isEnabled={features?.[unit.item.key] ?? DEFAULT_FEATURE_FLAGS[unit.item.key]}
                     isUpdating={featureUpdatingKey === unit.item.key}
                     onToggle={onToggleFeature}
                   />

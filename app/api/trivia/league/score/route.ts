@@ -3,6 +3,7 @@ import { sendSocialPushToUsers } from "@/lib/push-sender";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { sanitizeScholarName } from "@/lib/name-moderation";
 import { calculateLeaguePoints, getLeagueStatus, hydrateLeagueFromScoreRows, type FriendshipLeague } from "@/lib/trivia-league";
+import { getCustomMaxPlayers } from "@/lib/custom-trivia";
 import { todayStr } from "@/lib/utils";
 import {
   getClientIp,
@@ -153,6 +154,39 @@ export async function POST(req: NextRequest) {
       const existingRecord = matchingAttempts.sort(
         (a: any, b: any) => (b.total_questions || 0) - (a.total_questions || 0) || (b.points || 0) - (a.points || 0)
       )[0];
+
+      // Enforce custom game player cap for brand-new players
+      const customMaxPlayers = leagueRow ? getCustomMaxPlayers(leagueRow.daily_seed_map) : null;
+      if (customMaxPlayers && !existingRecord) {
+        const { data: allLeaguePlayers } = await supabase
+          .from("league_scores")
+          .select("user_id, username")
+          .eq("league_code", cleanLeagueCode)
+          .gt("day_number", 0);
+
+        const distinctPlayers = new Set<string>();
+        let alreadyInLeague = false;
+        for (const r of (allLeaguePlayers || []) as Array<{ user_id?: string | null; username?: string | null }>) {
+          const baseUid = String(r.user_id || "").split("__ext_")[0].trim();
+          const uname = String(r.username || "").trim().toLowerCase();
+          if (baseUid === playerIdentifier || (uname && uname === cleanUsername.toLowerCase())) {
+            alreadyInLeague = true;
+            break;
+          }
+          if (baseUid) distinctPlayers.add(baseUid);
+          else if (uname) distinctPlayers.add(uname);
+        }
+
+        if (!alreadyInLeague && distinctPlayers.size >= customMaxPlayers) {
+          return NextResponse.json(
+            {
+              error: `This Custom Trivia game has reached its ${customMaxPlayers}-player cap.`,
+              playerCapReached: true,
+            },
+            { status: 403 }
+          );
+        }
+      }
 
       if (existingRecord) {
         if (

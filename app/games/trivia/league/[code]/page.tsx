@@ -164,6 +164,15 @@ export default async function LeaguePage({
     const totalDropSeconds = Number(sp?.tot) > 0 ? Number(sp.tot) : (questionsPerDay * 30);
     const today = todayStr();
 
+    const fallbackSeedMap = generateDailyLeagueQuestions(
+      durationDays,
+      questionsPerDay,
+      difficulty,
+      category,
+      cleanCode
+    );
+    (fallbackSeedMap as Record<string, unknown>)._isFallback = true;
+
     league = {
       code: cleanCode,
       title,
@@ -180,13 +189,7 @@ export default async function LeaguePage({
       timerMode,
       questionTimerSeconds,
       totalDropSeconds,
-      dailySeedMap: generateDailyLeagueQuestions(
-        durationDays,
-        questionsPerDay,
-        difficulty,
-        category,
-        cleanCode
-      ),
+      dailySeedMap: fallbackSeedMap,
     };
   }
 

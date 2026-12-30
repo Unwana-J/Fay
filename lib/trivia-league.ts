@@ -1,5 +1,6 @@
 import { TRIVIA_QUESTIONS, type TriviaQuestion, type TriviaCategory, type TriviaDifficulty } from "@/lib/trivia-questions";
 import { isAnswerAccepted } from "@/lib/trivia-answer-overrides";
+import { getCustomQuestionsFromSeedMap, type CustomTriviaTier } from "@/lib/custom-trivia";
 import { daysBetween, todayStr } from "@/lib/utils";
 
 export interface FriendshipLeague {
@@ -26,6 +27,9 @@ export interface FriendshipLeague {
   isClosed?: boolean;
   closedAt?: string | null;
   closedUpdatedAt?: string | null;
+  isCustom?: boolean;
+  customTier?: CustomTriviaTier;
+  maxPlayers?: number;
 }
 
 export interface LeagueDailyScore {
@@ -377,6 +381,31 @@ export function mergeLeagueState(
   const baseSeed: Record<string, any> = { ...(base.dailySeedMap || {}) };
   const incSeed: Record<string, any> = { ...(incoming.dailySeedMap || {}) };
 
+  // If `base` is a synthetic server fallback (e.g. local dev or unsynced league)
+  // and `incoming` is a real saved league, let `incoming` win completely so
+  // title, creatorName, durationDays, questionsPerDay, and custom questions are never clobbered.
+  const baseIsFallback = Boolean(baseSeed._isFallback) || base.creatorId === "creator";
+  const incIsReal =
+    Boolean(incoming.code) &&
+    !incSeed._isFallback &&
+    (Boolean(incoming.isCustom) || Boolean(incSeed._isCustom) || incoming.creatorId !== "creator");
+
+  if (baseIsFallback && incIsReal) {
+    return {
+      ...base,
+      ...incoming,
+      dailySeedMap: incSeed as FriendshipLeague["dailySeedMap"],
+      isCustom: Boolean(incoming.isCustom || incSeed._isCustom),
+      customTier: incoming.customTier || incSeed._customTier || undefined,
+      maxPlayers:
+        typeof incoming.maxPlayers === "number"
+          ? incoming.maxPlayers
+          : typeof incSeed._maxPlayers === "number"
+          ? incSeed._maxPlayers
+          : undefined,
+    };
+  }
+
   const mergedSeed: Record<string, any> = { ...baseSeed, ...incSeed };
 
   // For each day_X key, keep whichever question list is longer (preserves +3/+5 bonus questions)
@@ -389,7 +418,10 @@ export function mergeLeagueState(
     }
   }
 
-  const maxDuration = Math.max(Number(base.durationDays) || 5, Number(incoming.durationDays) || 5);
+  const isCustomLeague = Boolean(base.isCustom || incoming.isCustom || mergedSeed._isCustom);
+  const maxDuration = isCustomLeague
+    ? Number(incoming.durationDays) || Number(base.durationDays) || 1
+    : Math.max(Number(base.durationDays) || 5, Number(incoming.durationDays) || 5);
   const maxUnlocked = Math.max(
     Number(base.unlockedUpToDay) || 1,
     Number(incoming.unlockedUpToDay) || 1,
@@ -608,7 +640,24 @@ export function getQuestionsForLeagueDay(
   league: FriendshipLeague,
   dayNumber: number
 ): TriviaQuestion[] {
+  const customQuestions = getCustomQuestionsFromSeedMap(
+    league.dailySeedMap as Record<string, unknown> | undefined
+  );
+
   let qIds = league.dailySeedMap?.[`day_${dayNumber}`];
+
+  // For custom leagues, never fall back to random built-in questions
+  if (customQuestions.length > 0) {
+    const customMap = new Map(customQuestions.map((q) => [q.id, q]));
+    const resolved: TriviaQuestion[] = [];
+    if (Array.isArray(qIds) && qIds.length > 0) {
+      for (const id of qIds) {
+        const q = customMap.get(id);
+        if (q) resolved.push(q);
+      }
+    }
+    return resolved.length > 0 ? resolved : dayNumber === 1 ? customQuestions : [];
+  }
 
   // If questions for this day are not yet in the seed map (e.g. extra drops added on the fly),
   // generate deterministic questions from the league-wide sequence to prevent duplicate recycling

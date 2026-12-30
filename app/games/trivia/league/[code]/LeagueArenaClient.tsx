@@ -59,6 +59,13 @@ import {
 } from "@/lib/trivia-answer-overrides";
 import ContestAnswerButton from "@/components/trivia/ContestAnswerButton";
 import { getDisplayOptionOrder, TRIVIA_QUESTIONS, type TriviaQuestion } from "@/lib/trivia-questions";
+import {
+  CUSTOM_TRIVIA_CAPS,
+  getCustomQuestionsFromSeedMap,
+  isCustomSeedMap,
+  type CustomTriviaDraftQuestion,
+} from "@/lib/custom-trivia";
+import AddCustomDropModal from "@/components/trivia/AddCustomDropModal";
 import { computeWallClockRemaining } from "@/lib/quiz-session-guard";
 import { playSfx } from "@/lib/sound";
 import confetti from "canvas-confetti";
@@ -85,6 +92,19 @@ export default function LeagueArenaClient({
   const [league, setLeague] = useState<FriendshipLeague>(initialLeague);
   const [scores, setScores] = useState<LeagueDailyScore[]>(initialScores);
   const [leaderboard, setLeaderboard] = useState<LeagueLeaderboardEntry[]>(initialLeaderboard);
+  const [showAddCustomDropModal, setShowAddCustomDropModal] = useState(false);
+
+  const isCustomLeague = Boolean(
+    league.isCustom || isCustomSeedMap(league.dailySeedMap as Record<string, unknown> | undefined)
+  );
+  const customLeagueQuestions = useMemo(
+    () => getCustomQuestionsFromSeedMap(league.dailySeedMap as Record<string, unknown> | undefined),
+    [league.dailySeedMap]
+  );
+  const customMaxQuestions =
+    league.customTier === "host_pass"
+      ? CUSTOM_TRIVIA_CAPS.host_pass.maxQuestions
+      : CUSTOM_TRIVIA_CAPS.free.maxQuestions;
 
   // Hydrate custom league created locally & local scores if available.
   // ALWAYS merge with server state so stale localStorage never clobbers host unlocks or bonus questions!
@@ -173,7 +193,13 @@ export default function LeagueArenaClient({
                 (existingLocal!.questionResults?.length || existingLocal!.totalQuestions || 0) >= session.questionIds.length;
 
               if (!alreadyCompletedFull) {
-                const qMap = new Map(TRIVIA_QUESTIONS.map((q) => [q.id, q]));
+                const customQs = getCustomQuestionsFromSeedMap(
+                  activeLeague.dailySeedMap as Record<string, unknown> | undefined
+                );
+                const qMap = new Map<string, TriviaQuestion>([
+                  ...TRIVIA_QUESTIONS.map((q) => [q.id, q] as const),
+                  ...customQs.map((q) => [q.id, q] as const),
+                ]);
                 const sessionQuestions = (session.questionIds as string[])
                   .map((id) => qMap.get(id))
                   .filter(Boolean) as TriviaQuestion[];
@@ -587,6 +613,10 @@ export default function LeagueArenaClient({
 
   async function handleAddExtraDrops(count: number) {
     if (isUpdatingLeague) return;
+    if (isCustomLeague) {
+      setShowAddCustomDropModal(true);
+      return;
+    }
     setIsUpdatingLeague(true);
     try {
       const newDuration = league.durationDays + count;
@@ -628,6 +658,60 @@ export default function LeagueArenaClient({
       setAttemptFeedback(`🎉 Added ${count} extra drop${count > 1 ? "s" : ""}! Tournament expanded to ${newDuration} drops.`);
     } catch (err) {
       console.error("Failed to add extra drops:", err);
+    } finally {
+      setIsUpdatingLeague(false);
+    }
+  }
+
+  async function handleSaveCustomDrop(newQuestions: CustomTriviaDraftQuestion[]) {
+    if (isUpdatingLeague || newQuestions.length === 0) return;
+    setIsUpdatingLeague(true);
+    try {
+      const nextDay = (league.durationDays || 1) + 1;
+      const existingSeed = (league.dailySeedMap || {}) as Record<string, unknown>;
+      const existingCustom = Array.isArray(existingSeed._customQuestions)
+        ? (existingSeed._customQuestions as CustomTriviaDraftQuestion[])
+        : [];
+      const mergedCustom = [...existingCustom, ...newQuestions];
+      const nextUnlocked =
+        league.attemptPolicy === "host_controlled"
+          ? Number(league.unlockedUpToDay || existingSeed._unlockedUpToDay || 1)
+          : nextDay;
+
+      const updatedSeedMap: Record<string, unknown> = {
+        ...existingSeed,
+        [`day_${nextDay}`]: newQuestions.map((q) => q.id),
+        _customQuestions: mergedCustom,
+        _isCustom: true,
+        _unlockedUpToDay: nextUnlocked,
+      };
+
+      const updatedLeague: FriendshipLeague = {
+        ...league,
+        durationDays: nextDay,
+        unlockedUpToDay: nextUnlocked,
+        isCustom: true,
+        dailySeedMap: updatedSeedMap as FriendshipLeague["dailySeedMap"],
+      };
+
+      setLeague(updatedLeague);
+      saveLocalLeague(updatedLeague, true);
+
+      await fetch("/api/trivia/league", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: league.code,
+          newDuration: nextDay,
+          unlockedUpToDay: nextUnlocked,
+          attemptPolicy: league.attemptPolicy,
+          dailySeedMap: updatedSeedMap,
+        }),
+      });
+
+      setAttemptFeedback(
+        `Added Drop ${nextDay} with ${newQuestions.length} custom question${newQuestions.length === 1 ? "" : "s"}.`
+      );
     } finally {
       setIsUpdatingLeague(false);
     }
@@ -1917,22 +2001,24 @@ export default function LeagueArenaClient({
                           onClick={() => handleAddExtraDrops(1)}
                           disabled={isUpdatingLeague}
                           className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--bg-card)] border border-[var(--border-dim)] hover:border-[var(--olive)] text-[var(--text)] hover:text-[var(--olive)] transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                          title="Add 1 more drop to tournament"
+                          title={isCustomLeague ? "Add questions for a new drop" : "Add 1 more drop to tournament"}
                         >
-                          +1 Drop
+                          {isCustomLeague ? "+ Add Drop" : "+1 Drop"}
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleAddExtraDrops(3)}
-                          disabled={isUpdatingLeague}
-                          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--bg-card)] border border-[var(--border-dim)] hover:border-[var(--olive)] text-[var(--text)] hover:text-[var(--olive)] transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                          title="Add 3 more drops to tournament"
-                        >
-                          +3 Drops
-                        </button>
+                        {!isCustomLeague && (
+                          <button
+                            type="button"
+                            onClick={() => handleAddExtraDrops(3)}
+                            disabled={isUpdatingLeague}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--bg-card)] border border-[var(--border-dim)] hover:border-[var(--olive)] text-[var(--text)] hover:text-[var(--olive)] transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                            title="Add 3 more drops to tournament"
+                          >
+                            +3 Drops
+                          </button>
+                        )}
 
-                        {league.attemptPolicy !== "unlimited" && (
+                        {!isCustomLeague && league.attemptPolicy !== "unlimited" && (
                           <button
                             type="button"
                             onClick={handleToggleUnlimitedDrops}
@@ -3138,6 +3224,22 @@ export default function LeagueArenaClient({
           </div>
         )}
       </AnimatePresence>
+
+      {isCustomLeague && (
+        <AddCustomDropModal
+          key={`add-drop-${league.durationDays}-${showAddCustomDropModal ? "open" : "closed"}`}
+          isOpen={showAddCustomDropModal}
+          nextDropNumber={(league.durationDays || 1) + 1}
+          defaultQuestionsCount={league.questionsPerDay || 3}
+          existingQuestionCount={customLeagueQuestions.length}
+          maxQuestions={customMaxQuestions}
+          categoryLabel={league.category || "Custom"}
+          userId={profile.id || league.creatorId || "host"}
+          existingQuestionTexts={customLeagueQuestions.map((q) => q.question)}
+          onClose={() => setShowAddCustomDropModal(false)}
+          onSaveDrop={handleSaveCustomDrop}
+        />
+      )}
     </div>
   );
 }

@@ -32,6 +32,7 @@ import { analytics } from "@/lib/analytics";
 import { playSfx } from "@/lib/sound";
 import { useFeatureStore } from "@/store/useFeatureStore";
 import LandingPageView from "@/components/marketing/LandingPageView";
+import IntentRouterView from "@/components/marketing/IntentRouterView";
 import OnboardingModal from "@/components/auth/OnboardingModal";
 import InstallAppCard from "@/components/notifications/InstallAppCard";
 import InstalledReminderCard from "@/components/notifications/InstalledReminderCard";
@@ -298,6 +299,7 @@ export default function Dashboard() {
   }, [classrooms, submissionsByCode, profile.id, profile.username]);
   const progress  = getLevelProgress(profile.xp);
   const [mounted, setMounted] = useState(false);
+  const [showIntentModal, setShowIntentModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [onboardingInitialMode, setOnboardingInitialMode] = useState<"create" | "signin">("create");
   const [showStreakModal, setShowStreakModal] = useState(false);
@@ -426,14 +428,24 @@ export default function Dashboard() {
       <>
         <LandingPageView
           onStartClick={() => {
-            setOnboardingInitialMode("create");
-            setShowOnboardingModal(true);
+            setShowIntentModal(true);
           }}
           onLoginClick={() => {
             setOnboardingInitialMode("signin");
             setShowOnboardingModal(true);
           }}
         />
+        {mounted && showIntentModal && (
+          <IntentRouterView
+            isModal
+            onClose={() => setShowIntentModal(false)}
+            onOpenOnboarding={(mode) => {
+              setShowIntentModal(false);
+              setOnboardingInitialMode(mode);
+              setShowOnboardingModal(true);
+            }}
+          />
+        )}
         {mounted && showOnboardingModal && (
           <OnboardingModal
             isOpen={true}

@@ -13,6 +13,7 @@ export interface FeatureFlags {
   enableTriviaChallenges: boolean; // 1v1 Head-to-Head Challenges in Trivia
   enableTriviaLeagues: boolean; // Friendship Tournament Leagues in Trivia
   enableTriviaLeaderboard: boolean; // Live Scholar Leaderboards in Trivia
+  enableCustomTrivia: boolean; // Custom Trivia Studio + Host Pass (/games/trivia/create)
 }
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
@@ -25,6 +26,7 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   enableTriviaChallenges: true,
   enableTriviaLeagues: true,
   enableTriviaLeaderboard: true,
+  enableCustomTrivia: false,
 };
 
 export type FeatureSectionId = "games" | "study_rooms";
@@ -127,6 +129,17 @@ export const FEATURE_DEFINITIONS: FeatureDefinition[] = [
     route: "/games/trivia (Leagues Tab)",
     userImpact: "When disabled, hides the Leagues menu tab and locks league lobby creation during maintenance.",
     iconName: "trophy",
+  },
+  {
+    key: "enableCustomTrivia",
+    name: "Custom Trivia (Host Pass)",
+    category: "Party Games",
+    section: "games",
+    description: "Standalone custom trivia game builder (manual + AI drafting) with one-time Host Passes for up to 50 questions and 100 players.",
+    route: "/games/custom-trivia",
+    userImpact: "When disabled, hides Custom Trivia from /games (The Parlor), hides Trivia lounge shortcuts, and locks /games/custom-trivia + AI generation.",
+    iconName: "presentation",
+    isPrimary: true,
   },
   {
     key: "enableTriviaLeaderboard",

@@ -67,7 +67,7 @@ export default function GamesHub() {
       title: "Quant",
       description: "25-second mental math, algebra, probability, and geometry challenges. Sharpen your quantitative intuition.",
       mainEmoji: "📐",
-      bgEmoji1: "⚡",
+      bgEmoji1: "🧮",
       bgEmoji2: "🎲",
       href: "/games/mathletics",
       color: "rgb(45, 106, 79)",
@@ -76,6 +76,21 @@ export default function GamesHub() {
       tags: ["Mental Math", "Logic", "Speed Duel"],
       isNew: true,
       enabled: features?.enableMathletics ?? true,
+    },
+    {
+      id: "custom-trivia",
+      title: "Custom Trivia",
+      description: "Build your own trivia night from scratch or draft questions with AI. Share one link — friends play free.",
+      mainEmoji: "🎯",
+      bgEmoji1: "✨",
+      bgEmoji2: "🏆",
+      href: "/games/custom-trivia",
+      color: "var(--terra)",
+      accentBg: "rgba(122, 28, 46, 0.12)",
+      accentBorder: "rgba(122, 28, 46, 0.28)",
+      tags: ["Host Pass", "AI Assisted", "Group Night"],
+      isNew: true,
+      enabled: features?.enableCustomTrivia ?? false,
     }
   ];
   const games = allGames.filter((g) => g.enabled);

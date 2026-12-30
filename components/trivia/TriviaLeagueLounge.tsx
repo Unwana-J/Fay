@@ -30,6 +30,7 @@ import {
 import { useRouter } from "next/navigation";
 import CreateLeagueModal from "@/components/trivia/CreateLeagueModal";
 import { useAppStore } from "@/store/useAppStore";
+import { useFeatureStore } from "@/store/useFeatureStore";
 import {
   getAllLocalLeagues,
   computeUserLeagueSummary,
@@ -46,6 +47,7 @@ import { cn } from "@/lib/utils";
 export default function TriviaLeagueLounge() {
   const router = useRouter();
   const { profile } = useAppStore();
+  const enableCustomTrivia = useFeatureStore((s) => s.features.enableCustomTrivia);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [inputCode, setInputCode] = useState("");
@@ -341,6 +343,16 @@ export default function TriviaLeagueLounge() {
             >
               <Plus size={14} /> Start New League
             </button>
+            {enableCustomTrivia && (
+              <button
+                type="button"
+                onClick={() => router.push("/games/custom-trivia")}
+                className="px-5 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer hover:bg-[var(--bg-input)] transition-all"
+                style={{ borderColor: "var(--olive)", color: "var(--olive)" }}
+              >
+                <Sparkles size={14} /> Create Custom Trivia
+              </button>
+            )}
           </div>
         </div>
       </div>

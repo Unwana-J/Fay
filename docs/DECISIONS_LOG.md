@@ -1447,3 +1447,37 @@
   3. **Admin Notifications & Broadcast Console (`app/api/admin/push/route.ts`, `components/admin/AdminNotificationsTab.tsx`, `app/admin/page.tsx`)**: Added a server-authorized Notifications tab in `/admin` with live fleet health, per-reason skip diagnostics, 1-click Cron Dry-Run / Live Trigger / Resume Auto-Paused controls, and a Broadcast Composer with editable presets (including **New Year 2027**), audience filtering (`Registered Members` vs `All Subscribers`), quiet-hours protection, test-to-self, and recipient dry-run preview.
 - **"Building in Public" Content Takeaway**:
   > *"Why event-driven push notifications worked while daily reminders silently vanished: a 60-minute eligibility window plus a throttled cron equals zero deliveries. Replacing the upper cutoff with 'anytime after their habit time before quiet hours'—and adding a built-in daily Vercel Cron fallback plus an Admin Broadcast & Diagnostics tab—makes daily retention resilient by default."*
+
+
+---
+
+## Custom Trivia Studio & One-Time Host Pass Foundation (Phase A: Manual + AI Question Builder)
+
+- **Date / Phase**: 30 Dec 2026 — Phase 2, Monetization Foundation & Custom Parlor Games
+- **The Problem / Context**:
+  Fey's Trivia Leagues grew organically because hosts shared links with friends, but hosts could only play built-in bank questions—there was no way to create custom event, study-group, or inside-joke trivia, and no early monetization wedge baked into the product. Introducing subscriptions too early creates friction in casual/emerging-market social play, while unrestricted AI question generation risks runaway token costs.
+- **User Insight & Guiding Philosophy**:
+  Monetize **only the host** via **One-Time Host Passes with clear caps** so guests always join and play 100% free (preserving the viral loop). Pair manual editing with capped AI drafting ("AI drafts, humans curate") and require a signed-in account for custom creators so drafts and Host Passes stay tied to their profile across devices.
+- **Architectural & Product Landing**:
+  1. **Caps, Validation & Paystack-Ready Pass Schema (`lib/custom-trivia.ts`, `supabase/migrations/20261230_host_passes.sql`)**: Defined Free (`10 questions`, `1 AI starter batch of 5 Qs`, `15 players`) vs. One-Time Host Pass (`50 questions`, `5 AI batches`, `100 players`, `₦3,000 / ~$4`) specs, strict question sanitization, and a server-verified `host_passes` table ready for Phase B Paystack checkout.
+  2. **Structured AI Question Generator (`app/api/ai/generate-trivia/route.ts`)**: Added a Gemini Flash endpoint requiring a signed-in `userId` with IP + per-user rate limits that generates validated 4-option multiple-choice drafts from any topic prompt or pasted notes.
+  3. **Zero-Migration Trivia League Integration (`lib/trivia-league.ts`, `app/api/trivia/league/route.ts`, `app/api/trivia/league/score/route.ts`, `app/games/trivia/league/[code]/LeagueArenaClient.tsx`)**: Embedded sanitized custom questions and player caps into `daily_seed_map` (`_isCustom`, `_customTier`, `_maxPlayers`, `_customQuestions`) so Custom Trivia immediately reuses live leaderboards, shareable links, session resume, push alerts, and Close/Reopen, while enforcing the per-game player cap server-side.
+  4. **Standalone Custom Trivia Hub, Parlor Card & Top-Level Admin Gate (`app/games/page.tsx`, `app/games/custom-trivia/page.tsx`, `components/trivia/CustomTriviaHub.tsx`, `components/trivia/CustomTriviaStudio.tsx`, `lib/feature-flags.ts`, `components/admin/FeatureControlsPanel.tsx`)**: Promoted Custom Trivia out of Naija Trivia's Leagues tab into a standalone game in `/games` (The Parlor) with its own `/games/custom-trivia` hub (Create Game studio, My Games list, Join by Code, and `localStorage` draft auto-save), gated behind a top-level `enableCustomTrivia` toggle in `/admin` → Feature Controls (defaulting to `false` / hidden across UI and APIs until Paystack checkout is wired).
+- **"Building in Public" Content Takeaway**:
+  > *"Monetize the host, never the guest. By building Custom Trivia on top of our existing league engine—with a free 10-question taste and capped one-time Host Passes for 50-question/100-player events—we protect the viral link loop while keeping AI costs under a cent per game."*
+
+
+---
+
+## 1-Tap Landing Intent Screen ("What Brings You to Fey Today?")
+
+- **Date / Phase**: 30 Dec 2026 — Phase 2, Onboarding Simplification & Conversion
+- **The Problem / Context**:
+  Early user feedback showed that Fey's games felt complicated on first arrival. Clicking "Get Started" on the landing page dropped visitors straight into profile onboarding and a full multi-mode dashboard (Study sprints, Classrooms, 4–5 Parlor games, Solo vs. 1v1 vs. Multi-day Leagues), forcing newcomers to decode product structure before experiencing value.
+- **User Insight & Guiding Philosophy**:
+  Ask one plain-English question—*"What brings you to Fey today?"*—and route newcomers directly to the exact experience they came for in 1–2 taps, without ever blocking returning users or direct invite links.
+- **Architectural & Product Landing**:
+  1. **Intent Router Component & Shareable `/start` Route (`components/marketing/IntentRouterView.tsx`, `app/start/page.tsx`)**: Built a 4-card plain-English intent screen (*Host a Game with Friends*, *Play a Quick Solo Brain Game*, *Practice Thinking & Speaking*, *I Have a Friend's Code* with smart 4-char/6-char code auto-detection), dynamically respecting `/admin` Feature Controls (including `enableCustomTrivia`) and emitting `intent_selected` analytics events to PostHog.
+  2. **Landing Page Integration (`app/page.tsx`)**: Wired `LandingPageView`'s primary CTA (`onStartClick`) to open `IntentRouterView` as a modal first, while preserving direct `?login=1` / `?onboard=1` links and leaving all shared invite links completely uninterrupted.
+- **"Building in Public" Content Takeaway**:
+  > *"When users say your product feels complicated, the fix usually isn't removing features—it's adding a 1-tap intent screen. Route newcomers by what they came to do ('Host a game', 'Play solo', 'I have a code') instead of dumping them into every tab you built."*
