@@ -493,7 +493,7 @@ export default function PoliticianQuizClient() {
   function handleShareWhatsApp() {
     if (!activeResult) return;
     const url = getChallengeUrl();
-    const text = `I got ${activeResult.matchPct}% ${activeResult.primary.name} (${activeResult.primary.archetype}) with ${activeResult.runningMate.name} as my Running Mate.\n\nTake the 10-question test and check our Coalition Compatibility:\n${url}`;
+    const text = `I got ${activeResult.matchPct}% ${activeResult.primary.name} (${activeResult.primary.archetype}) with ${activeResult.runningMate.name} as my Running Mate.\n\nTake the 12-question test and check our Coalition Compatibility:\n${url}`;
     window.open(
       `https://wa.me/?text=${encodeURIComponent(text)}`,
       "_blank",
@@ -656,7 +656,7 @@ export default function PoliticianQuizClient() {
                     <strong>
                       {challenge.m}% {POLITICIAN_MAP[challenge.p].name}
                     </strong>
-                    . Finish the 10 questions to see your match and whether you
+                    . Finish the 12 questions to see your match and whether you
                     two could run on the same ticket.
                   </p>
                 </div>
@@ -672,7 +672,7 @@ export default function PoliticianQuizClient() {
                   className="text-xs font-semibold uppercase tracking-[0.14em]"
                   style={{ color: "var(--olive-text)" }}
                 >
-                  Fey Cultural Match · 10 Scenarios · 90 Seconds
+                  Fey Cultural Match · 12 Scenarios · 90 Seconds
                 </p>
                 <h1
                   className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] leading-[1.15]"
@@ -684,7 +684,7 @@ export default function PoliticianQuizClient() {
                   className="text-sm sm:text-base leading-relaxed"
                   style={{ color: "var(--text-dim)" }}
                 >
-                  No boring policy questions. Answer 10 everyday Nigerian
+                  No boring policy questions. Answer 12 everyday Nigerian
                   dilemmas — from ₦18,500 Bolt surges to VI group dinner bills —
                   and unlock your Electoral Match Card, Running Mate, and
                   Political DNA.
@@ -757,7 +757,7 @@ export default function PoliticianQuizClient() {
                   color: "#FAF8F2",
                 }}
               >
-                Start 10-Question Test
+                Start 12-Question Test
               </button>
 
               <p className="text-xs text-center" style={{ color: "var(--text-dim)" }}>
@@ -1217,7 +1217,7 @@ export default function PoliticianQuizClient() {
                     >
                       {activeResult.matchPct}% MATCH
                     </span>
-                    {effectiveTimedMode && fastStreak >= 7 && (
+                    {effectiveTimedMode && fastStreak >= 8 && (
                       <span
                         className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
                         style={{
@@ -1225,7 +1225,7 @@ export default function PoliticianQuizClient() {
                           color: "var(--gold)",
                         }}
                       >
-                        Sharp Instinct ({fastStreak}/10)
+                        Sharp Instinct ({fastStreak}/{POLITICIAN_QUESTIONS.length})
                       </span>
                     )}
                   </div>

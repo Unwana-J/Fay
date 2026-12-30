@@ -191,7 +191,7 @@ export const FEATURE_DEFINITIONS: FeatureDefinition[] = [
     name: "Which Nigerian Politician Are You?",
     category: "Party Games",
     section: "games",
-    description: "Limited-time 10-question culturally rooted Nigerian personality quiz with Canvas share cards and 2-player coalition links.",
+    description: "Limited-time 12-question culturally rooted Nigerian personality quiz with Canvas share cards and 2-player coalition links.",
     route: "/games/politician",
     userImpact: "When disabled, hides the Limited-Time Special banner from The Parlor (/games) for easy campaign sunsetting.",
     iconName: "trophy",

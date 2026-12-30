@@ -19,7 +19,7 @@ export async function generateMetadata({
   if (challenge) {
     const pol = POLITICIAN_MAP[challenge.p];
     const title = `${challenge.n} matched ${challenge.m}% ${pol.name} — Which Nigerian Politician Are You?`;
-    const description = `“${pol.tagline}” Take the 10-question cultural test on Fey to see your match and check your Coalition Compatibility with ${challenge.n}.`;
+    const description = `“${pol.tagline}” Take the 12-question cultural test on Fey to see your match and check your Coalition Compatibility with ${challenge.n}.`;
     const ogImageUrl = `/api/og/politician?c=${encodeURIComponent(params.c || "")}`;
     return {
       title,
@@ -42,11 +42,11 @@ export async function generateMetadata({
   return {
     title: "Which Nigerian Politician Are You? · Fey Parlor",
     description:
-      "10 everyday Nigerian scenarios. 90 seconds. Discover your inner Nigerian politician, your running mate, and your Political DNA.",
+      "12 everyday Nigerian scenarios. 90 seconds. Discover your inner Nigerian politician, your running mate, and your Political DNA.",
     openGraph: {
       title: "Which Nigerian Politician Are You? · Fey",
       description:
-        "10 everyday Nigerian scenarios. Discover your inner Nigerian politician, your running mate, and share your Electoral Match Card.",
+        "12 everyday Nigerian scenarios. Discover your inner Nigerian politician, your running mate, and share your Electoral Match Card.",
       type: "website",
       images: [
         {
@@ -61,7 +61,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: "Which Nigerian Politician Are You? · Fey",
       description:
-        "10 everyday Nigerian scenarios. Discover your inner Nigerian politician, your running mate, and challenge your group chat.",
+        "12 everyday Nigerian scenarios. Discover your inner Nigerian politician, your running mate, and challenge your group chat.",
       images: ["/api/og/politician"],
     },
   };

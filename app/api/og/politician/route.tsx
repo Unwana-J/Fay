@@ -237,7 +237,7 @@ export async function GET(request: NextRequest) {
                 color: "#7A1C2E",
               }}
             >
-              10 EVERYDAY NIGERIAN SCENARIOS · 90 SECONDS
+              12 EVERYDAY NIGERIAN SCENARIOS · 90 SECONDS
             </div>
 
             <div
@@ -301,7 +301,7 @@ export async function GET(request: NextRequest) {
           >
             {challenge
               ? `Check your coalition with ${challenge.n.slice(0, 16)} →`
-              : "Take the 10-question test →"}
+              : "Take the 12-question test →"}
           </div>
         </div>
       </div>

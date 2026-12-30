@@ -142,7 +142,7 @@ export default function GamesHub() {
                 className="text-[11px] font-semibold uppercase tracking-wider"
                 style={{ color: "var(--terra)" }}
               >
-                Limited-Time Special · 10 Scenarios · 90s
+                Limited-Time Special · 12 Scenarios · 90s
               </span>
             </div>
             <h2 className="font-serif text-lg sm:text-xl font-normal" style={{ color: "var(--text)" }}>

@@ -442,7 +442,7 @@ export function generatePoliticianCardCanvas(
     ctx.textAlign = "right";
     ctx.fillStyle = "#7A1C2E";
     ctx.font = "700 15px sans-serif";
-    ctx.fillText("Take the 10-question test →", W - 66, 580);
+    ctx.fillText("Take the 12-question test →", W - 66, 580);
     ctx.textAlign = "left";
   }
 
