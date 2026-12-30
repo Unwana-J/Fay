@@ -209,6 +209,43 @@ export function syncPracticeActivity(streak: number, categories?: string[], user
 }
 
 /**
+ * Syncs streak, category/plan tokens, and optional practice timestamp to the user's push subscription.
+ * When `skipLastPracticed` is true (e.g., creating or editing a Quant plan before practicing today),
+ * updates the subscription metadata without suppressing today's scheduled reminder.
+ */
+export async function recordPracticeForReminders(opts: {
+  streak: number;
+  categories?: string[];
+  userId?: string | null;
+  skipLastPracticed?: boolean;
+}): Promise<void> {
+  if (typeof window === "undefined") return;
+  let endpoint: string | null = null;
+  try {
+    endpoint = localStorage.getItem(SUBSCRIPTION_ENDPOINT_KEY);
+  } catch {
+    endpoint = null;
+  }
+  const cleanUserId =
+    typeof opts.userId === "string" && opts.userId.trim().length > 0 ? opts.userId.trim() : null;
+  if (!endpoint && !cleanUserId) return;
+
+  await fetch("/api/push/subscribe", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    keepalive: true,
+    body: JSON.stringify({
+      ...(endpoint ? { endpoint } : {}),
+      ...(cleanUserId ? { userId: cleanUserId } : {}),
+      streak: opts.streak,
+      ...(opts.categories ? { categories: opts.categories } : {}),
+      ...(opts.skipLastPracticed ? {} : { lastPracticedAt: new Date().toISOString() }),
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }),
+  }).catch(() => {});
+}
+
+/**
  * Notify active Friend Streaks that the user completed a Fey activity today.
  * Deduplicated per user + local date in localStorage so repeated rounds on the
  * same day don't spam the API. Fire-and-forget.

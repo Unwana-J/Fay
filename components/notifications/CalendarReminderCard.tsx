@@ -17,11 +17,12 @@ export default function CalendarReminderCard({
   source = "sprint",
 }: {
   variant?: CalendarReminderVariant;
-  source?: "sprint" | "profile";
+  source?: "sprint" | "profile" | "quant_plan";
 }) {
   const timeId = useId();
   const [time, setTime] = useState("18:00");
   const [feedback, setFeedback] = useState<string | null>(null);
+  const calendarKind = source === "quant_plan" ? "quant_plan" : "daily";
 
   useEffect(() => {
     setTime(getSavedCalendarTime());
@@ -35,14 +36,14 @@ export default function CalendarReminderCard({
 
   function handleAppleOutlook() {
     saveCalendarTime(time);
-    downloadDailyReminderIcs(time);
+    downloadDailyReminderIcs(time, calendarKind);
     analytics.track("calendar_reminder_added", { provider: "ics", time, source });
     setFeedback("Calendar file downloaded. Open it to add your daily reminder.");
   }
 
   function handleGoogleCalendar() {
     saveCalendarTime(time);
-    const url = buildGoogleCalendarUrl(time);
+    const url = buildGoogleCalendarUrl(time, calendarKind);
     window.open(url, "_blank", "noopener,noreferrer");
     analytics.track("calendar_reminder_added", { provider: "google", time, source });
     setFeedback("Opened Google Calendar. Tap Save to set your daily reminder.");

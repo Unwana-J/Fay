@@ -55,26 +55,49 @@ function nextOccurrence(timeHHMM: string, durationMinutes = 10): { start: Date; 
   return { start, end };
 }
 
-function getReminderUrl(): string {
-  return `${SITE_URL}/?source=calendar`;
-}
+export type CalendarReminderKind = "daily" | "quant_plan";
 
-const EVENT_TITLE = "Fey: Daily 90-second take";
-const EVENT_DESCRIPTION = `Open today's topic on Fey, read for a few minutes, and explain it out loud in 90 seconds.\n\nStart today's session: ${getReminderUrl()}`;
+function getReminderCopy(kind: CalendarReminderKind = "daily"): {
+  url: string;
+  title: string;
+  description: string;
+  uidPrefix: string;
+} {
+  if (kind === "quant_plan") {
+    const url = `${SITE_URL}/games/mathletics?tab=plan&source=calendar`;
+    return {
+      url,
+      title: "Fey: Daily Quant Practice",
+      description: `Open today's focused Quant practice set on Fey (~3 minutes, untimed).\n\nStart today's set: ${url}`,
+      uidPrefix: "fey-quant-plan",
+    };
+  }
+  const url = `${SITE_URL}/?source=calendar`;
+  return {
+    url,
+    title: "Fey: Daily 90-second take",
+    description: `Open today's topic on Fey, read for a few minutes, and explain it out loud in 90 seconds.\n\nStart today's session: ${url}`,
+    uidPrefix: "fey-daily-practice",
+  };
+}
 
 /**
  * Builds a pre-filled recurring Google Calendar event URL.
  */
-export function buildGoogleCalendarUrl(timeHHMM: string): string {
+export function buildGoogleCalendarUrl(
+  timeHHMM: string,
+  kind: CalendarReminderKind = "daily"
+): string {
   const { start, end } = nextOccurrence(timeHHMM, 10);
   const dates = `${formatLocalDateStamp(start)}/${formatLocalDateStamp(end)}`;
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const copy = getReminderCopy(kind);
 
   const params = new URLSearchParams({
     action: "TEMPLATE",
-    text: EVENT_TITLE,
-    details: EVENT_DESCRIPTION,
-    location: getReminderUrl(),
+    text: copy.title,
+    details: copy.description,
+    location: copy.url,
     dates,
     recur: "RRULE:FREQ=DAILY",
     ctz: tz,
@@ -95,10 +118,14 @@ function escapeIcsText(text: string): string {
  * Builds an RFC 5545 .ics string for Apple Calendar, Outlook, and other calendar apps.
  * Uses floating local time so the reminder stays pinned to the user's chosen clock time.
  */
-export function buildDailyReminderIcs(timeHHMM: string): string {
+export function buildDailyReminderIcs(
+  timeHHMM: string,
+  kind: CalendarReminderKind = "daily"
+): string {
   const { start, end } = nextOccurrence(timeHHMM, 10);
-  const url = getReminderUrl();
-  const uid = `fey-daily-practice-${timeHHMM.replace(":", "")}@fey.lokinlabs.com.ng`;
+  const copy = getReminderCopy(kind);
+  const url = copy.url;
+  const uid = `${copy.uidPrefix}-${timeHHMM.replace(":", "")}@fey.lokinlabs.com.ng`;
   const dtStamp = formatUtcStamp(new Date());
 
   const lines = [
@@ -113,13 +140,17 @@ export function buildDailyReminderIcs(timeHHMM: string): string {
     `DTSTART:${formatLocalDateStamp(start)}`,
     `DTEND:${formatLocalDateStamp(end)}`,
     "RRULE:FREQ=DAILY",
-    `SUMMARY:${escapeIcsText(EVENT_TITLE)}`,
-    `DESCRIPTION:${escapeIcsText(EVENT_DESCRIPTION)}`,
+    `SUMMARY:${escapeIcsText(copy.title)}`,
+    `DESCRIPTION:${escapeIcsText(copy.description)}`,
     `URL:${url}`,
     `LOCATION:${escapeIcsText(url)}`,
     "BEGIN:VALARM",
     "ACTION:DISPLAY",
-    `DESCRIPTION:${escapeIcsText("Time for today's 90-second take on Fey.")}`,
+    `DESCRIPTION:${escapeIcsText(
+      kind === "quant_plan"
+        ? "Time for today's Quant practice set on Fey."
+        : "Time for today's 90-second take on Fey."
+    )}`,
     "TRIGGER:PT0M",
     "END:VALARM",
     "END:VEVENT",
@@ -132,14 +163,17 @@ export function buildDailyReminderIcs(timeHHMM: string): string {
 /**
  * Triggers a browser download of the recurring .ics calendar file.
  */
-export function downloadDailyReminderIcs(timeHHMM: string): void {
+export function downloadDailyReminderIcs(
+  timeHHMM: string,
+  kind: CalendarReminderKind = "daily"
+): void {
   if (typeof window === "undefined") return;
-  const ics = buildDailyReminderIcs(timeHHMM);
+  const ics = buildDailyReminderIcs(timeHHMM, kind);
   const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = objectUrl;
-  link.download = "fey-daily-practice.ics";
+  link.download = kind === "quant_plan" ? "fey-quant-plan.ics" : "fey-daily-practice.ics";
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

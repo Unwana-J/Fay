@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   Zap,
   User,
+  Target,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { MathView } from "@/components/math/MathView";
@@ -58,6 +59,7 @@ import { generateMathleticsCardCanvas } from "@/lib/mathletics-card-canvas";
 import { useAppStore } from "@/store/useAppStore";
 import MathleticsLeagueLounge from "@/components/mathletics/MathleticsLeagueLounge";
 import CreateMathleticsLeagueModal from "@/components/mathletics/CreateMathleticsLeagueModal";
+import QuantPracticePlan from "@/components/mathletics/QuantPracticePlan";
 
 export interface ChallengerInfo {
   name: string;
@@ -84,18 +86,31 @@ export default function MathleticsGameClient({
     seenMathleticsQuestionIds,
     markMathleticsQuestionsSeen,
     saveMathleticsRound,
+    recordQuantArenaAnswers,
     addXP,
   } = useAppStore();
 
-  // Mode & Navigation
-  const [activeTab, setActiveTab] = useState<"arena" | "titans" | "leagues">("arena");
+  // Mode & Navigation — Lead with Daily Quant unless arriving via a shared Head-to-Head challenge link
+  const [activeTab, setActiveTab] = useState<"arena" | "plan" | "titans" | "leagues">(() =>
+    initialChallenge || challengerInfo ? "arena" : "plan"
+  );
+  const [planQuickAction, setPlanQuickAction] = useState<"practice" | "diagnostic" | "recheck" | null>(
+    () => {
+      if (typeof window === "undefined") return null;
+      const start = new URLSearchParams(window.location.search).get("start");
+      if (start === "practice" || start === "diagnostic" || start === "recheck") {
+        return start;
+      }
+      return null;
+    }
+  );
   const [gameState, setGameState] = useState<"setup" | "playing" | "summary">("setup");
   const [showCreateDuelModal, setShowCreateDuelModal] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "leagues" || tab === "titans" || tab === "arena") {
+    if (tab === "leagues" || tab === "titans" || tab === "arena" || tab === "plan") {
       setActiveTab(tab);
     }
   }, []);
@@ -569,6 +584,15 @@ export default function MathleticsGameClient({
       challengerScore: isChallengerMode ? activeChallengerScore : undefined,
     });
 
+    // Also gently feed Arena answers into the Practice Plan Math Profile & review queue
+    recordQuantArenaAnswers(
+      userAnswers.map((a) => ({
+        question: a.question,
+        isCorrect: a.isCorrect,
+        timeSpentSeconds: a.timeSpentSeconds,
+      }))
+    );
+
     // Trigger celebration confetti on high scores
     if (pct >= 70) {
       try {
@@ -593,6 +617,7 @@ export default function MathleticsGameClient({
     addXP,
     markMathleticsQuestionsSeen,
     saveMathleticsRound,
+    recordQuantArenaAnswers,
   ]);
 
   // Share Challenge Link Creator
@@ -693,6 +718,18 @@ export default function MathleticsGameClient({
     setActiveTab("arena");
   };
 
+  const handleReturnHome = () => {
+    setIsTimerActive(false);
+    setSelectedOption(null);
+    setIsAnswerRevealed(false);
+    setDismissedChallenger(true);
+    if (typeof window !== "undefined" && window.location.search) {
+      router.replace("/games/mathletics");
+    }
+    setGameState("setup");
+    setActiveTab("plan");
+  };
+
   return (
     <div className="min-h-full md:min-h-dvh py-8 px-4 sm:px-6 max-w-4xl mx-auto">
       {/* ── Top Back Navigation Bar ── */}
@@ -720,41 +757,47 @@ export default function MathleticsGameClient({
       {/* ── Top Header Navigation ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span
-              className="text-xs font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border"
-              style={{
-                backgroundColor: "rgba(68, 78, 44, 0.08)",
-                borderColor: "var(--olive)",
-                color: "var(--olive)",
-              }}
-            >
-              Mental Arena
-            </span>
-            <span className="text-xs" style={{ color: "var(--text-dim)" }}>
-              {questionTimerSeconds}s Sprint
-            </span>
-          </div>
           <button
             type="button"
-            onClick={handleReturnToSetup}
+            onClick={handleReturnHome}
             className="text-left cursor-pointer hover:opacity-80 transition-opacity"
-            title="Return to Quant Dashboard"
+            title="Return to Daily Quant"
           >
             <h1 className="font-space text-3xl sm:text-4xl font-bold" style={{ color: "var(--text)" }}>
               Quant
             </h1>
           </button>
+          <p className="text-xs mt-0.5" style={{ color: "var(--text-dim)" }}>
+            Daily mental math training, speed sprints &amp; friend leagues
+          </p>
         </div>
 
-        {/* Navigation Tabs */}
+        {/* Navigation Tabs — Daily Quant leads, Speed Sprint / Leagues / Titans as side quests */}
         <div
-          className="flex p-1 rounded-2xl border self-start sm:self-auto relative"
+          className="flex p-1 rounded-2xl border self-start sm:self-auto relative overflow-x-auto max-w-full"
           style={{ borderColor: "var(--border-dim)", backgroundColor: "var(--surface)" }}
         >
           <button
+            onClick={handleReturnHome}
+            className="relative flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer z-10 whitespace-nowrap"
+          >
+            {activeTab === "plan" && (
+              <motion.div
+                layoutId="activeMathleticsTab"
+                transition={{ type: "spring", stiffness: 450, damping: 32 }}
+                className="absolute inset-0 rounded-xl z-[-1] shadow-xs"
+                style={{ backgroundColor: "var(--olive)" }}
+              />
+            )}
+            <Target className={`w-3.5 h-3.5 ${activeTab === "plan" ? "text-white" : "text-[var(--text-dim)]"}`} />
+            <span className={activeTab === "plan" ? "text-white" : "text-[var(--text-dim)] hover:text-[var(--text)]"}>
+              Daily Quant
+            </span>
+          </button>
+
+          <button
             onClick={handleReturnToSetup}
-            className="relative flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer z-10"
+            className="relative flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer z-10 whitespace-nowrap"
           >
             {activeTab === "arena" && (
               <motion.div
@@ -764,15 +807,15 @@ export default function MathleticsGameClient({
                 style={{ backgroundColor: "var(--terra)" }}
               />
             )}
-            <User className={`w-3.5 h-3.5 ${activeTab === "arena" ? "text-white" : "text-[var(--text-dim)]"}`} />
+            <Timer className={`w-3.5 h-3.5 ${activeTab === "arena" ? "text-white" : "text-[var(--text-dim)]"}`} />
             <span className={activeTab === "arena" ? "text-white" : "text-[var(--text-dim)] hover:text-[var(--text)]"}>
-              Arena
+              Speed Sprint
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab("leagues")}
-            className="relative flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer z-10"
+            className="relative flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer z-10 whitespace-nowrap"
           >
             {activeTab === "leagues" && (
               <motion.div
@@ -790,7 +833,7 @@ export default function MathleticsGameClient({
 
           <button
             onClick={() => setActiveTab("titans")}
-            className="relative flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer z-10"
+            className="relative flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer z-10 whitespace-nowrap"
           >
             {activeTab === "titans" && (
               <motion.div
@@ -807,6 +850,26 @@ export default function MathleticsGameClient({
           </button>
         </div>
       </div>
+
+      {/* ── DAILY QUANT TAB VIEW (DEFAULT HOME) ── */}
+      {activeTab === "plan" && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <QuantPracticePlan
+            onSwitchToArena={handleReturnToSetup}
+            onOpenLeagues={() => setActiveTab("leagues")}
+            onOpenTitans={() => setActiveTab("titans")}
+            onCreateDuel={() => setShowCreateDuelModal(true)}
+            bestScoreLabel={`${leaderboard.userEntry.bestScore}/${leaderboard.userEntry.bestTotal} (${leaderboard.userEntry.bestPct}%)`}
+            bestAgilityScore={leaderboard.userEntry.bestAgilityScore}
+            activeLeagueCount={activeLeaguePreviews.length}
+            initialAction={planQuickAction}
+            onConsumeInitialAction={() => setPlanQuickAction(null)}
+          />
+        </motion.div>
+      )}
 
       {/* ── LEAGUES TAB VIEW ── */}
       {activeTab === "leagues" && (

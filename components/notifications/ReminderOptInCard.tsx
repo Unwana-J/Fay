@@ -15,7 +15,7 @@ import {
 } from "@/lib/push-notifications";
 
 type ModalState = "hidden" | "ask" | "ios-install" | "working" | "done" | "denied";
-export type ReminderPromptContext = "sprint" | "league" | "classroom";
+export type ReminderPromptContext = "sprint" | "league" | "classroom" | "quant_plan";
 
 /**
  * Centered soft-ask popup for practice & league reminders, shown ~900ms after a milestone
@@ -171,6 +171,8 @@ export default function ReminderOptInCard({
                     ? "Don't miss the next drop"
                     : context === "classroom"
                     ? "Hear when friends record"
+                    : context === "quant_plan"
+                    ? "Stay on track with your Quant plan"
                     : "Keep this going?"}
                 </h3>
                 {streak > 0 && context === "sprint" && state !== "done" && state !== "denied" && (
@@ -193,6 +195,12 @@ export default function ReminderOptInCard({
                     <>
                       Get notified when someone in your Classroom records a take, unlocks the next
                       topic, or leaves a margin note. Never late at night.
+                    </>
+                  ) : context === "quant_plan" ? (
+                    <>
+                      I&apos;ll send one gentle daily nudge around{" "}
+                      <strong style={{ color: "var(--text)" }}>{timeLabel}</strong>, linked straight
+                      to today&apos;s Quant practice set. Skips automatically once you finish for the day.
                     </>
                   ) : (
                     <>

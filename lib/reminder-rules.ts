@@ -10,6 +10,7 @@
  */
 
 import { TOPIC_BANK, type Topic } from "@/lib/topics";
+import { parseQuantPlanToken } from "@/lib/quant-plan";
 
 export const QUIET_START_MIN = 22 * 60;
 export const QUIET_END_MIN = 8 * 60;
@@ -121,7 +122,9 @@ const MAX_TOPIC_CHARS = 110;
 
 /** Deterministic per user per day, drawn only from the user's chosen categories. */
 export function pickTopicForReminder(row: Pick<PushSubscriptionRow, "endpoint" | "categories">, date: string): Topic {
-  const cats = Array.isArray(row.categories) ? row.categories : [];
+  const cats = (Array.isArray(row.categories) ? row.categories : []).filter(
+    (c) => typeof c === "string" && !c.startsWith("__quant:")
+  );
   const short = (t: Topic) => t.text.length <= MAX_TOPIC_CHARS && t.difficulty !== "Expert";
   const inCats = TOPIC_BANK.filter((t) => short(t) && (cats.length === 0 || cats.includes(t.category)));
   const pool = inCats.length > 0 ? inCats : TOPIC_BANK.filter(short);
@@ -272,6 +275,31 @@ export function diagnoseReminder(row: PushSubscriptionRow, now: Date): ReminderD
       };
       return { plan, reason: "planned_farewell" };
     }
+
+    // If the user has an active Quant Practice Plan, tailor the single daily reminder to it
+    const quantMeta = parseQuantPlanToken(row.categories);
+    if (quantMeta && quantMeta.completedDays < quantMeta.totalDays) {
+      const nextDay = quantMeta.completedDays + 1;
+      const isFinalDay = nextDay === quantMeta.totalDays;
+      const plan: ReminderPlan = {
+        kind: "daily",
+        payload: {
+          title: isFinalDay
+            ? `Final day of your ${quantMeta.totalDays}-day Quant plan`
+            : `Day ${nextDay} of ${quantMeta.totalDays}: Quant practice`,
+          body: isFinalDay
+            ? `Finish your last set on ${quantMeta.focusLabel}, then take your Level Re-Check.`
+            : `Today's focused set on ${quantMeta.focusLabel} is ready. Takes about 3 minutes.`,
+          url: "/games/mathletics?tab=plan",
+          tag: "fey-daily",
+          template: isFinalDay ? "quant_plan_final_day" : "quant_plan_daily",
+        },
+        ttlSeconds: 4 * 3600,
+        urgency: "normal",
+      };
+      return { plan, reason: "planned_daily" };
+    }
+
     const t = chooseTemplate(DAILY_TEMPLATES, ctx, row.last_template, seed);
     const plan: ReminderPlan = {
       kind: "daily",

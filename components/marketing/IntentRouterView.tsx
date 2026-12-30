@@ -356,7 +356,7 @@ export default function IntentRouterView({
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: "var(--text)" }}>
                       <Calculator size={14} style={{ color: "var(--olive)" }} />
-                      Quant (25s Mental Math)
+                      Daily Quant (Adaptive Math &amp; Speed Sprints)
                     </span>
                     <ArrowRight size={13} style={{ color: "var(--text-mute)" }} />
                   </div>

@@ -37,6 +37,7 @@ import OnboardingModal from "@/components/auth/OnboardingModal";
 import InstallAppCard from "@/components/notifications/InstallAppCard";
 import InstalledReminderCard from "@/components/notifications/InstalledReminderCard";
 import { useInitialOnboarded } from "@/components/ui/AppLayout";
+import { shortCategoryName } from "@/lib/quant-plan";
 
 const DAYS_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -248,6 +249,7 @@ export default function Dashboard() {
     sessions,
     triviaHistory = [],
     mathleticsHistory = [],
+    quantPlan,
     articulateHistory = [],
     activeSession,
     settings,
@@ -676,16 +678,16 @@ export default function Dashboard() {
       {
         id: "mathletics",
         title: "Quant",
-        description: "25-second rapid mental calculation, algebra, and geometry speed duels.",
+        description: "Daily mental math training, adaptive level checks, and 25s speed sprints.",
         mainEmoji: "📐",
-        bgEmoji1: "⚡",
+        bgEmoji1: "🧮",
         bgEmoji2: "🎲",
         href: "/games/mathletics",
         color: "rgb(45, 106, 79)",
         accentBg: "rgba(45, 106, 79, 0.12)",
-        badge: "Speed Run",
-        ctaLeft: "Speed Arena",
-        ctaRight: "Duel",
+        badge: "Daily Quant",
+        ctaLeft: "Daily Quant",
+        ctaRight: "Speed Sprint",
         enabled: enableMathletics,
       },
     ].filter((g) => g.enabled);
@@ -1624,6 +1626,101 @@ export default function Dashboard() {
           </div>
         </motion.div>
       )}
+
+      {/* ── Active Quant Practice Plan Reminder ── */}
+      {enableMathletics && quantPlan?.activePlan && (() => {
+        const plan = quantPlan.activePlan;
+        const today = todayStr();
+        const doneCount = plan.completedDates.length;
+        const doneToday = plan.completedDates.includes(today);
+        const planFinished = doneCount >= plan.durationDays;
+        const needsRecheck = planFinished && !plan.recheckAssessment;
+        const displayDay = Math.min(doneCount + (doneToday ? 0 : 1), plan.durationDays);
+        const progressPct = Math.min(100, Math.round((doneCount / plan.durationDays) * 100));
+
+        return (
+          <motion.div
+            variants={cardVariants}
+            className="mb-8 rounded-2xl border p-5 bg-[var(--bg-card)]"
+            style={{ borderColor: doneToday && !needsRecheck ? "var(--border-dim)" : "var(--olive)" }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-2">
+                  {doneToday && !needsRecheck ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: "var(--olive)" }} />
+                  ) : (
+                    <Target className="w-4 h-4 shrink-0" style={{ color: "var(--olive)" }} />
+                  )}
+                  <span
+                    className="text-[11px] font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--olive-text)" }}
+                  >
+                    Daily Quant ·{" "}
+                    {planFinished ? "Plan Complete" : `Day ${displayDay} of ${plan.durationDays}`}
+                  </span>
+                </div>
+
+                <h3 className="font-serif font-semibold text-base text-[var(--text)]">
+                  {needsRecheck
+                    ? "Take your Level Re-Check to see your progress"
+                    : doneToday
+                    ? `Day ${doneCount} of ${plan.durationDays} complete`
+                    : `${plan.dailyQuestionCount} focused questions ready (~${plan.dailyQuestionCount <= 5 ? 2 : plan.dailyQuestionCount <= 7 ? 3 : 5} min)`}
+                </h3>
+
+                <p className="text-xs text-[var(--text-dim)] truncate">
+                  Focus: {plan.focusCategories.map(shortCategoryName).join(" · ")}
+                </p>
+              </div>
+
+              <Link
+                href={
+                  needsRecheck
+                    ? "/games/mathletics?tab=plan&start=recheck"
+                    : doneToday
+                    ? "/games/mathletics?tab=plan"
+                    : "/games/mathletics?tab=plan&start=practice"
+                }
+                className="px-4 py-2 rounded-xl text-xs font-semibold shrink-0 transition-opacity hover:opacity-90"
+                style={
+                  doneToday && !needsRecheck
+                    ? {
+                        border: "1px solid var(--border)",
+                        color: "var(--text)",
+                        background: "var(--bg-input)",
+                      }
+                    : {
+                        backgroundColor: "var(--terra)",
+                        color: "#ffffff",
+                      }
+                }
+              >
+                {needsRecheck
+                  ? "Take Re-Check"
+                  : doneToday
+                  ? "View Plan"
+                  : "Start Today's Practice"}
+              </Link>
+            </div>
+
+            <div className="mt-3.5 flex items-center gap-3">
+              <div
+                className="h-1.5 flex-1 rounded-full overflow-hidden"
+                style={{ background: "var(--border-dim)" }}
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{ width: `${progressPct}%`, background: "var(--olive)" }}
+                />
+              </div>
+              <span className="font-mono text-[11px] text-[var(--text-mute)] shrink-0">
+                {doneCount}/{plan.durationDays} days
+              </span>
+            </div>
+          </motion.div>
+        );
+      })()}
 
       {/* ── Daily Quests (De-boxed editorial notebook checklist) ── */}
       <motion.div

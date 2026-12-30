@@ -3,8 +3,11 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useEffect } from "react";
-import { ChevronRight, Sparkles } from "lucide-react";
+import { ChevronRight, Sparkles, Target, CheckCircle2 } from "lucide-react";
 import { useFeatureStore } from "@/store/useFeatureStore";
+import { useAppStore } from "@/store/useAppStore";
+import { shortCategoryName } from "@/lib/quant-plan";
+import { todayStr } from "@/lib/utils";
 import ActiveArenasShowcase from "@/components/games/ActiveArenasShowcase";
 import GameSeoGuide from "@/components/seo/GameSeoGuide";
 import JsonLd, { breadcrumbJsonLd, faqJsonLd, gamesJsonLd } from "@/components/seo/JsonLd";
@@ -12,9 +15,23 @@ import { GAME_SEO_CONTENT } from "@/lib/seo";
 
 export default function GamesHub() {
   const { features, fetchFeatures } = useFeatureStore();
+  const quantPlan = useAppStore((s) => s.quantPlan);
   useEffect(() => {
     fetchFeatures();
   }, [fetchFeatures]);
+
+  const activeQuantPlan = quantPlan?.activePlan ?? null;
+  const today = todayStr();
+  const quantDoneCount = activeQuantPlan ? activeQuantPlan.completedDates.length : 0;
+  const quantDoneToday = Boolean(activeQuantPlan?.completedDates.includes(today));
+  const quantFinished = Boolean(activeQuantPlan && quantDoneCount >= activeQuantPlan.durationDays);
+  const quantNeedsRecheck = Boolean(quantFinished && !activeQuantPlan?.recheckAssessment);
+  const quantDisplayDay = activeQuantPlan
+    ? Math.min(quantDoneCount + (quantDoneToday ? 0 : 1), activeQuantPlan.durationDays)
+    : 0;
+  const quantPct = activeQuantPlan
+    ? Math.min(100, Math.round((quantDoneCount / activeQuantPlan.durationDays) * 100))
+    : 0;
 
   const allGames = [
     {
@@ -65,7 +82,7 @@ export default function GamesHub() {
     {
       id: "mathletics",
       title: "Quant",
-      description: "25-second mental math, algebra, probability, and geometry challenges. Sharpen your quantitative intuition.",
+      description: "Daily mental math training, adaptive level checks, 25s speed sprints, and friend leagues.",
       mainEmoji: "📐",
       bgEmoji1: "🧮",
       bgEmoji2: "🎲",
@@ -73,8 +90,15 @@ export default function GamesHub() {
       color: "rgb(45, 106, 79)",
       accentBg: "rgba(45, 106, 79, 0.12)",
       accentBorder: "rgba(45, 106, 79, 0.28)",
-      tags: ["Mental Math", "Logic", "Speed Duel"],
-      isNew: true,
+      tags: ["Daily Quant", "Level Check", "Speed Sprint"],
+      isNew: !activeQuantPlan,
+      liveBadge: activeQuantPlan
+        ? quantNeedsRecheck
+          ? "Re-Check Ready"
+          : quantDoneToday
+          ? `Day ${quantDoneCount}/${activeQuantPlan.durationDays} · Done`
+          : `Day ${quantDisplayDay}/${activeQuantPlan.durationDays} · Ready`
+        : undefined,
       enabled: features?.enableMathletics ?? true,
     },
     {
@@ -104,6 +128,94 @@ export default function GamesHub() {
 
       {/* ── Active Live Games (hidden when empty so the 4 game cards sit cleanly above the fold) ── */}
       <ActiveArenasShowcase showParlorLinks={false} hideWhenEmpty={true} className="mb-8" />
+
+      {/* ── Active Daily Quant Challenge Banner ── */}
+      {(features?.enableMathletics ?? true) && activeQuantPlan && (
+        <div
+          className="mb-8 rounded-3xl p-5 sm:p-6 surface border shadow-xs space-y-3"
+          style={{
+            borderColor:
+              quantDoneToday && !quantNeedsRecheck
+                ? "var(--border-dim)"
+                : "rgba(68, 78, 44, 0.45)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                {quantDoneToday && !quantNeedsRecheck ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: "var(--olive)" }} />
+                ) : (
+                  <Target className="w-4 h-4 shrink-0" style={{ color: "var(--olive)" }} />
+                )}
+                <span
+                  className="text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: "var(--olive-text)" }}
+                >
+                  Daily Quant ·{" "}
+                  {quantFinished
+                    ? "Plan Complete"
+                    : `Day ${quantDisplayDay} of ${activeQuantPlan.durationDays}`}
+                </span>
+              </div>
+              <h2 className="font-serif text-lg font-bold" style={{ color: "var(--text)" }}>
+                {quantNeedsRecheck
+                  ? "Ready for your Level Re-Check"
+                  : quantDoneToday
+                  ? `Day ${quantDoneCount} of ${activeQuantPlan.durationDays} complete`
+                  : `${activeQuantPlan.dailyQuestionCount} focused questions waiting (~${activeQuantPlan.dailyQuestionCount <= 5 ? 2 : activeQuantPlan.dailyQuestionCount <= 7 ? 3 : 5} min)`}
+              </h2>
+              <p className="text-xs truncate" style={{ color: "var(--text-dim)" }}>
+                Focus: {activeQuantPlan.focusCategories.map(shortCategoryName).join(" · ")}
+              </p>
+            </div>
+
+            <Link
+              href={
+                quantNeedsRecheck
+                  ? "/games/mathletics?tab=plan&start=recheck"
+                  : quantDoneToday
+                  ? "/games/mathletics?tab=plan"
+                  : "/games/mathletics?tab=plan&start=practice"
+              }
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 transition-opacity hover:opacity-90"
+              style={
+                quantDoneToday && !quantNeedsRecheck
+                  ? {
+                      border: "1px solid var(--border)",
+                      color: "var(--text)",
+                      background: "var(--bg-input)",
+                    }
+                  : {
+                      backgroundColor: "var(--terra)",
+                      color: "#ffffff",
+                    }
+              }
+            >
+              {quantNeedsRecheck
+                ? "Take Re-Check"
+                : quantDoneToday
+                ? "Open Daily Quant"
+                : "Start Today's Practice"}
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div
+              className="h-1.5 flex-1 rounded-full overflow-hidden"
+              style={{ background: "var(--border-dim)" }}
+            >
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{ width: `${quantPct}%`, background: "var(--olive)" }}
+              />
+            </div>
+            <span className="font-mono text-[11px] shrink-0" style={{ color: "var(--text-dim)" }}>
+              {quantDoneCount}/{activeQuantPlan.durationDays} days
+            </span>
+          </div>
+        </div>
+      )}
 
       {games.length === 0 && (
         <div className="surface rounded-3xl p-10 border text-center" style={{ borderColor: "var(--border-dim)" }}>
@@ -164,11 +276,18 @@ export default function GamesHub() {
                 >
                   {game.mainEmoji}
                 </div>
-                {game.isNew && (
+                {"liveBadge" in game && game.liveBadge ? (
+                  <span
+                    className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white shadow-sm"
+                    style={{ backgroundColor: "var(--olive)" }}
+                  >
+                    {game.liveBadge}
+                  </span>
+                ) : game.isNew ? (
                   <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full text-white bg-black/90 shadow-sm">
                     <Sparkles size={10} /> New
                   </span>
-                )}
+                ) : null}
               </div>
 
               {/* Text Content */}

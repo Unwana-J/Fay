@@ -366,36 +366,36 @@ export const GAME_SEO_CONTENT: Record<GameSeoKey, GameSeoContent> = {
   },
   mathletics: {
     key: "mathletics",
-    title: "Quant: Free 25-Second Mental Math & Quantitative Reasoning Game · Fey",
+    title: "Daily Quant: Adaptive Mental Math Training & 25s Speed Sprints · Fey",
     description:
-      "Sharpen your numerical intuition with Quant on Fey. Solve 25-second mental math, algebra, probability, and geometry puzzles, learn fast shortcuts, and duel friends with 1v1 challenge links.",
+      "Diagnose your math level with a 3-minute adaptive check, fix weak areas daily with untimed shortcut training and a personal Review Notebook, or duel friends in 25-second Speed Sprints.",
     keywords: [
-      "mental math game",
-      "quantitative reasoning game",
+      "daily mental math training",
+      "adaptive math level check",
+      "quantitative reasoning practice",
       "fast math game online",
-      "smart math puzzles",
       "probability and algebra quiz",
       "brain training math game",
       "1v1 math duel online",
     ],
     canonicalPath: "/games/mathletics",
     breadcrumbName: "Quant",
-    eyebrow: "About Quant",
-    heading: "Fast 25-Second Mental Math & Quantitative Reasoning Duels",
+    eyebrow: "About Daily Quant",
+    heading: "Adaptive Daily Math Training & 25-Second Speed Sprints",
     intro:
-      "Quant is a fast-paced mental calculation and quantitative reasoning game built to train pattern recognition, estimation, and speed under pressure. Every puzzle is designed to be solved mentally in 25 seconds once you spot the clean shortcut.",
+      "Daily Quant pairs a structured learning path with fast mental calculation duels. Start with a 12-question adaptive Level Check across 6 math domains, build a 7, 14, or 30-day practice plan that targets your weak areas, and jump into 25-second Speed Sprints or friend Leagues whenever you want a side quest.",
     howToPlay: [
       {
-        title: "25 Seconds Per Problem",
-        body: "Tackle rapid-fire mental arithmetic, percentages, algebra, probability, and geometry problems without reaching for a calculator.",
+        title: "12-Question Adaptive Level Check",
+        body: "Find your baseline across mental arithmetic, algebra, probability, geometry, number theory, and quantitative reasoning in about 3 minutes—untimed and pressure-free.",
       },
       {
-        title: "Learn the Shortcut After Every Round",
-        body: "Review step-by-step mental math breakdowns after your run so you spot the fastest route the next time a similar pattern appears.",
+        title: "Daily Practice & Personal Review Notebook",
+        body: "Work through balanced daily sets (60% focus areas, 25% spaced review, 15% confidence builders), jot rules in your own words, and retry misses right away.",
       },
       {
-        title: "Challenge Friends on the Exact Same Set",
-        body: "Share a 1v1 duel link or host a group challenge to compare accuracy and speed head-to-head on the same questions.",
+        title: "Speed Sprints & Friend Leagues",
+        body: "Test your reflexes under the 25-second clock, climb the Titans board, or share a 1v1 duel link so friends tackle the exact same problems.",
       },
     ],
     faq: [

@@ -21,6 +21,15 @@ import {
   syncStateToCloud,
   syncSessionToCloud,
 } from "@/lib/auth-sync";
+import {
+  INITIAL_QUANT_PLAN_STATE,
+  updateSkillsAndMissedQueue,
+  type QuantPlanState,
+  type QuantAssessmentSnapshot,
+  type QuantPracticePlan,
+  type QuantAnswerRecord,
+} from "@/lib/quant-plan";
+import type { MathleticsCategory } from "@/lib/mathletics-questions";
 
 export interface CompletedSession {
   id: string;
@@ -167,6 +176,17 @@ export function reconcileStreakState(state: any): StreakData {
         const d = new Date(m.timestamp);
         activityDates.add(formatDateToIso(d));
       }
+    }
+  }
+
+  if (Array.isArray(state?.quantPlan?.activePlan?.completedDates)) {
+    for (const d of state.quantPlan.activePlan.completedDates) {
+      if (typeof d === "string") activityDates.add(d);
+    }
+  }
+  if (Array.isArray(state?.quantPlan?.assessmentHistory)) {
+    for (const a of state.quantPlan.assessmentHistory) {
+      if (a?.date) activityDates.add(a.date);
     }
   }
 
@@ -436,6 +456,9 @@ export interface AppState {
   seenMathleticsQuestionIds: string[];
   mathleticsHistory: MathleticsHistoryItem[];
 
+  // Quant Practice Plan (Level Check, daily plan, mastery & spaced review)
+  quantPlan: QuantPlanState;
+
   // Actions
   startSession: (
     topic: Topic,
@@ -475,6 +498,30 @@ export interface AppState {
   resetSeenMathleticsQuestions: () => void;
   saveMathleticsRound: (round: Omit<MathleticsHistoryItem, "id" | "timestamp" | "date">) => void;
   clearMathleticsHistory: () => void;
+
+  // Quant Practice Plan actions
+  saveQuantAssessment: (
+    snapshot: QuantAssessmentSnapshot,
+    answers?: QuantAnswerRecord[],
+    isRecheck?: boolean
+  ) => void;
+  startQuantPracticePlan: (config: {
+    durationDays: 7 | 14 | 30;
+    dailyQuestionCount: 5 | 7 | 10;
+    focusCategories: MathleticsCategory[];
+    baselineAssessment?: QuantAssessmentSnapshot | null;
+  }) => QuantPracticePlan;
+  updateQuantPracticePlan: (
+    patch: Partial<Pick<QuantPracticePlan, "durationDays" | "dailyQuestionCount" | "focusCategories">>
+  ) => void;
+  completeQuantPracticeSession: (
+    answers: QuantAnswerRecord[],
+    isExtra?: boolean
+  ) => { xpEarned: number; dayNumber: number; planJustCompleted: boolean };
+  recordQuantArenaAnswers: (answers: QuantAnswerRecord[]) => void;
+  endQuantPracticePlan: () => void;
+  removeQuantMissedQuestion: (questionId: string) => void;
+  saveQuantQuestionNote: (questionId: string, category: MathleticsCategory, note: string) => void;
 
   // Articulate online room history
   articulateHistory: ArticulateHistoryItem[];
@@ -665,6 +712,7 @@ export const useAppStore = create<AppState>()(
       triviaHistory: [],
       seenMathleticsQuestionIds: [],
       mathleticsHistory: [],
+      quantPlan: INITIAL_QUANT_PLAN_STATE,
       articulateHistory: [],
       hasSeenArticulateGuide: false,
       hasSeenTriviaGuide: false,
@@ -1694,6 +1742,289 @@ export const useAppStore = create<AppState>()(
       clearMathleticsHistory: () =>
         set({ mathleticsHistory: [] }),
 
+      saveQuantAssessment: (snapshot, answers, isRecheck = false) => {
+        const state = get();
+        const today = todayStr();
+        const curr = state.quantPlan || INITIAL_QUANT_PLAN_STATE;
+        const nextHistory = [snapshot, ...(curr.assessmentHistory || [])].slice(0, 20);
+
+        let nextSkills = { ...curr.categorySkills, ...snapshot.categories };
+        let nextQueue = curr.missedQueue || [];
+        if (answers && answers.length > 0) {
+          const updated = updateSkillsAndMissedQueue(
+            { ...curr, categorySkills: nextSkills },
+            answers,
+            today
+          );
+          // Keep diagnostic category scores as authoritative baseline, while preserving missed queue
+          nextSkills = { ...updated.categorySkills, ...snapshot.categories };
+          nextQueue = updated.missedQueue;
+        }
+
+        let nextActivePlan = curr.activePlan;
+        let nextCompletedPlans = curr.completedPlans || [];
+        if (isRecheck && nextActivePlan) {
+          nextActivePlan = {
+            ...nextActivePlan,
+            recheckAssessment: snapshot,
+            status: "completed",
+            completedAt: nextActivePlan.completedAt ?? Date.now(),
+          };
+          nextCompletedPlans = [
+            nextActivePlan,
+            ...nextCompletedPlans.filter((p) => p.id !== nextActivePlan!.id),
+          ].slice(0, 20);
+        }
+
+        const updatedStreak = advanceStreakState(state.streak, today);
+        const seenMerged = Array.from(
+          new Set([...(state.seenMathleticsQuestionIds || []), ...(snapshot.questionIds || [])])
+        );
+        const xpAward = snapshot.source === "diagnostic" ? 60 : 0;
+
+        set({
+          quantPlan: {
+            ...curr,
+            latestAssessment: snapshot,
+            assessmentHistory: nextHistory,
+            categorySkills: nextSkills,
+            activePlan: nextActivePlan,
+            completedPlans: nextCompletedPlans,
+            missedQueue: nextQueue,
+          },
+          seenMathleticsQuestionIds: seenMerged,
+          streak: snapshot.source === "diagnostic" ? updatedStreak : state.streak,
+          profile:
+            xpAward > 0
+              ? { ...state.profile, xp: (state.profile.xp || 0) + xpAward }
+              : state.profile,
+        });
+
+        if (snapshot.source === "diagnostic" && state.authUserId) {
+          syncFriendStreakCheckin(state.authUserId, today, updatedStreak.current);
+        }
+      },
+
+      startQuantPracticePlan: ({
+        durationDays,
+        dailyQuestionCount,
+        focusCategories,
+        baselineAssessment,
+      }) => {
+        const state = get();
+        const today = todayStr();
+        const curr = state.quantPlan || INITIAL_QUANT_PLAN_STATE;
+        const baseline = baselineAssessment ?? curr.latestAssessment ?? null;
+        const newPlan: QuantPracticePlan = {
+          id: uid(),
+          createdAt: Date.now(),
+          startDate: today,
+          durationDays,
+          dailyQuestionCount,
+          focusCategories: focusCategories.length > 0 ? focusCategories : ["Probability & Odds"],
+          completedDates: [],
+          logs: [],
+          status: "active",
+          baselineAssessment: baseline,
+          recheckAssessment: null,
+        };
+
+        const archivedPrev =
+          curr.activePlan && curr.activePlan.completedDates.length > 0
+            ? [
+                {
+                  ...curr.activePlan,
+                  status: "completed" as const,
+                  completedAt: curr.activePlan.completedAt ?? Date.now(),
+                },
+                ...(curr.completedPlans || []).filter((p) => p.id !== curr.activePlan!.id),
+              ].slice(0, 20)
+            : curr.completedPlans || [];
+
+        set({
+          quantPlan: {
+            ...curr,
+            activePlan: newPlan,
+            completedPlans: archivedPrev,
+          },
+        });
+        return newPlan;
+      },
+
+      updateQuantPracticePlan: (patch) => {
+        const state = get();
+        const curr = state.quantPlan || INITIAL_QUANT_PLAN_STATE;
+        if (!curr.activePlan) return;
+        set({
+          quantPlan: {
+            ...curr,
+            activePlan: {
+              ...curr.activePlan,
+              ...patch,
+            },
+          },
+        });
+      },
+
+      completeQuantPracticeSession: (answers, isExtra = false) => {
+        const state = get();
+        const today = todayStr();
+        const curr = state.quantPlan || INITIAL_QUANT_PLAN_STATE;
+        const { categorySkills, missedQueue } = updateSkillsAndMissedQueue(curr, answers, today);
+
+        const correctCount = answers.filter((a) => a.isCorrect).length;
+        const totalCount = answers.length;
+        const xpEarned = Math.max(20, correctCount * 12 + (isExtra ? 10 : 25));
+
+        let nextPlan = curr.activePlan;
+        let dayNumber = nextPlan ? nextPlan.completedDates.length : 0;
+        let planJustCompleted = false;
+
+        if (nextPlan && nextPlan.status === "active") {
+          const alreadyDoneToday = nextPlan.completedDates.includes(today);
+          const nextCompletedDates = alreadyDoneToday
+            ? nextPlan.completedDates
+            : [...nextPlan.completedDates, today];
+          dayNumber = nextCompletedDates.length;
+          const reachedEnd = nextCompletedDates.length >= nextPlan.durationDays;
+          planJustCompleted = !alreadyDoneToday && reachedEnd;
+
+          const newLog = {
+            date: today,
+            dayNumber,
+            correct: correctCount,
+            total: totalCount,
+            isExtra: isExtra || alreadyDoneToday,
+            timestamp: Date.now(),
+          };
+
+          nextPlan = {
+            ...nextPlan,
+            completedDates: nextCompletedDates,
+            logs: [newLog, ...(nextPlan.logs || [])].slice(0, 120),
+            status: reachedEnd ? "completed" : "active",
+            completedAt: reachedEnd ? Date.now() : undefined,
+          };
+        }
+
+        const updatedStreak = advanceStreakState(state.streak, today);
+        const seenMerged = Array.from(
+          new Set([
+            ...(state.seenMathleticsQuestionIds || []),
+            ...answers.map((a) => a.question.id),
+          ])
+        );
+
+        set({
+          quantPlan: {
+            ...curr,
+            categorySkills,
+            missedQueue,
+            activePlan: nextPlan,
+          },
+          seenMathleticsQuestionIds: seenMerged,
+          streak: updatedStreak,
+          profile: {
+            ...state.profile,
+            xp: (state.profile.xp || 0) + xpEarned,
+          },
+        });
+
+        if (state.authUserId) {
+          syncFriendStreakCheckin(state.authUserId, today, updatedStreak.current);
+          syncStateToCloud(state.authUserId, {
+            profile: { ...state.profile, xp: (state.profile.xp || 0) + xpEarned },
+            streak: updatedStreak,
+            settings: state.settings,
+            claimedQuestIds: state.claimedQuestIds,
+          }).catch(() => {});
+        }
+
+        return { xpEarned, dayNumber, planJustCompleted };
+      },
+
+      recordQuantArenaAnswers: (answers) => {
+        const state = get();
+        const today = todayStr();
+        const curr = state.quantPlan || INITIAL_QUANT_PLAN_STATE;
+        const { categorySkills, missedQueue } = updateSkillsAndMissedQueue(curr, answers, today);
+        set({
+          quantPlan: {
+            ...curr,
+            categorySkills,
+            missedQueue,
+          },
+        });
+      },
+
+      endQuantPracticePlan: () => {
+        const state = get();
+        const curr = state.quantPlan || INITIAL_QUANT_PLAN_STATE;
+        if (!curr.activePlan) return;
+        const archived =
+          curr.activePlan.completedDates.length > 0
+            ? [
+                {
+                  ...curr.activePlan,
+                  status: "completed" as const,
+                  completedAt: curr.activePlan.completedAt ?? Date.now(),
+                },
+                ...(curr.completedPlans || []).filter((p) => p.id !== curr.activePlan!.id),
+              ].slice(0, 20)
+            : curr.completedPlans || [];
+        set({
+          quantPlan: {
+            ...curr,
+            activePlan: null,
+            completedPlans: archived,
+          },
+        });
+      },
+
+      removeQuantMissedQuestion: (questionId) => {
+        const state = get();
+        const curr = state.quantPlan || INITIAL_QUANT_PLAN_STATE;
+        set({
+          quantPlan: {
+            ...curr,
+            missedQueue: (curr.missedQueue || []).filter((m) => m.questionId !== questionId),
+          },
+        });
+      },
+
+      saveQuantQuestionNote: (questionId, category, note) => {
+        const state = get();
+        const today = todayStr();
+        const curr = state.quantPlan || INITIAL_QUANT_PLAN_STATE;
+        const cleanNote = note.trim();
+        const queue = [...(curr.missedQueue || [])];
+        const idx = queue.findIndex((m) => m.questionId === questionId);
+
+        if (idx >= 0) {
+          queue[idx] = {
+            ...queue[idx],
+            userNote: cleanNote || undefined,
+          };
+        } else if (cleanNote) {
+          queue.unshift({
+            questionId,
+            category,
+            missedAt: today,
+            nextReviewDate: today,
+            missCount: 0,
+            consecutiveCorrect: 0,
+            userNote: cleanNote,
+          });
+        }
+
+        set({
+          quantPlan: {
+            ...curr,
+            missedQueue: queue.slice(0, 60),
+          },
+        });
+      },
+
       saveArticulateRoom: (item) => {
         const state = get();
         const today = todayStr();
@@ -1870,7 +2201,7 @@ export const useAppStore = create<AppState>()(
 
     {
       name: "fey-app-store",
-      version: 11,
+      version: 12,
       storage: createJSONStorage(() => safeLocalStorage),
       partialize: (state) => {
         const rest = { ...state };
@@ -2023,6 +2354,14 @@ export const useAppStore = create<AppState>()(
         if (fromVersion === undefined || fromVersion < 11) {
           state.hasSeenArticulateGuide = typeof state?.hasSeenArticulateGuide === "boolean" ? state.hasSeenArticulateGuide : false;
           state.hasSeenTriviaGuide = typeof state?.hasSeenTriviaGuide === "boolean" ? state.hasSeenTriviaGuide : false;
+        }
+
+        // v11 → v12: Ensure quantPlan state exists
+        if (fromVersion === undefined || fromVersion < 12 || !state.quantPlan) {
+          state.quantPlan = {
+            ...INITIAL_QUANT_PLAN_STATE,
+            ...(state?.quantPlan ?? {}),
+          };
         }
 
         state.hasSeenArticulateGuide = typeof state?.hasSeenArticulateGuide === "boolean" ? state.hasSeenArticulateGuide : false;
