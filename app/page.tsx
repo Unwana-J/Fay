@@ -1089,9 +1089,9 @@ export default function Dashboard() {
             style={{
               background: "#FCFBF8",
               borderColor: "var(--border)",
-              borderTop: "4px solid var(--terra)",
             }}
           >
+            <div className="absolute inset-x-0 top-0 h-1 bg-[var(--terra)] pointer-events-none" aria-hidden="true" />
         {activeSession ? (
           /* Resume in-progress session */
           <div>
@@ -1348,7 +1348,7 @@ export default function Dashboard() {
               <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
                 <button
                   onClick={handleStartImpromptu}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-base)] text-xs font-semibold text-[var(--text)] whitespace-nowrap transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-base)] text-xs font-semibold text-[var(--text)] whitespace-nowrap transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer"
                   title="Already know the concept? Skip research and articulate immediately"
                 >
                   <Zap size={14} className="text-[var(--gold)] shrink-0" />
@@ -1357,7 +1357,7 @@ export default function Dashboard() {
 
                 <button
                   onClick={handleSkipTopic}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-base)] hover:bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-dim)] hover:text-[var(--text)] whitespace-nowrap transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-base)] hover:bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-dim)] hover:text-[var(--text)] whitespace-nowrap transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer"
                   title="Pick another question from your preferences"
                 >
                   <Shuffle size={14} className="shrink-0" />
@@ -1372,7 +1372,7 @@ export default function Dashboard() {
                     onClick={() => {
                       queueTopicNextAvailableDay(suggestedTopic);
                     }}
-                    className="w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[var(--olive)]/40 bg-[var(--bg-card)] hover:border-[var(--olive)] text-xs font-semibold text-[var(--olive)] whitespace-nowrap transition-colors cursor-pointer"
+                    className="w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[var(--olive)]/40 bg-[var(--bg-card)] hover:border-[var(--olive)] text-xs font-semibold text-[var(--olive)] whitespace-nowrap transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] cursor-pointer"
                     title="Add this question to your next open day in your 7-Day Study Schedule"
                   >
                     <Calendar size={14} className="shrink-0" />

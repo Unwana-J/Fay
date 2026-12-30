@@ -1,4 +1,5 @@
 "use client";
+import MobileSheetPanel from "@/components/ui/MobileSheetPanel";
 
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -69,16 +70,12 @@ export default function NewGameActionModal({
           onClick={onClose}
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-xs overflow-y-auto overscroll-contain"
         >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 12 }}
-            transition={SPRING_MODAL}
+          <MobileSheetPanel
+            onClose={onClose}
             onClick={(e) => e.stopPropagation()}
             className="surface rounded-t-3xl sm:rounded-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7 max-w-lg w-full border border-b-0 sm:border-b shadow-2xl relative max-h-[92dvh] sm:max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain sm:my-auto"
             style={{ borderColor: "var(--border)" }}
           >
-            <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 sm:hidden" aria-hidden="true" />
             {/* Close button */}
             <button
               type="button"
@@ -364,7 +361,7 @@ export default function NewGameActionModal({
                 </div>
               </div>
             )}
-          </motion.div>
+          </MobileSheetPanel>
         </motion.div>
       )}
     </AnimatePresence>

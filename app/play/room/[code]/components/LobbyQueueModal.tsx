@@ -1,4 +1,5 @@
 "use client";
+import MobileSheetPanel from "@/components/ui/MobileSheetPanel";
 
 import React from "react";
 import { ArticulateRoom, RoomPlayer } from "@/lib/articulate-room";
@@ -164,13 +165,10 @@ export default function LobbyQueueModal({
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto overscroll-contain">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 16 }}
+        <MobileSheetPanel
+          onClose={onClose}
           className="surface border border-b-0 sm:border-b border-[var(--border-dim)] rounded-t-3xl sm:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7 max-w-2xl w-full shadow-2xl space-y-5 sm:my-auto max-h-[92dvh] sm:max-h-[90dvh] overflow-y-auto overscroll-contain"
         >
-          <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto -mt-1 sm:hidden" aria-hidden="true" />
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-[var(--border-dim)]">
             <div className="flex items-center gap-3">
@@ -489,7 +487,7 @@ export default function LobbyQueueModal({
               Done & Return to Match
             </button>
           </div>
-        </motion.div>
+        </MobileSheetPanel>
       </div>
     </AnimatePresence>
   );

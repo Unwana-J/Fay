@@ -1,4 +1,5 @@
 "use client";
+import MobileSheetPanel from "@/components/ui/MobileSheetPanel";
 
 import React, { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -133,15 +134,11 @@ export default function StreakCalendarModal({
       className="fixed inset-0 flex items-end sm:items-center justify-center z-50 p-0 sm:p-6 surface-modal backdrop-blur-sm overflow-y-auto overscroll-contain"
       onClick={onClose}
     >
-      <motion.div
-        initial={{ scale: 0.96, opacity: 0, y: 16 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.96, opacity: 0, y: 16 }}
-        transition={SPRING_MODAL}
+      <MobileSheetPanel
+        onClose={onClose}
         onClick={(e) => e.stopPropagation()}
         className="rounded-t-3xl sm:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-8 max-w-2xl w-full surface-raised shadow-2xl border border-b-0 sm:border-b border-[var(--border-dim)] sm:my-auto max-h-[92dvh] sm:max-h-[90dvh] overflow-y-auto overscroll-contain"
       >
-        <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 sm:hidden" aria-hidden="true" />
         {/* Header */}
         <div className="flex items-start justify-between mb-4">
           <div>
@@ -367,7 +364,7 @@ export default function StreakCalendarModal({
         </div>
         </>
         )}
-      </motion.div>
+      </MobileSheetPanel>
     </motion.div>,
     document.body
   );

@@ -1,4 +1,5 @@
 "use client";
+import MobileSheetPanel from "@/components/ui/MobileSheetPanel";
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
@@ -67,15 +68,11 @@ export default function FocusCategoryModal({
           className="absolute inset-0 bg-black/40"
         />
 
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 12 }}
-          transition={SPRING_MODAL}
+        <MobileSheetPanel
+          onClose={onClose}
           className="w-full max-w-2xl rounded-t-3xl sm:rounded-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7 surface-raised shadow-2xl relative border border-b-0 sm:border-b sm:my-auto max-h-[92dvh] sm:max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain z-10"
           style={{ borderColor: "var(--border)", background: "var(--bg-card)" }}
         >
-          <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 sm:hidden" aria-hidden="true" />
           {/* Subtle decorative glow */}
           <div
             className="absolute -top-20 -right-20 w-52 h-52 rounded-full blur-3xl pointer-events-none opacity-20"
@@ -287,7 +284,7 @@ export default function FocusCategoryModal({
               </button>
             </div>
           </div>
-        </motion.div>
+        </MobileSheetPanel>
       </motion.div>
       )}
     </AnimatePresence>

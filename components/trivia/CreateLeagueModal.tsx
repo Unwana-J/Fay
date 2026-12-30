@@ -1,4 +1,5 @@
 "use client";
+import MobileSheetPanel from "@/components/ui/MobileSheetPanel";
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -163,14 +164,11 @@ export default function CreateLeagueModal({ isOpen, onClose }: CreateLeagueModal
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 surface-modal backdrop-blur-md overflow-y-auto overscroll-contain">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 20 }}
+      <MobileSheetPanel
+        onClose={onClose}
         className="w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 surface-raised shadow-2xl relative border border-b-0 sm:border-b sm:my-auto max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden"
         style={{ borderColor: "var(--border)", background: "var(--bg-card)" }}
       >
-        <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 shrink-0 sm:hidden" aria-hidden="true" />
         <AnimatePresence mode="wait">
           {!createdCode ? (
             <motion.div
@@ -649,7 +647,7 @@ export default function CreateLeagueModal({ isOpen, onClose }: CreateLeagueModal
             </motion.div>
           )}
         </AnimatePresence>
-      </motion.div>
+      </MobileSheetPanel>
     </div>
   );
 }

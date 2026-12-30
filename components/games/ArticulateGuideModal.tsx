@@ -186,8 +186,8 @@ export default function ArticulateGuideModal({
           style={{ borderColor: "var(--border-dim)", background: "var(--bg-panel)" }}
         >
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--terra)]/15 border border-[var(--terra)]/25 flex items-center justify-center text-xl shrink-0 shadow-xs">
-              🎭
+            <div className="w-10 h-10 rounded-2xl bg-[var(--terra)]/12 border border-[var(--terra)]/25 flex items-center justify-center text-[var(--terra)] shrink-0 shadow-xs">
+              <Dice5 size={18} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 min-w-0">

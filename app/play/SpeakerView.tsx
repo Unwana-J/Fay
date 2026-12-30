@@ -1,4 +1,5 @@
 "use client";
+import HoldToConfirmButton from "@/components/ui/HoldToConfirmButton";
 
 import React, { useState, useEffect, useRef } from "react";
 import { useGameStore, type TeamId } from "@/store/useGameStore";
@@ -414,17 +415,12 @@ export default function SpeakerView({ onTimeUp }: { onTimeUp: (elapsed: number) 
                 Pause & Save Match to Menu
               </button>
               
-              <button
-                type="button"
-                onClick={() => {
-                  if (confirm("Are you sure you want to end this game session? Progress will be lost.")) {
-                    resetGame();
-                  }
-                }}
-                className="w-full py-2.5 rounded-xl border border-red-500/20 hover:bg-red-500/10 text-red-500 font-space font-bold text-xs transition-colors cursor-pointer"
-              >
-                Quit Game
-              </button>
+              <HoldToConfirmButton
+                onConfirm={resetGame}
+                label="Quit Game"
+                holdingLabel="Hold to quit…"
+                className="w-full py-2.5 rounded-xl border border-red-500/30 hover:bg-red-500/10 text-red-600 font-space font-bold text-xs"
+              />
             </div>
           </motion.div>
         )}

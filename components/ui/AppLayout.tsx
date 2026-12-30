@@ -13,7 +13,7 @@ import FriendStreakInviteBanner from "@/components/notifications/FriendStreakInv
 import SoundToggle from "@/components/ui/SoundToggle";
 import { useAppStore } from "@/store/useAppStore";
 import { setOnboardedCookie } from "@/lib/onboarding-cookie";
-import { Orbit, ShieldAlert, Sparkles } from "lucide-react";
+import { MessageSquareHeart, Orbit, ShieldAlert } from "lucide-react";
 
 const InitialOnboardedContext = createContext(false);
 
@@ -33,7 +33,8 @@ export default function AppLayout({
   const [mounted, setMounted] = useState(false);
   const [mobileConstellationPulse, setMobileConstellationPulse] = useState<string | null>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
-  const drawerTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const drawerTouchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const [drawerDragX, setDrawerDragX] = useState<number | null>(null);
   const isOnboarded = useAppStore((s) => s.isOnboarded);
   const openFeedbackPrompt = useAppStore((s) => s.openFeedbackPrompt);
   const openSafetyModal = useAppStore((s) => s.openSafetyModal);
@@ -134,24 +135,54 @@ export default function AppLayout({
             onClick={() => setSidebarOpen(false)}
           />
 
-          {/* Sidebar — hidden on mobile unless open (iOS-like drawer curve, swipe left to close) */}
+          {/* Sidebar — hidden on mobile unless open (iOS-like drawer curve, 1:1 swipe left to close) */}
           <div
             ref={drawerRef}
             onTouchStart={(e) => {
+              if (!sidebarOpen) return;
               const t = e.touches[0];
-              if (t) drawerTouchStartRef.current = { x: t.clientX, y: t.clientY };
+              if (t) drawerTouchStartRef.current = { x: t.clientX, y: t.clientY, time: performance.now() };
+            }}
+            onTouchMove={(e) => {
+              const start = drawerTouchStartRef.current;
+              const t = e.touches[0];
+              if (!start || !t || !sidebarOpen) return;
+              const dx = t.clientX - start.x;
+              const dy = Math.abs(t.clientY - start.y);
+              if (drawerDragX === null && dy > Math.abs(dx)) {
+                // Vertical scroll inside drawer — abort horizontal swipe tracking
+                drawerTouchStartRef.current = null;
+                return;
+              }
+              const width = drawerRef.current?.offsetWidth || 240;
+              // 1:1 finger tracking leftward; subtle rubber-band resistance past 0
+              const clamped = dx > 0 ? dx * 0.15 : Math.max(-width, dx);
+              setDrawerDragX(clamped);
             }}
             onTouchEnd={(e) => {
               const start = drawerTouchStartRef.current;
               drawerTouchStartRef.current = null;
               const t = e.changedTouches[0];
+              setDrawerDragX(null);
               if (!start || !t || !sidebarOpen) return;
               const dx = t.clientX - start.x;
               const dy = Math.abs(t.clientY - start.y);
-              if (dx < -56 && dy < 80) {
+              const elapsed = Math.max(1, performance.now() - start.time);
+              const velocity = Math.abs(dx) / elapsed;
+              const width = drawerRef.current?.offsetWidth || 240;
+              if ((dx < -width * 0.35 || (dx < -24 && velocity > 0.11)) && dy < 90) {
                 setSidebarOpen(false);
               }
             }}
+            onTouchCancel={() => {
+              drawerTouchStartRef.current = null;
+              setDrawerDragX(null);
+            }}
+            style={
+              drawerDragX !== null
+                ? { transform: `translate3d(${drawerDragX}px, 0, 0)`, transition: "none" }
+                : undefined
+            }
             className={`
               fixed inset-y-0 left-0 z-[45] transform transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]
               md:z-40 md:translate-x-0
@@ -205,11 +236,12 @@ export default function AppLayout({
               </Link>
               <button
                 onClick={() => openFeedbackPrompt("mobile_top")}
-                className="min-h-10 px-3 rounded-full text-xs font-mono font-medium border border-[var(--border-dim)] hover:bg-[var(--bg-input)] active:scale-95 transition-colors text-[var(--gold)] flex items-center gap-1 cursor-pointer"
-                title="You dey feel am?"
+                className="min-h-10 px-2.5 rounded-full text-xs font-mono font-medium border border-[var(--border-dim)] hover:bg-[var(--bg-input)] active:scale-95 transition-colors text-[var(--gold)] flex items-center gap-1.5 cursor-pointer shrink-0"
+                title="Send feedback"
+                aria-label="Send feedback"
               >
-                <Sparkles size={13} className="text-amber-500" />
-                <span className="text-[11px]">Pulse</span>
+                <MessageSquareHeart size={14} className="text-amber-600 shrink-0" />
+                <span className="text-[11px]">Feedback</span>
               </button>
               <SoundToggle className="min-w-10 min-h-10 flex items-center justify-center" />
               <button

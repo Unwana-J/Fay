@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Bell,
   Check,
@@ -256,18 +257,25 @@ export default function FriendStreaksTab({ onIncomingCountChange, onNavigate }: 
   return (
     <div className="space-y-5">
       {/* Feedback banner */}
-      {feedback && (
-        <div
-          className="px-3.5 py-2.5 rounded-lg text-xs font-medium border"
-          style={{
-            background: feedback.kind === "ok" ? "rgba(68, 78, 44, 0.08)" : "rgba(181, 58, 58, 0.08)",
-            borderColor: feedback.kind === "ok" ? "rgba(68, 78, 44, 0.25)" : "rgba(181, 58, 58, 0.25)",
-            color: feedback.kind === "ok" ? "var(--olive)" : "var(--red)",
-          }}
-        >
-          {feedback.text}
-        </div>
-      )}
+      <AnimatePresence>
+        {feedback && (
+          <motion.div
+            key={feedback.text}
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+            className="px-3.5 py-2.5 rounded-lg text-xs font-medium border"
+            style={{
+              background: feedback.kind === "ok" ? "rgba(68, 78, 44, 0.08)" : "rgba(181, 58, 58, 0.08)",
+              borderColor: feedback.kind === "ok" ? "rgba(68, 78, 44, 0.25)" : "rgba(181, 58, 58, 0.25)",
+              color: feedback.kind === "ok" ? "var(--olive)" : "var(--red)",
+            }}
+          >
+            {feedback.text}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Readiness Checklist (shown until signed in + notifications enabled) */}
       {!checklistComplete && (

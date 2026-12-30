@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { ArticulateRoom, RoomPlayer } from "@/lib/articulate-room";
 import { CATEGORY_COLORS, CATEGORY_ICONS } from "@/lib/game-words";
 import BoardMap from "@/app/play/BoardMap";
-import { Clock, ChevronDown, ChevronUp } from "lucide-react";
+import { Clock, ChevronDown, ChevronUp, Map } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface RoomGuesserViewProps {
@@ -222,7 +222,8 @@ export default function RoomGuesserView({
             onClick={() => setShowBoard(!showBoard)}
             className="w-full flex items-center justify-center gap-1.5 py-1 text-xs text-[var(--olive)] font-bold hover:underline cursor-pointer transition"
           >
-            <span>🗺️ {showBoard ? "Hide Board Map" : "Peek at Board Map"}</span>
+            <Map className="w-3.5 h-3.5 shrink-0" />
+            <span>{showBoard ? "Hide Board Map" : "Peek at Board Map"}</span>
             {showBoard ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 

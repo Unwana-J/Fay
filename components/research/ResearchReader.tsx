@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { Highlighter, X, BookOpen, ExternalLink, Loader2, StickyNote } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -192,23 +193,32 @@ export default function ResearchReader({
 
   return (
     <div className="flex flex-col gap-3">
-      {pill &&
+      {typeof document !== "undefined" &&
         createPortal(
-          <button
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={addCue}
-            disabled={overLimit}
-            className={cn(
-              "fixed z-[100] -translate-x-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-white shadow-lg whitespace-nowrap",
-              !pill.below && "-translate-y-full"
+          <AnimatePresence>
+            {pill && (
+              <motion.button
+                key={`${pill.x}-${pill.y}`}
+                initial={{ opacity: 0, scale: 0.95, y: pill.below ? -4 : 4 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={addCue}
+                disabled={overLimit}
+                className={cn(
+                  "fixed z-[100] -translate-x-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-white shadow-lg whitespace-nowrap active:scale-[0.97] cursor-pointer",
+                  pill.below ? "origin-top" : "-translate-y-full origin-bottom"
+                )}
+                style={{ left: pill.x, top: pill.y, background: overLimit ? "var(--red)" : "var(--olive)" }}
+              >
+                <Highlighter size={12} />
+                {overLimit
+                  ? `Over the limit (${pillWords} words, ${Math.max(0, MAX_CUE_WORDS_TOTAL - usedWords)} left). Select less`
+                  : `Add as cue (${pillWords} words)`}
+              </motion.button>
             )}
-            style={{ left: pill.x, top: pill.y, background: overLimit ? "var(--red)" : "var(--olive)" }}
-          >
-            <Highlighter size={12} />
-            {overLimit
-              ? `Over the limit (${pillWords} words, ${Math.max(0, MAX_CUE_WORDS_TOTAL - usedWords)} left). Select less`
-              : `Add as cue (${pillWords} words)`}
-          </button>,
+          </AnimatePresence>,
           document.body
         )}
       {pack.degraded && (
@@ -301,33 +311,39 @@ export default function ResearchReader({
           </p>
         ) : (
           <ul className="space-y-1.5">
-            {cues.map((c) => (
-              <li
-                key={c.id}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs"
-                style={{ background: "var(--bg-input)", border: "1px solid var(--border-dim)" }}
-              >
-                <span className="flex-1 font-medium">{c.text}</span>
-                <label className="flex items-center gap-1 cursor-pointer select-none" style={{ color: "var(--text-dim)" }}>
-                  <input
-                    type="checkbox"
-                    checked={c.addToNotes}
-                    disabled={c.addToNotes}
-                    onChange={() =>
-                      onCuesChange(cues.map((x) => (x.id === c.id ? { ...x, addToNotes: !x.addToNotes } : x)))
-                    }
-                  />
-                  <StickyNote size={11} /> {c.addToNotes ? "In notes" : "Save to notes"}
-                </label>
-                <button
-                  aria-label="Remove cue"
-                  onClick={() => onCuesChange(cues.filter((x) => x.id !== c.id))}
-                  className="p-1 rounded hover:bg-black/5"
+            <AnimatePresence initial={false}>
+              {cues.map((c) => (
+                <motion.li
+                  key={c.id}
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.97 }}
+                  transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs"
+                  style={{ background: "var(--bg-input)", border: "1px solid var(--border-dim)" }}
                 >
-                  <X size={12} />
-                </button>
-              </li>
-            ))}
+                  <span className="flex-1 font-medium">{c.text}</span>
+                  <label className="flex items-center gap-1 cursor-pointer select-none" style={{ color: "var(--text-dim)" }}>
+                    <input
+                      type="checkbox"
+                      checked={c.addToNotes}
+                      disabled={c.addToNotes}
+                      onChange={() =>
+                        onCuesChange(cues.map((x) => (x.id === c.id ? { ...x, addToNotes: !x.addToNotes } : x)))
+                      }
+                    />
+                    <StickyNote size={11} /> {c.addToNotes ? "In notes" : "Save to notes"}
+                  </label>
+                  <button
+                    aria-label="Remove cue"
+                    onClick={() => onCuesChange(cues.filter((x) => x.id !== c.id))}
+                    className="p-1 rounded hover:bg-black/5 active:scale-95 transition-transform cursor-pointer"
+                  >
+                    <X size={12} />
+                  </button>
+                </motion.li>
+              ))}
+            </AnimatePresence>
           </ul>
         )}
       </div>

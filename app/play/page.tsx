@@ -1,4 +1,5 @@
 "use client";
+import HoldToConfirmButton from "@/components/ui/HoldToConfirmButton";
 
 import React, { useState, useCallback, useEffect } from "react";
 import { useGameStore } from "@/store/useGameStore";
@@ -180,16 +181,12 @@ export default function PlayPage() {
                 <Pause className="w-3.5 h-3.5 text-[var(--olive)]" />
                 <span>Pause & Save</span>
               </button>
-              <button
-                onClick={() => {
-                  if (confirm("End this game session? All progress will be reset.")) {
-                    resetGame();
-                  }
-                }}
-                className="px-3.5 py-2 rounded-xl border border-red-500/20 hover:bg-red-500/10 text-red-500 text-xs font-space font-bold transition-all cursor-pointer"
-              >
-                End Session
-              </button>
+              <HoldToConfirmButton
+                onConfirm={resetGame}
+                label="End Session"
+                holdingLabel="Hold to end…"
+                className="px-3.5 py-2 rounded-xl border border-red-500/30 hover:bg-red-500/10 text-red-600 text-xs font-space font-bold"
+              />
             </div>
           </div>
 

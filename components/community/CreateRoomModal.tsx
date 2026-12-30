@@ -1,4 +1,5 @@
 "use client";
+import MobileSheetPanel from "@/components/ui/MobileSheetPanel";
 
 import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
@@ -114,15 +115,11 @@ export default function CreateRoomModal({ onClose }: { onClose: () => void }) {
       style={{ background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)" }}
       onClick={onClose}
     >
-      <motion.div
-        initial={{ scale: 0.95, y: 20, opacity: 0 }}
-        animate={{ scale: 1, y: 0, opacity: 1 }}
-        exit={{ scale: 0.95, y: 20, opacity: 0 }}
-        transition={{ type: "spring", stiffness: 320, damping: 24 }}
+      <MobileSheetPanel
+        onClose={onClose}
         onClick={(e) => e.stopPropagation()}
         className="surface-raised rounded-t-3xl sm:rounded-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7 max-w-lg w-full max-h-[92dvh] sm:max-h-[90dvh] overflow-y-auto overscroll-contain sm:my-auto"
       >
-        <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 sm:hidden" aria-hidden="true" />
         {/* Header */}
         <div className="flex items-center justify-between mb-5">
           <h2 className="font-space font-bold text-xl" style={{ color: "var(--text)" }}>
@@ -506,7 +503,7 @@ export default function CreateRoomModal({ onClose }: { onClose: () => void }) {
         >
           Create Room & Get Invite Link →
         </button>
-      </motion.div>
+      </MobileSheetPanel>
     </motion.div>
   );
 }

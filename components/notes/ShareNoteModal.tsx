@@ -1,4 +1,5 @@
 "use client";
+import MobileSheetPanel from "@/components/ui/MobileSheetPanel";
 
 import React, { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -179,15 +180,11 @@ export default function ShareNoteModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/60 backdrop-blur-sm overflow-y-auto overscroll-contain">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 16 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 16 }}
-        transition={{ type: "spring", stiffness: 320, damping: 28 }}
+      <MobileSheetPanel
+        onClose={onClose}
         className="w-full max-w-xl rounded-t-3xl sm:rounded-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7 surface-raised shadow-2xl relative border border-b-0 sm:border-b max-h-[92dvh] sm:max-h-[90dvh] overflow-y-auto overscroll-contain sm:my-auto"
         style={{ borderColor: "var(--border)", background: "var(--bg-card)" }}
       >
-        <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 sm:hidden" aria-hidden="true" />
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b mb-5" style={{ borderColor: "var(--border-dim)" }}>
           <div className="flex items-center gap-2.5">
@@ -418,7 +415,7 @@ export default function ShareNoteModal({
             </button>
           </div>
         </div>
-      </motion.div>
+      </MobileSheetPanel>
     </div>
   );
 }
