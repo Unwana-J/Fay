@@ -376,6 +376,8 @@ export default function PoliticianQuizClient() {
         matchPct: activeResult.matchPct,
         resultPayload: savedRec,
         parentId: refNodeId || undefined,
+        challengerName: challenge && !isSelfChallenge ? challenge.n : undefined,
+        challengerResult: challenge && !isSelfChallenge ? challenge.p : undefined,
       }),
     })
       .then(async (res) => {
@@ -394,6 +396,8 @@ export default function PoliticianQuizClient() {
     fastStreak,
     effectiveTimedMode,
     refNodeId,
+    challenge,
+    isSelfChallenge,
   ]);
 
   // Load the player's live branch whenever they are viewing their Result screen
@@ -565,6 +569,8 @@ export default function PoliticianQuizClient() {
             resultPayload: savedPayload,
             parentId:
               refNodeId && refNodeId !== myNodeId ? refNodeId : undefined,
+            challengerName: challenge && !isSelfChallenge ? challenge.n : undefined,
+            challengerResult: challenge && !isSelfChallenge ? challenge.p : undefined,
           }),
           keepalive: true,
         })
@@ -1811,106 +1817,7 @@ export default function PoliticianQuizClient() {
               </div>
             </div>
 
-            {/* Share & Download Toolbar */}
-            <div
-              className="rounded-3xl p-5 sm:p-6 surface border space-y-4"
-              style={{ borderColor: "var(--border-dim)" }}
-            >
-              <div className="space-y-1">
-                <h3
-                  className="text-sm font-semibold uppercase tracking-wider"
-                  style={{ color: "var(--olive-text)" }}
-                >
-                  Challenge Your Group Chat
-                </h3>
-                <p className="text-xs" style={{ color: "var(--text-dim)" }}>
-                  Friends who open your link see your match and get a Coalition
-                  Compatibility score with you.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleShareWhatsApp}
-                  className="rounded-xl py-3 px-4 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
-                  style={{ backgroundColor: "var(--terra)", color: "#FAF8F2" }}
-                >
-                  <Share2 className="w-4 h-4" />
-                  WhatsApp
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleShareX}
-                  className="rounded-xl py-3 px-4 text-sm font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer"
-                  style={{
-                    borderColor: "var(--border-dim)",
-                    color: "var(--text)",
-                    backgroundColor: "var(--bg)",
-                  }}
-                >
-                  <Share2 className="w-4 h-4" />
-                  Post on X
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleCopyChallengeLink}
-                  className="rounded-xl py-3 px-4 text-sm font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer"
-                  style={{
-                    borderColor: "var(--border-dim)",
-                    color: "var(--text)",
-                    backgroundColor: "var(--bg)",
-                  }}
-                >
-                  {copiedLink ? (
-                    <Check className="w-4 h-4" style={{ color: "var(--olive)" }} />
-                  ) : (
-                    <Copy className="w-4 h-4" />
-                  )}
-                  {copiedLink ? "Link Copied" : "Copy Link"}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={Boolean(downloadingFormat)}
-                  onClick={() => handleDownloadCard("story")}
-                  className="rounded-xl py-2.5 px-4 text-xs font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                  style={{
-                    borderColor: "rgba(68, 78, 44, 0.3)",
-                    color: "var(--olive-text)",
-                    backgroundColor: "rgba(68, 78, 44, 0.06)",
-                  }}
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  {downloadingFormat === "story"
-                    ? "Preparing…"
-                    : "Share / Save Status Card (9:16)"}
-                </button>
-
-                <button
-                  type="button"
-                  disabled={Boolean(downloadingFormat)}
-                  onClick={() => handleDownloadCard("landscape")}
-                  className="rounded-xl py-2.5 px-4 text-xs font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                  style={{
-                    borderColor: "rgba(68, 78, 44, 0.3)",
-                    color: "var(--olive-text)",
-                    backgroundColor: "rgba(68, 78, 44, 0.06)",
-                  }}
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  {downloadingFormat === "landscape"
-                    ? "Preparing…"
-                    : "Share / Save Wide Card (X / LinkedIn)"}
-                </button>
-              </div>
-            </div>
-
-            {/* Living Constituency Canopy — Inline Growing Tree Card */}
+            {/* Unified Constituency Tree + Share & Challenge Card */}
             <div
               className="rounded-3xl p-5 sm:p-6 surface border space-y-4"
               style={{ borderColor: "rgba(68, 78, 44, 0.3)" }}
@@ -1987,23 +1894,40 @@ export default function PoliticianQuizClient() {
                     </p>
                   ) : (
                     <p className="text-xs sm:text-sm" style={{ color: "var(--text-dim)" }}>
-                      Every friend who plays through your link blooms as a new leaf colored by their politician match.
+                      Friends who open your link see your Coalition score and bloom as a new leaf on your branch.
                     </p>
                   )}
                 </div>
 
-                {inlineTree && (
-                  <span
-                    className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold shrink-0"
+                <div className="flex items-center gap-2 shrink-0">
+                  {inlineTree && (
+                    <span
+                      className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold"
+                      style={{
+                        backgroundColor: "rgba(68, 78, 44, 0.1)",
+                        color: "var(--olive-text)",
+                      }}
+                    >
+                      {inlineTree.branchStats.totalInTree}{" "}
+                      {inlineTree.branchStats.totalInTree === 1 ? "Leaf" : "Leaves"}
+                    </span>
+                  )}
+                  <Link
+                    href={
+                      myNodeId
+                        ? `/games/politician/tree?node=${encodeURIComponent(myNodeId)}`
+                        : "/games/politician/tree"
+                    }
+                    className="rounded-xl py-1.5 px-3 text-xs font-semibold border transition-opacity hover:opacity-85"
                     style={{
-                      backgroundColor: "rgba(68, 78, 44, 0.1)",
-                      color: "var(--olive-text)",
+                      borderColor: "var(--border-dim)",
+                      color: "var(--text)",
+                      backgroundColor: "var(--bg)",
                     }}
                   >
-                    {inlineTree.branchStats.totalInTree}{" "}
-                    {inlineTree.branchStats.totalInTree === 1 ? "Leaf" : "Leaves"}
-                  </span>
-                )}
+                    Full Tree
+                  </Link>
+                </div>
               </div>
 
               {inlineTree && inlineTree.nodes.length > 0 && (
@@ -2015,34 +1939,84 @@ export default function PoliticianQuizClient() {
                 />
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <p className="text-xs" style={{ color: "var(--text-dim)" }}>
-                  Share your link so the next leaf sprouts from you.
-                </p>
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={
-                      myNodeId
-                        ? `/games/politician/tree?node=${encodeURIComponent(myNodeId)}`
-                        : "/games/politician/tree"
-                    }
-                    className="rounded-xl py-2 px-3.5 text-xs font-semibold border transition-opacity hover:opacity-85"
+              <div className="space-y-2.5 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleShareWhatsApp}
+                    className="rounded-xl py-3 px-4 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                    style={{ backgroundColor: "var(--terra)", color: "#FAF8F2" }}
+                  >
+                    <Share2 className="w-4 h-4" />
+                    Share to Grow
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleShareX}
+                    className="rounded-xl py-3 px-4 text-sm font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer"
                     style={{
                       borderColor: "var(--border-dim)",
                       color: "var(--text)",
                       backgroundColor: "var(--bg)",
                     }}
                   >
-                    Full Tree
-                  </Link>
+                    <Share2 className="w-4 h-4" />
+                    Post on X
+                  </button>
+
                   <button
                     type="button"
-                    onClick={handleShareWhatsApp}
-                    className="rounded-xl py-2 px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-90"
-                    style={{ backgroundColor: "var(--terra)", color: "#FAF8F2" }}
+                    onClick={handleCopyChallengeLink}
+                    className="rounded-xl py-3 px-4 text-sm font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer"
+                    style={{
+                      borderColor: "var(--border-dim)",
+                      color: "var(--text)",
+                      backgroundColor: "var(--bg)",
+                    }}
                   >
-                    <Share2 className="w-3.5 h-3.5" />
-                    Share to Grow
+                    {copiedLink ? (
+                      <Check className="w-4 h-4" style={{ color: "var(--olive)" }} />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                    {copiedLink ? "Link Copied" : "Copy Link"}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={Boolean(downloadingFormat)}
+                    onClick={() => handleDownloadCard("story")}
+                    className="rounded-xl py-2.5 px-4 text-xs font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    style={{
+                      borderColor: "rgba(68, 78, 44, 0.3)",
+                      color: "var(--olive-text)",
+                      backgroundColor: "rgba(68, 78, 44, 0.06)",
+                    }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {downloadingFormat === "story"
+                      ? "Preparing…"
+                      : "Share / Save Status Card (9:16)"}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={Boolean(downloadingFormat)}
+                    onClick={() => handleDownloadCard("landscape")}
+                    className="rounded-xl py-2.5 px-4 text-xs font-semibold border inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    style={{
+                      borderColor: "rgba(68, 78, 44, 0.3)",
+                      color: "var(--olive-text)",
+                      backgroundColor: "rgba(68, 78, 44, 0.06)",
+                    }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {downloadingFormat === "landscape"
+                      ? "Preparing…"
+                      : "Share / Save Wide Card (X / LinkedIn)"}
                   </button>
                 </div>
               </div>

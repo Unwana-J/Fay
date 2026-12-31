@@ -124,6 +124,8 @@ export async function POST(req: NextRequest) {
     const displayName = cleanStr(body?.displayName, 24) || "Voter";
     const matchedResult = cleanStr(body?.matchedResult, 64);
     const rawParentId = cleanStr(body?.parentId, 24);
+    const challengerName = cleanStr(body?.challengerName, 28);
+    const challengerResult = cleanStr(body?.challengerResult, 64);
     const resultPayload =
       body?.resultPayload && typeof body.resultPayload === "object"
         ? (body.resultPayload as Record<string, unknown>)
@@ -216,6 +218,24 @@ export async function POST(req: NextRequest) {
               rootId = parentRow.root_id;
               depth = (parentRow.depth ?? 0) + 1;
             }
+          } else if (challengerName && challengerResult) {
+            // Fallback for older ?c=... challenge links shared before &ref= existed:
+            // match the inviter's most recent node by display_name + matched_result.
+            const { data: fallbackParent } = await supabase
+              .from("campaign_tree_nodes")
+              .select("id, root_id, depth, session_id")
+              .eq("campaign_slug", campaignSlug)
+              .ilike("display_name", challengerName)
+              .eq("matched_result", challengerResult)
+              .order("updated_at", { ascending: false })
+              .limit(1)
+              .maybeSingle();
+
+            if (fallbackParent && fallbackParent.session_id !== sessionId) {
+              parentId = fallbackParent.id;
+              rootId = fallbackParent.root_id;
+              depth = (fallbackParent.depth ?? 0) + 1;
+            }
           }
 
           const { data: inserted, error: insErr } = await supabase
@@ -287,6 +307,21 @@ export async function POST(req: NextRequest) {
         parentId = parentMem.id;
         rootId = parentMem.root_id;
         depth = parentMem.depth + 1;
+      }
+    } else if (challengerName && challengerResult) {
+      const fallbackMem = [...mem]
+        .reverse()
+        .find(
+          (n) =>
+            n.campaign_slug === campaignSlug &&
+            n.session_id !== sessionId &&
+            n.display_name.toLowerCase() === challengerName.toLowerCase() &&
+            n.matched_result === challengerResult
+        );
+      if (fallbackMem) {
+        parentId = fallbackMem.id;
+        rootId = fallbackMem.root_id;
+        depth = fallbackMem.depth + 1;
       }
     }
 
