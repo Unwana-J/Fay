@@ -8,14 +8,47 @@ import {
 import {
   decodePoliticianChallenge,
   POLITICIAN_MAP,
+  type PoliticianChallengePayload,
+  type PoliticianId,
+  type SavedPoliticianRecord,
 } from "@/lib/politician-quiz";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { getInMemoryTreeNodes } from "@/app/api/campaigns/tree/route";
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("c");
-  const challenge = decodePoliticianChallenge(code);
+  const nodeId = searchParams.get("id")?.trim();
+  let challenge: PoliticianChallengePayload | null =
+    decodePoliticianChallenge(code);
+
+  if (!challenge && nodeId) {
+    let foundNode = null;
+    if (isSupabaseConfigured && supabase) {
+      const { data } = await supabase
+        .from("campaign_tree_nodes")
+        .select("display_name, matched_result, match_pct, result_payload")
+        .eq("id", nodeId)
+        .maybeSingle();
+      if (data) foundNode = data;
+    }
+    if (!foundNode) {
+      foundNode = getInMemoryTreeNodes().find((n) => n.id === nodeId) ?? null;
+    }
+    if (foundNode && foundNode.matched_result in POLITICIAN_MAP) {
+      const primaryId = foundNode.matched_result as PoliticianId;
+      const saved = foundNode.result_payload as Partial<SavedPoliticianRecord> | null;
+      const mateId = saved?.result?.runningMate?.id;
+      challenge = {
+        n: foundNode.display_name || "A friend",
+        p: primaryId,
+        m: Math.max(50, Math.min(99, Math.round(foundNode.match_pct || 88))),
+        r: mateId && mateId in POLITICIAN_MAP ? mateId : primaryId,
+      };
+    }
+  }
 
   const ogFonts = await getOgFonts();
   const serifFont = ogFonts ? "Lora" : "serif";

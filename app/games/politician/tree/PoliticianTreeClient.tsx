@@ -143,7 +143,7 @@ export default function PoliticianTreeClient() {
         : "https://fey.lokinlabs.com.ng";
     const id = activeNodeId || myNodeId;
     return id
-      ? `${origin}/games/politician?ref=${encodeURIComponent(id)}`
+      ? `${origin}/p/${encodeURIComponent(id)}`
       : `${origin}/games/politician`;
   }
 

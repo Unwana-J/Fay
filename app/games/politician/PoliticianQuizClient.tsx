@@ -32,6 +32,7 @@ import {
   encodePoliticianChallenge,
   getCoalitionCompatibility,
   parseSavedPoliticianRecord,
+  type PoliticianChallengePayload,
   type PoliticianTrait,
   type QuizResult,
   type SavedPoliticianRecord,
@@ -155,18 +156,26 @@ const QUICK_CATEGORIES = [
   "Product Management",
 ];
 
-export default function PoliticianQuizClient() {
+interface PoliticianQuizClientProps {
+  initialChallenge?: PoliticianChallengePayload | null;
+  initialRefId?: string | null;
+}
+
+export default function PoliticianQuizClient({
+  initialChallenge = null,
+  initialRefId = null,
+}: PoliticianQuizClientProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const challengeCode = searchParams.get("c");
-  const refNodeId = searchParams.get("ref");
+  const refNodeId = searchParams.get("ref") || initialRefId;
   const wantsRetake = searchParams.get("retake") === "1";
   const utmSource = searchParams.get("utm_source");
   const viewTrackedRef = useRef<boolean>(false);
 
   const challenge = useMemo(
-    () => decodePoliticianChallenge(challengeCode),
-    [challengeCode]
+    () => decodePoliticianChallenge(challengeCode) ?? initialChallenge,
+    [challengeCode, initialChallenge]
   );
 
   const profile = useAppStore((s) => s.profile);
@@ -269,6 +278,9 @@ export default function PoliticianQuizClient() {
   // If the user opened their own shared challenge link, detect it cleanly
   const isSelfChallenge = useMemo(() => {
     if (!challenge) return false;
+    if (refNodeId && myNodeId && refNodeId === myNodeId) {
+      return true;
+    }
     if (challengeCode && ownSavedCode && challengeCode === ownSavedCode) {
       return true;
     }
@@ -282,7 +294,7 @@ export default function PoliticianQuizClient() {
       return true;
     }
     return false;
-  }, [challenge, challengeCode, ownSavedCode, savedRecord]);
+  }, [challenge, refNodeId, myNodeId, challengeCode, ownSavedCode, savedRecord]);
 
   // Restore saved result seamlessly (including when opening a friend's challenge link
   // after you've already played, so you see your Coalition Comparison immediately)
@@ -403,28 +415,28 @@ export default function PoliticianQuizClient() {
     isSelfChallenge,
   ]);
 
-  // When you (already played) open a friend's shared ?c=... link, sprout their
-  // leaf onto your branch automatically if they aren't already in the tree
-  // (great for friends who played via earlier links before &ref= existed!).
+  // When you (already played) open a friend's shared /p/<id> or ?c=... link,
+  // sprout or graft their leaf onto your branch automatically if needed.
   useEffect(() => {
+    const linkKey = refNodeId || challengeCode;
     if (
       effectivePhase !== "result" ||
       !myNodeId ||
       !challenge ||
       isSelfChallenge ||
-      !challengeCode ||
-      syncedChallengeLeafRef.current === challengeCode
+      !linkKey ||
+      syncedChallengeLeafRef.current === linkKey
     ) {
       return;
     }
-    syncedChallengeLeafRef.current = challengeCode;
+    syncedChallengeLeafRef.current = linkKey;
 
     fetch("/api/campaigns/tree", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         campaignSlug: CAMPAIGN_SLUG,
-        sessionId: `link_${challengeCode.slice(0, 48)}`,
+        sessionId: `link_${linkKey.slice(0, 48)}`,
         displayName: challenge.n,
         matchedResult: challenge.p,
         matchPct: challenge.m,
@@ -787,6 +799,9 @@ export default function PoliticianQuizClient() {
       typeof window !== "undefined"
         ? window.location.origin
         : "https://fey.lokinlabs.com.ng";
+    if (myNodeId) {
+      return `${origin}/p/${encodeURIComponent(myNodeId)}`;
+    }
     const code = encodePoliticianChallenge({
       n: playerName.trim() || "A friend",
       p: activeResult.primary.id,
@@ -794,8 +809,7 @@ export default function PoliticianQuizClient() {
       r: activeResult.runningMate.id,
     });
     if (code) writeStorageItem(OWN_CODE_KEY, code);
-    const refParam = myNodeId ? `&ref=${encodeURIComponent(myNodeId)}` : "";
-    return `${origin}/games/politician?c=${code}${refParam}`;
+    return `${origin}/games/politician?c=${code}`;
   }
 
   async function handleCopyChallengeLink() {

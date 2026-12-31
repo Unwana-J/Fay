@@ -48,11 +48,15 @@ const globalForTree = globalThis as unknown as {
   __feyCampaignTreeNodes?: CampaignTreeNode[];
 };
 
-function getMemNodes(): CampaignTreeNode[] {
+export function getInMemoryTreeNodes(): CampaignTreeNode[] {
   if (!globalForTree.__feyCampaignTreeNodes) {
     globalForTree.__feyCampaignTreeNodes = [];
   }
   return globalForTree.__feyCampaignTreeNodes;
+}
+
+function getMemNodes(): CampaignTreeNode[] {
+  return getInMemoryTreeNodes();
 }
 
 function generateShortId(): string {
