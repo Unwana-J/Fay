@@ -19,7 +19,7 @@ export interface CampaignTrackInput {
 
 const SESSION_KEY = "fey_campaign_session_id";
 
-function getOrCreateSessionId(): string {
+export function getOrCreateCampaignSessionId(): string {
   if (typeof window === "undefined") return "ssr";
   try {
     const existing = window.localStorage.getItem(SESSION_KEY);
@@ -40,7 +40,7 @@ function getOrCreateSessionId(): string {
  */
 export function trackCampaignEvent(input: CampaignTrackInput): void {
   if (typeof window === "undefined") return;
-  const sessionId = getOrCreateSessionId();
+  const sessionId = getOrCreateCampaignSessionId();
   const payload = JSON.stringify({
     ...input,
     sessionId,

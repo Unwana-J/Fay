@@ -9,6 +9,7 @@ import {
   Megaphone,
   RefreshCw,
   Share2,
+  Sprout,
   TrendingUp,
   UserPlus,
   Users,
@@ -532,6 +533,20 @@ export default function AdminCampaignsTab({
                     : "Publish to Parlor"}
                 </button>
               )}
+
+              <Link
+                href={`${selected.route}/tree`}
+                target="_blank"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border"
+                style={{
+                  borderColor: "rgba(68, 78, 44, 0.35)",
+                  color: "var(--olive-text)",
+                  backgroundColor: "rgba(68, 78, 44, 0.06)",
+                }}
+              >
+                <Sprout className="w-3.5 h-3.5" />
+                View Canopy
+              </Link>
 
               <Link
                 href={selected.route}

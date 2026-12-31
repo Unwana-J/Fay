@@ -1688,3 +1688,20 @@
   2. **Uncached Admin Reads & Loud Error Surfacing (`app/api/admin/features/route.ts`, `app/api/features/route.ts`, `store/useFeatureStore.ts`, `app/admin/page.tsx`)**: Added `fetchAdminFeatures()` calling `GET /api/admin/features` (`Cache-Control: no-store`) instead of the CDN-cached `/api/features` (whose edge cache was also tightened to `s-maxage=15, stale-while-revalidate=30`); reverted optimistic updates and re-broadcast on save failure; and added a Persistence Warning banner + `--red` error toast in `/admin` whenever `SUPABASE_SERVICE_ROLE_KEY` is missing or a Supabase write fails.
 - **"Building in Public" Content Takeaway**:
   > *"The sneakiest serverless bug in Supabase apps is forgetting that `await supabase.from(...).upsert(...)` does NOT throw on RLS or table errors—it returns `{ error }`. If you pair an unchecked upsert with an in-memory cache, your admin toggles look completely saved until the very next deployment wipes them."*
+
+
+---
+
+## The Constituency Canopy — Living Botanical Viral Share Tree (`campaign_tree_nodes`)
+
+- **Date / Phase**: 31 Dec 2026 — Phase 2, Compounding Viral Loops & Social Artifacts
+- **The Problem / Context**:
+  Standard 1-to-1 quiz sharing (`A → B`) ends once friend B finishes playing; there is no visible social artifact showing how a share chain propagates across friend groups (`A → B → C, D, E → F, G, H`) or giving players a reason to check back and re-share.
+- **User Insight & Guiding Philosophy**:
+  Turn referral chains into an **artistic, living botanical tree** aligned with Fey's editorial aesthetic: tapered olive-bark branches spreading upward on warm parchment, where every completed player blooms as a pointed leaf tinted in their matched politician's signature color.
+- **Architectural & Product Landing**:
+  1. **Schema & Tree API (`supabase/migrations/20261231_campaign_tree.sql`, `app/api/campaigns/tree/route.ts`)**: Added `campaign_tree_nodes` keyed by short 7-character node IDs (`parent_id`, `root_id`, `depth`, unique `(campaign_slug, session_id)` so retakes update the leaf color in place without breaking child branches, plus self-parenting guards and an in-memory fallback buffer).
+  2. **Botanical SVG Canopy (`components/games/CampaignCanopyTree.tsx`)**: Built a weighted upward-fanning organic Bézier tree layout with politician-colored pointed leaf paths, antique-gold focus halo, tap-to-inspect leaf cards (name, match %, generation, inviter), politician color-filter legend, and zoom controls.
+  3. **End-to-End Referral Chaining & Canopy Page (`app/games/politician/PoliticianQuizClient.tsx`, `app/games/politician/tree/page.tsx`, `app/games/politician/tree/PoliticianTreeClient.tsx`, `components/admin/AdminCampaignsTab.tsx`)**: Automatically mints/updates a player's node on completion, appends `&ref=<nodeId>` to all share links, surfaces **"The Constituency Canopy"** on the Result screen and Fey Admin, and provides both **"Your Branch"** (with ancestor lineage and branch stats) and **"National Canopy"** (with Top Seeders) views.
+- **"Building in Public" Content Takeaway**:
+  > *"Don't show users a boring '3 friends invited' counter. Turn their share chain into a living botanical tree where every friend blooms as a leaf colored by their quiz result—suddenly people check back to watch their branch grow and screenshot their group's canopy."*

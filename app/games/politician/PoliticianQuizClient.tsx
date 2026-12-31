@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Share2,
   ShieldCheck,
+  Sprout,
   Users,
 } from "lucide-react";
 import {
@@ -41,9 +42,15 @@ import {
 import { useAppStore } from "@/store/useAppStore";
 import { setOnboardedCookie } from "@/lib/onboarding-cookie";
 import { analytics } from "@/lib/analytics";
-import { trackCampaignEvent } from "@/lib/campaign-tracker";
+import {
+  getOrCreateCampaignSessionId,
+  trackCampaignEvent,
+} from "@/lib/campaign-tracker";
+import CampaignCanopyTree from "@/components/games/CampaignCanopyTree";
+import type { CampaignTreeResponse } from "@/app/api/campaigns/tree/route";
 
 const CAMPAIGN_SLUG = "politician_2027";
+const NODE_ID_KEY = "fey_politician_node_id";
 
 type Phase = "intro" | "playing" | "collating" | "capture" | "result";
 
@@ -97,6 +104,15 @@ function getUnlockedSnapshot(): boolean {
   }
 }
 
+function getMyNodeIdSnapshot(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(NODE_ID_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function writeStorageItem(key: string, value: string | null) {
   if (typeof window === "undefined") return;
   try {
@@ -142,6 +158,7 @@ export default function PoliticianQuizClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const challengeCode = searchParams.get("c");
+  const refNodeId = searchParams.get("ref");
   const wantsRetake = searchParams.get("retake") === "1";
   const utmSource = searchParams.get("utm_source");
   const viewTrackedRef = useRef<boolean>(false);
@@ -205,6 +222,11 @@ export default function PoliticianQuizClient() {
     getUnlockedSnapshot,
     () => false
   );
+  const myNodeId = useSyncExternalStore(
+    subscribeStorage,
+    getMyNodeIdSnapshot,
+    () => null
+  );
 
   const savedRecord = useMemo<SavedPoliticianRecord | null>(
     () => parseSavedPoliticianRecord(savedRaw),
@@ -232,9 +254,12 @@ export default function PoliticianQuizClient() {
     null
   );
   const [unlockingViaShare, setUnlockingViaShare] = useState<boolean>(false);
+  const [inlineTree, setInlineTree] = useState<CampaignTreeResponse | null>(null);
+  const [expandedLineage, setExpandedLineage] = useState<boolean>(false);
 
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const treeBackfillRef = useRef<boolean>(false);
 
   // If the user opened their own shared challenge link, detect it cleanly
   const isSelfChallenge = useMemo(() => {
@@ -287,6 +312,60 @@ export default function PoliticianQuizClient() {
       source,
     });
   }, [utmSource, challengeCode]);
+
+  // Auto-mint a tree leaf for returning players who completed the quiz before
+  // The Constituency Canopy shipped, so they immediately see their tree & &ref= links
+  // without needing to retake the 12 questions.
+  useEffect(() => {
+    if (
+      effectivePhase !== "result" ||
+      !activeResult ||
+      myNodeId ||
+      treeBackfillRef.current
+    ) {
+      return;
+    }
+    treeBackfillRef.current = true;
+    fetch("/api/campaigns/tree", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        campaignSlug: CAMPAIGN_SLUG,
+        sessionId: getOrCreateCampaignSessionId(),
+        displayName: playerName.trim() || "Voter",
+        matchedResult: activeResult.primary.id,
+        matchPct: activeResult.matchPct,
+        parentId: refNodeId || undefined,
+      }),
+    })
+      .then(async (res) => {
+        const json = await res.json();
+        if (res.ok && json?.node?.id) {
+          writeStorageItem(NODE_ID_KEY, json.node.id);
+        }
+      })
+      .catch(() => {});
+  }, [effectivePhase, activeResult, myNodeId, playerName, refNodeId]);
+
+  // Load the player's live branch whenever they are viewing their Result screen
+  useEffect(() => {
+    if (effectivePhase !== "result" || !myNodeId) return;
+    let cancelled = false;
+    fetch(
+      `/api/campaigns/tree?campaign=${CAMPAIGN_SLUG}&node=${encodeURIComponent(myNodeId)}`,
+      { cache: "no-store" }
+    )
+      .then(async (res) => {
+        const json = await res.json();
+        if (!cancelled && res.ok && json?.success) {
+          setInlineTree(json.tree as CampaignTreeResponse);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [effectivePhase, myNodeId]);
 
   // Countdown timer during playing phase
   useEffect(() => {
@@ -422,6 +501,28 @@ export default function PoliticianQuizClient() {
             runningMate: computed.runningMate.id,
           },
         });
+        // Register or update this player's leaf in the Constituency Canopy tree
+        fetch("/api/campaigns/tree", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            campaignSlug: CAMPAIGN_SLUG,
+            sessionId: getOrCreateCampaignSessionId(),
+            displayName: finalName,
+            matchedResult: computed.primary.id,
+            matchPct: computed.matchPct,
+            parentId:
+              refNodeId && refNodeId !== myNodeId ? refNodeId : undefined,
+          }),
+          keepalive: true,
+        })
+          .then(async (res) => {
+            const json = await res.json();
+            if (res.ok && json?.node?.id) {
+              writeStorageItem(NODE_ID_KEY, json.node.id);
+            }
+          })
+          .catch(() => {});
       }
     }, 520);
   }
@@ -594,7 +695,8 @@ export default function PoliticianQuizClient() {
       r: activeResult.runningMate.id,
     });
     if (code) writeStorageItem(OWN_CODE_KEY, code);
-    return `${origin}/games/politician?c=${code}`;
+    const refParam = myNodeId ? `&ref=${encodeURIComponent(myNodeId)}` : "";
+    return `${origin}/games/politician?c=${code}${refParam}`;
   }
 
   async function handleCopyChallengeLink() {
@@ -1753,6 +1855,144 @@ export default function PoliticianQuizClient() {
                     ? "Preparing…"
                     : "Share / Save Wide Card (X / LinkedIn)"}
                 </button>
+              </div>
+            </div>
+
+            {/* Living Constituency Canopy — Inline Growing Tree Card */}
+            <div
+              className="rounded-3xl p-5 sm:p-6 surface border space-y-4"
+              style={{ borderColor: "rgba(68, 78, 44, 0.3)" }}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div
+                    className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--olive-text)" }}
+                  >
+                    <Sprout className="w-3.5 h-3.5" />
+                    {inlineTree && inlineTree.branchStats.ancestorTrail.length > 1
+                      ? `Generation ${inlineTree.branchStats.ancestorTrail.length} · Your Leaf Just Bloomed`
+                      : "Your Branch Has Started"}
+                  </div>
+                  <h3
+                    className="font-serif text-xl font-normal"
+                    style={{ color: "var(--text)" }}
+                  >
+                    {inlineTree && inlineTree.branchStats.ancestorTrail.length > 1
+                      ? `You sprouted on ${inlineTree.branchStats.ancestorTrail[0].display_name}'s tree`
+                      : "Grow Your Constituency Tree"}
+                  </h3>
+                  {inlineTree && inlineTree.branchStats.ancestorTrail.length > 1 ? (
+                    <p className="text-xs leading-relaxed" style={{ color: "var(--text-dim)" }}>
+                      Lineage:{" "}
+                      {inlineTree.branchStats.ancestorTrail.length > 4 &&
+                      !expandedLineage ? (
+                        <>
+                          <strong style={{ color: "var(--text)" }}>
+                            {inlineTree.branchStats.ancestorTrail[0].display_name}
+                          </strong>
+                          {" → "}
+                          <button
+                            type="button"
+                            onClick={() => setExpandedLineage(true)}
+                            className="underline font-medium cursor-pointer"
+                            style={{ color: "var(--olive-text)" }}
+                          >
+                            +{inlineTree.branchStats.ancestorTrail.length - 3} more
+                          </button>
+                          {" → "}
+                          <strong style={{ color: "var(--text)" }}>
+                            {
+                              inlineTree.branchStats.ancestorTrail[
+                                inlineTree.branchStats.ancestorTrail.length - 2
+                              ].display_name
+                            }
+                          </strong>
+                          {" → "}
+                          <strong style={{ color: "var(--text)" }}>
+                            {
+                              inlineTree.branchStats.ancestorTrail[
+                                inlineTree.branchStats.ancestorTrail.length - 1
+                              ].display_name
+                            }{" "}
+                            (You)
+                          </strong>
+                        </>
+                      ) : (
+                        inlineTree.branchStats.ancestorTrail.map((step, i) => (
+                          <span key={step.id}>
+                            <strong style={{ color: "var(--text)" }}>
+                              {step.id === myNodeId
+                                ? `${step.display_name} (You)`
+                                : step.display_name}
+                            </strong>
+                            {i < inlineTree.branchStats.ancestorTrail.length - 1
+                              ? " → "
+                              : ""}
+                          </span>
+                        ))
+                      )}
+                    </p>
+                  ) : (
+                    <p className="text-xs sm:text-sm" style={{ color: "var(--text-dim)" }}>
+                      Every friend who plays through your link blooms as a new leaf colored by their politician match.
+                    </p>
+                  )}
+                </div>
+
+                {inlineTree && (
+                  <span
+                    className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold shrink-0"
+                    style={{
+                      backgroundColor: "rgba(68, 78, 44, 0.1)",
+                      color: "var(--olive-text)",
+                    }}
+                  >
+                    {inlineTree.branchStats.totalInTree}{" "}
+                    {inlineTree.branchStats.totalInTree === 1 ? "Leaf" : "Leaves"}
+                  </span>
+                )}
+              </div>
+
+              {inlineTree && inlineTree.nodes.length > 0 && (
+                <CampaignCanopyTree
+                  nodes={inlineTree.nodes}
+                  focusNodeId={myNodeId}
+                  heightClass="h-[240px] sm:h-[280px]"
+                  compact={true}
+                />
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+                  Share your link so the next leaf sprouts from you.
+                </p>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={
+                      myNodeId
+                        ? `/games/politician/tree?node=${encodeURIComponent(myNodeId)}`
+                        : "/games/politician/tree"
+                    }
+                    className="rounded-xl py-2 px-3.5 text-xs font-semibold border transition-opacity hover:opacity-85"
+                    style={{
+                      borderColor: "var(--border-dim)",
+                      color: "var(--text)",
+                      backgroundColor: "var(--bg)",
+                    }}
+                  >
+                    Full Tree
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleShareWhatsApp}
+                    className="rounded-xl py-2 px-4 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: "var(--terra)", color: "#FAF8F2" }}
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    Share to Grow
+                  </button>
+                </div>
               </div>
             </div>
 
