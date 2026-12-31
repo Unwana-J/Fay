@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Landmark, Megaphone } from "lucide-react";
 import {
@@ -8,10 +8,13 @@ import {
   type CampaignDefinition,
 } from "@/lib/campaigns-registry";
 import type { FeatureFlags } from "@/lib/feature-flags";
+import { useAppStore } from "@/store/useAppStore";
 import {
   POLITICIAN_LAST_RESULT_KEY,
+  POLITICIAN_MAP,
   POLITICIAN_STORAGE_EVENT,
   parseSavedPoliticianRecord,
+  type PoliticianId,
 } from "@/lib/politician-quiz";
 
 interface CampaignBannersCarouselProps {
@@ -42,6 +45,8 @@ export default function CampaignBannersCarousel({
 }: CampaignBannersCarouselProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [activeIndex, setActiveIndex] = useState<number>(0);
+  const authUserId = useAppStore((s) => s.authUserId);
+  const syncedUserRef = useRef<string | null>(null);
 
   const savedPoliticianRaw = useSyncExternalStore(
     subscribePoliticianResult,
@@ -52,6 +57,59 @@ export default function CampaignBannersCarousel({
     () => parseSavedPoliticianRecord(savedPoliticianRaw),
     [savedPoliticianRaw]
   );
+
+  // Cross-device sync: if the user is signed in and played on another device,
+  // hydrate their saved match & tree node ID automatically from Supabase.
+  useEffect(() => {
+    if (!authUserId || savedPolitician || syncedUserRef.current === authUserId) {
+      return;
+    }
+    syncedUserRef.current = authUserId;
+    fetch(
+      `/api/campaigns/tree?campaign=politician_2027&userId=${encodeURIComponent(authUserId)}`,
+      { cache: "no-store" }
+    )
+      .then(async (res) => {
+        const json = await res.json();
+        const node = json?.tree?.userNode;
+        if (!res.ok || !node?.id) return;
+
+        window.localStorage.setItem("fey_politician_node_id", node.id);
+        window.localStorage.setItem("fey_politician_unlocked", "1");
+
+        if (node.result_payload && typeof node.result_payload === "object") {
+          window.localStorage.setItem(
+            POLITICIAN_LAST_RESULT_KEY,
+            JSON.stringify(node.result_payload)
+          );
+          window.dispatchEvent(new Event(POLITICIAN_STORAGE_EVENT));
+        } else if (
+          typeof node.matched_result === "string" &&
+          node.matched_result in POLITICIAN_MAP
+        ) {
+          const primary = POLITICIAN_MAP[node.matched_result as PoliticianId];
+          const fallbackRecord = {
+            playerName: node.display_name || "Scholar",
+            result: {
+              primary,
+              matchPct: node.match_pct || 88,
+              runningMate: primary,
+              runningMatePct: Math.max(65, (node.match_pct || 88) - 8),
+              traits: primary.traits,
+              topTraits: ["strategy", "diplomacy", "frugality"],
+            },
+            fastCount: 0,
+            timedMode: true,
+          };
+          window.localStorage.setItem(
+            POLITICIAN_LAST_RESULT_KEY,
+            JSON.stringify(fallbackRecord)
+          );
+          window.dispatchEvent(new Event(POLITICIAN_STORAGE_EVENT));
+        }
+      })
+      .catch(() => {});
+  }, [authUserId, savedPolitician]);
 
   const activeCampaigns = useMemo<CampaignDefinition[]>(() => {
     return CAMPAIGNS_REGISTRY.filter((camp) => {

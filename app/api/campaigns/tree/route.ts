@@ -10,9 +10,11 @@ export interface CampaignTreeNode {
   root_id: string;
   depth: number;
   session_id: string;
+  user_id?: string | null;
   display_name: string;
   matched_result: string;
   match_pct: number;
+  result_payload?: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
 }
@@ -22,6 +24,7 @@ export interface CampaignTreeResponse {
   storageMode: "supabase" | "memory_fallback";
   tableMissing: boolean;
   focusNodeId: string | null;
+  userNode?: CampaignTreeNode | null;
   nodes: CampaignTreeNode[];
   branchStats: {
     totalInTree: number;
@@ -117,9 +120,14 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const campaignSlug = cleanStr(body?.campaignSlug, 64) || "politician_2027";
     const sessionId = cleanStr(body?.sessionId, 80);
+    const userId = cleanStr(body?.userId, 80);
     const displayName = cleanStr(body?.displayName, 24) || "Voter";
     const matchedResult = cleanStr(body?.matchedResult, 64);
     const rawParentId = cleanStr(body?.parentId, 24);
+    const resultPayload =
+      body?.resultPayload && typeof body.resultPayload === "object"
+        ? (body.resultPayload as Record<string, unknown>)
+        : null;
     const matchPct =
       typeof body?.matchPct === "number"
         ? Math.max(50, Math.min(99, Math.round(body.matchPct)))
@@ -136,22 +144,45 @@ export async function POST(req: NextRequest) {
 
     // Try Supabase first
     if (isSupabaseConfigured && supabase) {
-      const { data: existing, error: fetchErr } = await supabase
-        .from("campaign_tree_nodes")
-        .select("*")
-        .eq("campaign_slug", campaignSlug)
-        .eq("session_id", sessionId)
-        .maybeSingle();
+      // Match by signed-in user_id first (cross-device sync), then by session_id
+      let existing: CampaignTreeNode | null = null;
+      let fetchErr: { message: string } | null = null;
+
+      if (userId) {
+        const res = await supabase
+          .from("campaign_tree_nodes")
+          .select("*")
+          .eq("campaign_slug", campaignSlug)
+          .eq("user_id", userId)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (res.error) fetchErr = res.error;
+        else if (res.data) existing = res.data as CampaignTreeNode;
+      }
+
+      if (!existing && !fetchErr) {
+        const res = await supabase
+          .from("campaign_tree_nodes")
+          .select("*")
+          .eq("campaign_slug", campaignSlug)
+          .eq("session_id", sessionId)
+          .maybeSingle();
+        if (res.error) fetchErr = res.error;
+        else if (res.data) existing = res.data as CampaignTreeNode;
+      }
 
       if (!fetchErr) {
         if (existing) {
-          // Retake: update leaf color & name in place so child branches stay attached!
+          // Retake or cross-device link: update leaf color, user_id & result_payload in place
           const { data: updated, error: updErr } = await supabase
             .from("campaign_tree_nodes")
             .update({
               display_name: displayName,
               matched_result: matchedResult,
               match_pct: matchPct,
+              user_id: userId ?? existing.user_id ?? null,
+              result_payload: resultPayload ?? existing.result_payload ?? null,
               updated_at: now,
             })
             .eq("id", existing.id)
@@ -196,9 +227,11 @@ export async function POST(req: NextRequest) {
               root_id: rootId,
               depth,
               session_id: sessionId,
+              user_id: userId,
               display_name: displayName,
               matched_result: matchedResult,
               match_pct: matchPct,
+              result_payload: resultPayload,
               created_at: now,
               updated_at: now,
             })
@@ -218,13 +251,21 @@ export async function POST(req: NextRequest) {
 
     // In-memory fallback
     const mem = getMemNodes();
-    const existingMem = mem.find(
-      (n) => n.campaign_slug === campaignSlug && n.session_id === sessionId
-    );
+    const existingMem =
+      (userId
+        ? mem.find(
+            (n) => n.campaign_slug === campaignSlug && n.user_id === userId
+          )
+        : undefined) ??
+      mem.find(
+        (n) => n.campaign_slug === campaignSlug && n.session_id === sessionId
+      );
     if (existingMem) {
       existingMem.display_name = displayName;
       existingMem.matched_result = matchedResult;
       existingMem.match_pct = matchPct;
+      if (userId) existingMem.user_id = userId;
+      if (resultPayload) existingMem.result_payload = resultPayload;
       existingMem.updated_at = now;
       return NextResponse.json({
         success: true,
@@ -256,9 +297,11 @@ export async function POST(req: NextRequest) {
       root_id: rootId,
       depth,
       session_id: sessionId,
+      user_id: userId,
       display_name: displayName,
       matched_result: matchedResult,
       match_pct: matchPct,
+      result_payload: resultPayload,
       created_at: now,
       updated_at: now,
     };
@@ -282,6 +325,7 @@ export async function GET(req: NextRequest) {
   const campaignSlug =
     req.nextUrl.searchParams.get("campaign")?.trim() || "politician_2027";
   const nodeParam = req.nextUrl.searchParams.get("node")?.trim() || null;
+  const userIdParam = req.nextUrl.searchParams.get("userId")?.trim() || null;
 
   let allNodes: CampaignTreeNode[] = [];
   let storageMode: "supabase" | "memory_fallback" = "memory_fallback";
@@ -324,10 +368,17 @@ export async function GET(req: NextRequest) {
     .sort((a, b) => b.descendantCount - a.descendantCount)
     .slice(0, 8);
 
-  // If a specific node is requested, scope to its tree (root_id)
+  // Find the signed-in user's node if userId was requested (for cross-device sync)
+  const userNode = userIdParam
+    ? [...allNodes]
+        .reverse()
+        .find((n) => n.user_id && n.user_id === userIdParam) ?? null
+    : null;
+
+  // If a specific node (or userId) is requested, scope to its tree (root_id)
   const focusNode = nodeParam
     ? allNodes.find((n) => n.id === nodeParam) ?? null
-    : null;
+    : userNode;
 
   const visibleNodes = focusNode
     ? allNodes.filter((n) => n.root_id === focusNode.root_id)
@@ -395,6 +446,7 @@ export async function GET(req: NextRequest) {
     storageMode,
     tableMissing,
     focusNodeId: focusNode?.id ?? null,
+    userNode,
     nodes: visibleNodes,
     branchStats: {
       totalInTree: visibleNodes.length,

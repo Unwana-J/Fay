@@ -170,6 +170,7 @@ export default function PoliticianQuizClient() {
 
   const profile = useAppStore((s) => s.profile);
   const authEmail = useAppStore((s) => s.authEmail);
+  const authUserId = useAppStore((s) => s.authUserId);
   const isCloudSynced = useAppStore((s) => s.isCloudSynced);
   const registerWithCloud = useAppStore((s) => s.registerWithCloud);
   const loginWithCloud = useAppStore((s) => s.loginWithCloud);
@@ -260,6 +261,7 @@ export default function PoliticianQuizClient() {
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const treeBackfillRef = useRef<boolean>(false);
+  const cloudSyncFetchedRef = useRef<string | null>(null);
 
   // If the user opened their own shared challenge link, detect it cleanly
   const isSelfChallenge = useMemo(() => {
@@ -313,28 +315,66 @@ export default function PoliticianQuizClient() {
     });
   }, [utmSource, challengeCode]);
 
-  // Auto-mint a tree leaf for returning players who completed the quiz before
-  // The Constituency Canopy shipped, so they immediately see their tree & &ref= links
-  // without needing to retake the 12 questions.
+  // Cross-device cloud sync: if a signed-in user played on another device,
+  // hydrate their saved Electoral Card & tree node ID automatically.
+  useEffect(() => {
+    if (
+      !authUserId ||
+      savedRecord ||
+      wantsRetake ||
+      cloudSyncFetchedRef.current === authUserId
+    ) {
+      return;
+    }
+    cloudSyncFetchedRef.current = authUserId;
+    fetch(
+      `/api/campaigns/tree?campaign=${CAMPAIGN_SLUG}&userId=${encodeURIComponent(authUserId)}`,
+      { cache: "no-store" }
+    )
+      .then(async (res) => {
+        const json = await res.json();
+        const node = json?.tree?.userNode;
+        if (!res.ok || !node?.id) return;
+        writeStorageItem(NODE_ID_KEY, node.id);
+        writeStorageItem(UNLOCKED_KEY, "1");
+        if (node.result_payload && typeof node.result_payload === "object") {
+          writeStorageItem(
+            POLITICIAN_LAST_RESULT_KEY,
+            JSON.stringify(node.result_payload)
+          );
+        }
+      })
+      .catch(() => {});
+  }, [authUserId, savedRecord, wantsRetake]);
+
+  // Auto-mint or link a tree leaf for returning players (or newly signed-in devices)
   useEffect(() => {
     if (
       effectivePhase !== "result" ||
       !activeResult ||
-      myNodeId ||
+      (myNodeId && !authUserId) ||
       treeBackfillRef.current
     ) {
       return;
     }
     treeBackfillRef.current = true;
+    const savedRec: SavedPoliticianRecord = {
+      playerName: playerName.trim() || "Voter",
+      result: activeResult,
+      fastCount: fastStreak,
+      timedMode: effectiveTimedMode,
+    };
     fetch("/api/campaigns/tree", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         campaignSlug: CAMPAIGN_SLUG,
         sessionId: getOrCreateCampaignSessionId(),
-        displayName: playerName.trim() || "Voter",
+        userId: authUserId || undefined,
+        displayName: savedRec.playerName,
         matchedResult: activeResult.primary.id,
         matchPct: activeResult.matchPct,
+        resultPayload: savedRec,
         parentId: refNodeId || undefined,
       }),
     })
@@ -345,7 +385,16 @@ export default function PoliticianQuizClient() {
         }
       })
       .catch(() => {});
-  }, [effectivePhase, activeResult, myNodeId, playerName, refNodeId]);
+  }, [
+    effectivePhase,
+    activeResult,
+    myNodeId,
+    authUserId,
+    playerName,
+    fastStreak,
+    effectiveTimedMode,
+    refNodeId,
+  ]);
 
   // Load the player's live branch whenever they are viewing their Result screen
   useEffect(() => {
@@ -470,14 +519,15 @@ export default function PoliticianQuizClient() {
         setResult(computed);
         setSelectedCategories(computed.primary.suggestedCategories);
         setCollationStep(0);
+        const savedPayload: SavedPoliticianRecord = {
+          playerName: finalName,
+          result: computed,
+          fastCount: updatedFast.filter(Boolean).length,
+          timedMode,
+        };
         writeStorageItem(
           POLITICIAN_LAST_RESULT_KEY,
-          JSON.stringify({
-            playerName: finalName,
-            result: computed,
-            fastCount: updatedFast.filter(Boolean).length,
-            timedMode,
-          } satisfies SavedPoliticianRecord)
+          JSON.stringify(savedPayload)
         );
         const ownCode = encodePoliticianChallenge({
           n: finalName,
@@ -508,9 +558,11 @@ export default function PoliticianQuizClient() {
           body: JSON.stringify({
             campaignSlug: CAMPAIGN_SLUG,
             sessionId: getOrCreateCampaignSessionId(),
+            userId: authUserId || undefined,
             displayName: finalName,
             matchedResult: computed.primary.id,
             matchPct: computed.matchPct,
+            resultPayload: savedPayload,
             parentId:
               refNodeId && refNodeId !== myNodeId ? refNodeId : undefined,
           }),
