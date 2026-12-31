@@ -126,6 +126,8 @@ export async function POST(req: NextRequest) {
     const rawParentId = cleanStr(body?.parentId, 24);
     const challengerName = cleanStr(body?.challengerName, 28);
     const challengerResult = cleanStr(body?.challengerResult, 64);
+    const existingRefId = cleanStr(body?.existingRefId, 24);
+    const skipIfAlreadyInTree = Boolean(body?.skipIfAlreadyInTree);
     const resultPayload =
       body?.resultPayload && typeof body.resultPayload === "object"
         ? (body.resultPayload as Record<string, unknown>)
@@ -175,6 +177,52 @@ export async function POST(req: NextRequest) {
       }
 
       if (!fetchErr) {
+        if (skipIfAlreadyInTree) {
+          // If the link already carries a valid node ID that exists, don't duplicate
+          if (existingRefId) {
+            const { data: refExists } = await supabase
+              .from("campaign_tree_nodes")
+              .select("*")
+              .eq("campaign_slug", campaignSlug)
+              .eq("id", existingRefId)
+              .maybeSingle();
+            if (refExists) {
+              return NextResponse.json({
+                success: true,
+                persisted: true,
+                node: refExists as CampaignTreeNode,
+              });
+            }
+          }
+          // If a leaf with the same name + politician already exists in this tree, don't duplicate
+          if (rawParentId) {
+            const { data: parentRow } = await supabase
+              .from("campaign_tree_nodes")
+              .select("id, root_id")
+              .eq("campaign_slug", campaignSlug)
+              .eq("id", rawParentId)
+              .maybeSingle();
+            if (parentRow) {
+              const { data: dupInTree } = await supabase
+                .from("campaign_tree_nodes")
+                .select("*")
+                .eq("campaign_slug", campaignSlug)
+                .eq("root_id", parentRow.root_id)
+                .ilike("display_name", displayName)
+                .eq("matched_result", matchedResult)
+                .limit(1)
+                .maybeSingle();
+              if (dupInTree) {
+                return NextResponse.json({
+                  success: true,
+                  persisted: true,
+                  node: dupInTree as CampaignTreeNode,
+                });
+              }
+            }
+          }
+        }
+
         if (existing) {
           // Retake or cross-device link: update leaf color, user_id & result_payload in place
           const { data: updated, error: updErr } = await supabase
@@ -271,6 +319,33 @@ export async function POST(req: NextRequest) {
 
     // In-memory fallback
     const mem = getMemNodes();
+    if (skipIfAlreadyInTree) {
+      if (existingRefId) {
+        const refMem = mem.find(
+          (n) => n.campaign_slug === campaignSlug && n.id === existingRefId
+        );
+        if (refMem) {
+          return NextResponse.json({ success: true, persisted: false, node: refMem });
+        }
+      }
+      if (rawParentId) {
+        const pMem = mem.find(
+          (n) => n.campaign_slug === campaignSlug && n.id === rawParentId
+        );
+        if (pMem) {
+          const dupMem = mem.find(
+            (n) =>
+              n.campaign_slug === campaignSlug &&
+              n.root_id === pMem.root_id &&
+              n.display_name.toLowerCase() === displayName.toLowerCase() &&
+              n.matched_result === matchedResult
+          );
+          if (dupMem) {
+            return NextResponse.json({ success: true, persisted: false, node: dupMem });
+          }
+        }
+      }
+    }
     const existingMem =
       (userId
         ? mem.find(

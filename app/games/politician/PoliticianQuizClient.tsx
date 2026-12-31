@@ -262,6 +262,8 @@ export default function PoliticianQuizClient() {
   const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const treeBackfillRef = useRef<boolean>(false);
   const cloudSyncFetchedRef = useRef<string | null>(null);
+  const syncedChallengeLeafRef = useRef<string | null>(null);
+  const [treeReloadTick, setTreeReloadTick] = useState<number>(0);
 
   // If the user opened their own shared challenge link, detect it cleanly
   const isSelfChallenge = useMemo(() => {
@@ -400,6 +402,44 @@ export default function PoliticianQuizClient() {
     isSelfChallenge,
   ]);
 
+  // When you (already played) open a friend's shared ?c=... link, sprout their
+  // leaf onto your branch automatically if they aren't already in the tree
+  // (great for friends who played via earlier links before &ref= existed!).
+  useEffect(() => {
+    if (
+      effectivePhase !== "result" ||
+      !myNodeId ||
+      !challenge ||
+      isSelfChallenge ||
+      !challengeCode ||
+      syncedChallengeLeafRef.current === challengeCode
+    ) {
+      return;
+    }
+    syncedChallengeLeafRef.current = challengeCode;
+
+    fetch("/api/campaigns/tree", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        campaignSlug: CAMPAIGN_SLUG,
+        sessionId: `link_${challengeCode.slice(0, 48)}`,
+        displayName: challenge.n,
+        matchedResult: challenge.p,
+        matchPct: challenge.m,
+        parentId: myNodeId,
+        existingRefId: refNodeId || undefined,
+        skipIfAlreadyInTree: true,
+      }),
+    })
+      .then((res) => {
+        if (res.ok) {
+          setTreeReloadTick((t) => t + 1);
+        }
+      })
+      .catch(() => {});
+  }, [effectivePhase, myNodeId, challenge, isSelfChallenge, challengeCode, refNodeId]);
+
   // Load the player's live branch whenever they are viewing their Result screen
   useEffect(() => {
     if (effectivePhase !== "result" || !myNodeId) return;
@@ -418,7 +458,7 @@ export default function PoliticianQuizClient() {
     return () => {
       cancelled = true;
     };
-  }, [effectivePhase, myNodeId]);
+  }, [effectivePhase, myNodeId, treeReloadTick]);
 
   // Countdown timer during playing phase
   useEffect(() => {
