@@ -1988,7 +1988,7 @@ export default function PoliticianQuizClient({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-1">
                   <div
                     className="inline-flex rounded-xl p-0.5 border"
                     style={{
@@ -2024,47 +2024,49 @@ export default function PoliticianQuizClient({
                     </button>
                   </div>
 
-                  {displayedInlineNodes.length > 0 && (
-                    <span
-                      className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold"
+                  <div className="flex items-center gap-1.5">
+                    {displayedInlineNodes.length > 0 && (
+                      <span
+                        className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold"
+                        style={{
+                          backgroundColor: "rgba(68, 78, 44, 0.1)",
+                          color: "var(--olive-text)",
+                        }}
+                      >
+                        {displayedInlineNodes.length}{" "}
+                        {displayedInlineNodes.length === 1 ? "Leaf" : "Leaves"}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setTreeReloadTick((t) => t + 1)}
+                      className="p-1.5 rounded-xl border transition-opacity hover:opacity-85 cursor-pointer"
                       style={{
-                        backgroundColor: "rgba(68, 78, 44, 0.1)",
-                        color: "var(--olive-text)",
+                        borderColor: "var(--border-dim)",
+                        color: "var(--text-dim)",
+                        backgroundColor: "var(--bg)",
+                      }}
+                      title="Refresh tree for new leaves"
+                      aria-label="Refresh tree"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    </button>
+                    <Link
+                      href={
+                        myNodeId
+                          ? `/games/politician/tree?node=${encodeURIComponent(myNodeId)}`
+                          : "/games/politician/tree"
+                      }
+                      className="rounded-xl py-1.5 px-3 text-xs font-semibold border transition-opacity hover:opacity-85"
+                      style={{
+                        borderColor: "var(--border-dim)",
+                        color: "var(--text)",
+                        backgroundColor: "var(--bg)",
                       }}
                     >
-                      {displayedInlineNodes.length}{" "}
-                      {displayedInlineNodes.length === 1 ? "Leaf" : "Leaves"}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setTreeReloadTick((t) => t + 1)}
-                    className="p-1.5 rounded-xl border transition-opacity hover:opacity-85 cursor-pointer"
-                    style={{
-                      borderColor: "var(--border-dim)",
-                      color: "var(--text-dim)",
-                      backgroundColor: "var(--bg)",
-                    }}
-                    title="Refresh tree for new leaves"
-                    aria-label="Refresh tree"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                  </button>
-                  <Link
-                    href={
-                      myNodeId
-                        ? `/games/politician/tree?node=${encodeURIComponent(myNodeId)}`
-                        : "/games/politician/tree"
-                    }
-                    className="rounded-xl py-1.5 px-3 text-xs font-semibold border transition-opacity hover:opacity-85"
-                    style={{
-                      borderColor: "var(--border-dim)",
-                      color: "var(--text)",
-                      backgroundColor: "var(--bg)",
-                    }}
-                  >
-                    Expand
-                  </Link>
+                      Expand
+                    </Link>
+                  </div>
                 </div>
               </div>
 
