@@ -49,6 +49,7 @@ type Phase = "intro" | "playing" | "collating" | "capture" | "result";
 
 const XP_CLAIMED_KEY = "fey_politician_xp_claimed";
 const OWN_CODE_KEY = "fey_politician_own_code";
+const UNLOCKED_KEY = "fey_politician_unlocked";
 
 function subscribeStorage(callback: () => void) {
   if (typeof window === "undefined") return () => {};
@@ -84,6 +85,15 @@ function getOwnCodeSnapshot(): string | null {
     return window.localStorage.getItem(OWN_CODE_KEY);
   } catch {
     return null;
+  }
+}
+
+function getUnlockedSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(UNLOCKED_KEY) === "1";
+  } catch {
+    return false;
   }
 }
 
@@ -190,6 +200,11 @@ export default function PoliticianQuizClient() {
     getOwnCodeSnapshot,
     () => null
   );
+  const isResultUnlocked = useSyncExternalStore(
+    subscribeStorage,
+    getUnlockedSnapshot,
+    () => false
+  );
 
   const savedRecord = useMemo<SavedPoliticianRecord | null>(
     () => parseSavedPoliticianRecord(savedRaw),
@@ -216,8 +231,10 @@ export default function PoliticianQuizClient() {
   const [downloadingFormat, setDownloadingFormat] = useState<CardFormat | null>(
     null
   );
+  const [unlockingViaShare, setUnlockingViaShare] = useState<boolean>(false);
 
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // If the user opened their own shared challenge link, detect it cleanly
   const isSelfChallenge = useMemo(() => {
@@ -237,12 +254,13 @@ export default function PoliticianQuizClient() {
     return false;
   }, [challenge, challengeCode, ownSavedCode, savedRecord]);
 
-  // Restore saved result seamlessly after mobile tab reloads (unless taking a friend's challenge or retaking)
+  // Restore saved result seamlessly after mobile tab reloads (only if already unlocked or signed in)
   const effectivePhase: Phase =
     phase === "intro" &&
     !hasRetaken &&
     !wantsRetake &&
     savedRecord &&
+    (isAlreadySignedIn || isResultUnlocked) &&
     (!challenge || isSelfChallenge)
       ? "result"
       : phase;
@@ -278,10 +296,11 @@ export default function PoliticianQuizClient() {
     return () => clearTimeout(t);
   }, [phase, timedMode, secondsLeft, selectedNow]);
 
-  // Clean up advance timer on unmount
+  // Clean up timers on unmount
   useEffect(() => {
     return () => {
       if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+      if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
     };
   }, []);
 
@@ -299,7 +318,7 @@ export default function PoliticianQuizClient() {
     }, 150);
 
     const doneTimer = setTimeout(() => {
-      if (isAlreadySignedIn) {
+      if (isAlreadySignedIn || isResultUnlocked) {
         setPhase("result");
         fireCelebration();
       } else {
@@ -311,7 +330,7 @@ export default function PoliticianQuizClient() {
       clearInterval(interval);
       clearTimeout(doneTimer);
     };
-  }, [phase, isAlreadySignedIn]);
+  }, [phase, isAlreadySignedIn, isResultUnlocked]);
 
   function fireCelebration() {
     confetti({
@@ -464,6 +483,7 @@ export default function PoliticianQuizClient() {
       }
 
       setOnboardedCookie(true);
+      writeStorageItem(UNLOCKED_KEY, "1");
       if (!xpAlreadyClaimed) {
         addXP(100);
         recordDailyActivity();
@@ -486,17 +506,79 @@ export default function PoliticianQuizClient() {
     }
   }
 
-  function handleSkipCapture() {
-    analytics.track("politician_quiz_capture_skipped", {
+  function completeShareUnlock(channel: "whatsapp" | "x" | "copy_link") {
+    if (unlockingViaShare) return;
+    setUnlockingViaShare(true);
+    writeStorageItem(UNLOCKED_KEY, "1");
+    analytics.track("politician_quiz_unlocked_via_share", {
+      channel,
       matchedPolitician: activeResult?.primary.id,
     });
     trackCampaignEvent({
       campaignSlug: CAMPAIGN_SLUG,
-      eventType: "capture_skip",
+      eventType: "share",
+      channel,
       matchedResult: activeResult?.primary.id,
+      metadata: { unlockedGate: true },
     });
-    setPhase("result");
-    fireCelebration();
+
+    const revealNow = () => {
+      if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+      setUnlockingViaShare(false);
+      setPhase("result");
+      fireCelebration();
+    };
+
+    const onReturn = () => {
+      if (document.visibilityState === "visible") {
+        document.removeEventListener("visibilitychange", onReturn);
+        revealNow();
+      }
+    };
+
+    if (typeof document !== "undefined" && channel !== "copy_link") {
+      document.addEventListener("visibilitychange", onReturn);
+    }
+
+    unlockTimerRef.current = setTimeout(() => {
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onReturn);
+      }
+      revealNow();
+    }, channel === "copy_link" ? 900 : 1800);
+  }
+
+  async function handleUnlockWithShare(channel: "whatsapp" | "x" | "copy_link") {
+    const url = getChallengeUrl();
+    if (!url) return;
+
+    if (channel === "whatsapp") {
+      const text = `I'm about to unlock my Nigerian Politician match on Fey — take the 12-question test so we can check our Coalition score:\n${url}`;
+      window.open(
+        `https://wa.me/?text=${encodeURIComponent(text)}`,
+        "_blank",
+        "noopener,noreferrer"
+      );
+    } else if (channel === "x") {
+      const text = `Just finished the 12-question "Which Nigerian Politician Are You?" test on Fey. Take it and let's check our Coalition score:`;
+      window.open(
+        `https://twitter.com/intent/tweet?text=${encodeURIComponent(
+          text
+        )}&url=${encodeURIComponent(url)}`,
+        "_blank",
+        "noopener,noreferrer"
+      );
+    } else {
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2200);
+      } catch {
+        // Ignore clipboard errors
+      }
+    }
+
+    completeShareUnlock(channel);
   }
 
   function getChallengeUrl(): string {
@@ -1045,7 +1127,7 @@ export default function PoliticianQuizClient() {
           </motion.div>
         )}
 
-        {/* ─────────────────────── STAGE 2: SOFT CAPTURE ─────────────────────── */}
+        {/* ─────────────────────── STAGE 2: SHARE OR SIGN UP TO UNLOCK ─────────────────────── */}
         {effectivePhase === "capture" && activeResult && (
           <motion.div
             key="capture"
@@ -1079,13 +1161,97 @@ export default function PoliticianQuizClient() {
                 {playerName || "Your"} Electoral Card Is Collated
               </h2>
               <p className="text-sm max-w-md mx-auto" style={{ color: "var(--text-dim)" }}>
-                Save your result to a free Fey account to claim{" "}
-                <strong style={{ color: "var(--gold)" }}>+100 starter XP</strong>
-                , save your match card, and personalize your Parlor feed.
+                Unlock your match, Running Mate, and shareable card by inviting{" "}
+                <strong>1 friend</strong> — or by saving a free Fey profile.
               </p>
             </div>
 
-            {/* Micro-Onboarding Form */}
+            {/* Option 1: Share with 1 Friend to Unlock */}
+            <div
+              className="rounded-3xl p-6 sm:p-7 surface border shadow-xs space-y-4"
+              style={{ borderColor: "rgba(122, 28, 46, 0.3)" }}
+            >
+              <div className="space-y-1">
+                <p
+                  className="text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: "var(--terra)" }}
+                >
+                  Fastest Way · 1 Tap
+                </p>
+                <h3
+                  className="font-serif text-xl font-normal"
+                  style={{ color: "var(--text)" }}
+                >
+                  Share with 1 Friend to Unlock Results
+                </h3>
+                <p className="text-xs sm:text-sm" style={{ color: "var(--text-dim)" }}>
+                  Send your challenge link to one friend or group chat — your result unlocks right away.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={unlockingViaShare}
+                onClick={() => handleUnlockWithShare("whatsapp")}
+                className="w-full rounded-xl py-3.5 px-5 text-sm sm:text-base font-semibold inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 cursor-pointer"
+                style={{
+                  backgroundColor: "var(--terra)",
+                  color: "#FAF8F2",
+                }}
+              >
+                <Share2 className="w-4 h-4" />
+                {unlockingViaShare ? "Unlocking Your Card…" : "Share on WhatsApp to Unlock"}
+              </button>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={unlockingViaShare}
+                  onClick={() => handleUnlockWithShare("x")}
+                  className="rounded-xl py-2.5 px-3 text-xs font-semibold border inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  style={{
+                    borderColor: "var(--border-dim)",
+                    color: "var(--text)",
+                    backgroundColor: "var(--bg)",
+                  }}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  Post on X
+                </button>
+                <button
+                  type="button"
+                  disabled={unlockingViaShare}
+                  onClick={() => handleUnlockWithShare("copy_link")}
+                  className="rounded-xl py-2.5 px-3 text-xs font-semibold border inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  style={{
+                    borderColor: "var(--border-dim)",
+                    color: "var(--text)",
+                    backgroundColor: "var(--bg)",
+                  }}
+                >
+                  {copiedLink ? (
+                    <Check className="w-3.5 h-3.5" style={{ color: "var(--olive)" }} />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  {copiedLink ? "Link Copied!" : "Copy Invite Link"}
+                </button>
+              </div>
+            </div>
+
+            {/* Divider */}
+            <div className="flex items-center gap-3 px-2">
+              <div className="h-px flex-1" style={{ backgroundColor: "var(--border-dim)" }} />
+              <span
+                className="text-[11px] font-semibold uppercase tracking-wider"
+                style={{ color: "var(--text-dim)" }}
+              >
+                Or Unlock Without Sharing
+              </span>
+              <div className="h-px flex-1" style={{ backgroundColor: "var(--border-dim)" }} />
+            </div>
+
+            {/* Option 2: Micro-Onboarding Account Form */}
             <form
               onSubmit={handleClaimAccount}
               className="rounded-3xl p-6 sm:p-7 surface border shadow-xs space-y-5"
@@ -1097,7 +1263,7 @@ export default function PoliticianQuizClient() {
                   style={{ color: "var(--olive-text)" }}
                 >
                   {authMode === "signup"
-                    ? "Create Free Fey Profile"
+                    ? "Create Free Fey Profile (+100 XP)"
                     : "Sign In to Fey"}
                 </h3>
                 <button
@@ -1201,7 +1367,7 @@ export default function PoliticianQuizClient() {
                 disabled={authLoading}
                 className="w-full rounded-xl py-3.5 px-5 text-sm sm:text-base font-semibold transition-opacity disabled:opacity-60 cursor-pointer"
                 style={{
-                  backgroundColor: "var(--terra)",
+                  backgroundColor: "var(--olive)",
                   color: "#FAF8F2",
                 }}
               >
@@ -1211,17 +1377,6 @@ export default function PoliticianQuizClient() {
                   ? "Claim Card & +100 XP"
                   : "Sign In & Reveal Card"}
               </button>
-
-              <div className="text-center pt-1">
-                <button
-                  type="button"
-                  onClick={handleSkipCapture}
-                  className="text-xs font-medium transition-opacity hover:opacity-75 cursor-pointer"
-                  style={{ color: "var(--text-dim)" }}
-                >
-                  Skip and reveal my result
-                </button>
-              </div>
             </form>
           </motion.div>
         )}
