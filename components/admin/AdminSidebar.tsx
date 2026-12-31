@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Flag,
   LogOut,
+  Megaphone,
   ShieldAlert,
   Sliders,
   Sparkles,
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 
 export type AdminTab =
   | "overview"
+  | "campaigns"
   | "feedback"
   | "safety"
   | "users"
@@ -33,6 +35,11 @@ export const ADMIN_TAB_META: Record<
   overview: {
     title: "Overview",
     subtitle: "Platform metrics, game engagement, and system health",
+    group: "insights",
+  },
+  campaigns: {
+    title: "Campaigns",
+    subtitle: "Viral campaign funnels, match distribution, and signup conversions",
     group: "insights",
   },
   users: {
@@ -110,6 +117,11 @@ export default function AdminSidebar({
           id: "overview",
           label: "Overview",
           icon: BarChart3,
+        },
+        {
+          id: "campaigns",
+          label: "Campaigns",
+          icon: Megaphone,
         },
       ],
     },

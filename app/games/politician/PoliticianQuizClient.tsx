@@ -41,6 +41,9 @@ import {
 import { useAppStore } from "@/store/useAppStore";
 import { setOnboardedCookie } from "@/lib/onboarding-cookie";
 import { analytics } from "@/lib/analytics";
+import { trackCampaignEvent } from "@/lib/campaign-tracker";
+
+const CAMPAIGN_SLUG = "politician_2027";
 
 type Phase = "intro" | "playing" | "collating" | "capture" | "result";
 
@@ -130,6 +133,8 @@ export default function PoliticianQuizClient() {
   const searchParams = useSearchParams();
   const challengeCode = searchParams.get("c");
   const wantsRetake = searchParams.get("retake") === "1";
+  const utmSource = searchParams.get("utm_source");
+  const viewTrackedRef = useRef<boolean>(false);
 
   const challenge = useMemo(
     () => decodePoliticianChallenge(challengeCode),
@@ -249,6 +254,22 @@ export default function PoliticianQuizClient() {
   const effectiveTimedMode =
     fastFlags.length > 0 ? timedMode : savedRecord?.timedMode ?? timedMode;
 
+  // Track campaign landing view once per mount
+  useEffect(() => {
+    if (viewTrackedRef.current) return;
+    viewTrackedRef.current = true;
+    const source = utmSource
+      ? utmSource.toLowerCase()
+      : challengeCode
+      ? "challenge_link"
+      : "direct";
+    trackCampaignEvent({
+      campaignSlug: CAMPAIGN_SLUG,
+      eventType: "view",
+      source,
+    });
+  }, [utmSource, challengeCode]);
+
   // Countdown timer during playing phase
   useEffect(() => {
     if (phase !== "playing" || !timedMode || selectedNow) return;
@@ -319,6 +340,11 @@ export default function PoliticianQuizClient() {
       hasChallenge: Boolean(challenge),
       timedMode,
     });
+    trackCampaignEvent({
+      campaignSlug: CAMPAIGN_SLUG,
+      eventType: "start",
+      source: utmSource ? utmSource.toLowerCase() : challenge ? "challenge_link" : "direct",
+    });
   }
 
   function handleSelectOption(optionId: string, reaction: string) {
@@ -367,6 +393,15 @@ export default function PoliticianQuizClient() {
           matchedPolitician: computed.primary.id,
           matchPct: computed.matchPct,
           runningMate: computed.runningMate.id,
+        });
+        trackCampaignEvent({
+          campaignSlug: CAMPAIGN_SLUG,
+          eventType: "complete",
+          matchedResult: computed.primary.id,
+          metadata: {
+            matchPct: computed.matchPct,
+            runningMate: computed.runningMate.id,
+          },
         });
       }
     }, 520);
@@ -438,6 +473,12 @@ export default function PoliticianQuizClient() {
         mode: authMode,
         matchedPolitician: activeResult?.primary.id,
       });
+      trackCampaignEvent({
+        campaignSlug: CAMPAIGN_SLUG,
+        eventType: "signup_convert",
+        matchedResult: activeResult?.primary.id,
+        channel: authMode,
+      });
       setPhase("result");
       fireCelebration();
     } finally {
@@ -447,7 +488,12 @@ export default function PoliticianQuizClient() {
 
   function handleSkipCapture() {
     analytics.track("politician_quiz_capture_skipped", {
-      matchedPolitician: result?.primary.id,
+      matchedPolitician: activeResult?.primary.id,
+    });
+    trackCampaignEvent({
+      campaignSlug: CAMPAIGN_SLUG,
+      eventType: "capture_skip",
+      matchedResult: activeResult?.primary.id,
     });
     setPhase("result");
     fireCelebration();
@@ -477,6 +523,12 @@ export default function PoliticianQuizClient() {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2200);
       analytics.track("politician_quiz_shared", { channel: "copy_link" });
+      trackCampaignEvent({
+        campaignSlug: CAMPAIGN_SLUG,
+        eventType: "share",
+        channel: "copy_link",
+        matchedResult: activeResult?.primary.id,
+      });
     } catch {
       // Fallback
     }
@@ -492,6 +544,12 @@ export default function PoliticianQuizClient() {
       "noopener,noreferrer"
     );
     analytics.track("politician_quiz_shared", { channel: "whatsapp" });
+    trackCampaignEvent({
+      campaignSlug: CAMPAIGN_SLUG,
+      eventType: "share",
+      channel: "whatsapp",
+      matchedResult: activeResult.primary.id,
+    });
   }
 
   function handleShareX() {
@@ -506,6 +564,12 @@ export default function PoliticianQuizClient() {
       "noopener,noreferrer"
     );
     analytics.track("politician_quiz_shared", { channel: "x" });
+    trackCampaignEvent({
+      campaignSlug: CAMPAIGN_SLUG,
+      eventType: "share",
+      channel: "x",
+      matchedResult: activeResult.primary.id,
+    });
   }
 
   async function handleDownloadCard(format: CardFormat) {
@@ -541,6 +605,12 @@ export default function PoliticianQuizClient() {
         method,
         matchedPolitician: activeResult.primary.id,
       });
+      trackCampaignEvent({
+        campaignSlug: CAMPAIGN_SLUG,
+        eventType: "card_export",
+        channel: format,
+        matchedResult: activeResult.primary.id,
+      });
     } finally {
       setDownloadingFormat(null);
     }
@@ -562,6 +632,11 @@ export default function PoliticianQuizClient() {
     );
     analytics.track("politician_quiz_manifesto_sprint", {
       matchedPolitician: activeResult.primary.id,
+    });
+    trackCampaignEvent({
+      campaignSlug: CAMPAIGN_SLUG,
+      eventType: "manifesto_sprint",
+      matchedResult: activeResult.primary.id,
     });
     router.push(`/session/${sessionId}`);
   }

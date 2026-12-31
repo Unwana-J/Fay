@@ -162,7 +162,7 @@ export default function GamesHub() {
       {/* ── Limited-Time Viral Acquisition Special ── */}
       {(features?.enablePoliticianQuiz ?? true) && (
         <div
-          className="mb-8 rounded-3xl p-5 sm:p-6 surface border shadow-xs flex flex-wrap items-center justify-between gap-4"
+          className="mb-8 rounded-3xl p-5 sm:p-6 surface border shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
           style={{
             borderColor: "rgba(122, 28, 46, 0.28)",
             backgroundColor: "rgba(122, 28, 46, 0.04)",
@@ -170,7 +170,7 @@ export default function GamesHub() {
         >
           {savedPolitician ? (
             <>
-              <div className="min-w-0 flex-1 flex items-center gap-4">
+              <div className="min-w-0 flex-1 flex items-center gap-3.5 sm:gap-4">
                 <div
                   className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center font-serif font-bold text-base border-2"
                   style={{
@@ -181,8 +181,8 @@ export default function GamesHub() {
                 >
                   {savedPolitician.result.primary.initials}
                 </div>
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-2 flex-wrap">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <Landmark className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--terra)" }} />
                     <span
                       className="text-[11px] font-semibold uppercase tracking-wider"
@@ -191,19 +191,19 @@ export default function GamesHub() {
                       Your Last Match · {savedPolitician.result.matchPct}%
                     </span>
                   </div>
-                  <h2 className="font-serif text-lg sm:text-xl font-normal truncate" style={{ color: "var(--text)" }}>
+                  <h2 className="font-serif text-lg sm:text-xl font-normal leading-snug" style={{ color: "var(--text)" }}>
                     {savedPolitician.result.primary.name}
                   </h2>
-                  <p className="text-xs truncate" style={{ color: "var(--text-dim)" }}>
+                  <p className="text-xs leading-relaxed" style={{ color: "var(--text-dim)" }}>
                     {savedPolitician.result.primary.archetype} · Running Mate: {savedPolitician.result.runningMate.shortName}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
                 <Link
                   href="/games/politician?retake=1"
-                  className="px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-opacity hover:opacity-85"
+                  className="px-3.5 py-2.5 rounded-xl text-xs font-semibold border text-center transition-opacity hover:opacity-85"
                   style={{
                     borderColor: "var(--border-dim)",
                     color: "var(--text)",
@@ -214,7 +214,7 @@ export default function GamesHub() {
                 </Link>
                 <Link
                   href="/games/politician"
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold transition-opacity hover:opacity-90"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-center transition-opacity hover:opacity-90"
                   style={{
                     backgroundColor: "var(--terra)",
                     color: "#ffffff",
@@ -246,7 +246,7 @@ export default function GamesHub() {
 
               <Link
                 href="/games/politician"
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 transition-opacity hover:opacity-90"
+                className="w-full sm:w-auto text-center px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 transition-opacity hover:opacity-90"
                 style={{
                   backgroundColor: "var(--terra)",
                   color: "#ffffff",

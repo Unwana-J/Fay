@@ -1605,3 +1605,20 @@
   5. **Feature-Flagged Parlor Spotlight & Returning-Player Card (`lib/feature-flags.ts`, `app/games/page.tsx`)**: Added `enablePoliticianQuiz` to Fey's admin feature flags to gate the Limited-Time Special banner on `/games` for 1-click campaign sunsetting, and surfaced the user's last matched politician directly in the banner once completed—with a highlighted `View Details` primary CTA (opening the full summary, share actions, and retake) alongside a secondary `Retake` (`?retake=1`) shortcut.
 - **"Building in Public" Content Takeaway**:
   > *"The best viral acquisition quiz doesn't feel like a funnel—it feels like a group-chat inside joke. By gating zero friction at Question 1, offering a soft '+100 XP & Save Card' micro-onboarding at peak curiosity right after collation, and embedding 2-player Coalition Compatibility into zero-DB challenge links, every share becomes both entertainment and a personalized onboarding entry point."*
+
+
+---
+
+## Fey Admin Campaign Performance Telemetry (`campaign_events` & Admin Campaigns Tab)
+
+- **Date / Phase**: 31 Dec 2026 — Phase 2, Campaign Attribution & Growth Observability
+- **The Problem / Context**:
+  Limited-time viral acquisition campaigns (starting with `politician_2027` ahead of the Jan 16, 2027 Nigerian elections) needed dedicated funnel visibility inside Fey Admin—separate from general platform metrics—so we can measure landing-to-completion drop-off, WhatsApp/X share virality, challenge-link lift, match distribution across all 10 personas, and Fey account conversion rate in real time.
+- **User Insight & Guiding Philosophy**:
+  Treat temporary growth games as measurable **campaigns** with one reusable event pipeline and a dedicated Admin **Campaigns** tab featuring live publish/hide controls, funnel health, and a 1-click **"Copy Stats Post"** generator for second-wave social updates.
+- **Architectural & Product Landing**:
+  1. **Schema & Telemetry API (`supabase/migrations/20261231_campaign_events.sql`, `lib/campaign-tracker.ts`, `app/api/campaigns/track/route.ts`)**: Added `campaign_events` (`campaign_slug`, `event_type`, `session_id`, `matched_result`, `channel`, `source`, `metadata`) with an in-memory server fallback buffer so local dev and pre-migration deploys still report live metrics without errors.
+  2. **Quiz Instrumentation (`app/games/politician/PoliticianQuizClient.tsx`)**: Wired lightweight `keepalive` pings across all 8 funnel milestones (`view` with `utm_source` / `challenge_link` attribution, `start`, `complete`, `share`, `card_export`, `signup_convert`, `capture_skip`, `manifesto_sprint`).
+  3. **Admin Campaigns Tab (`app/api/admin/campaigns/route.ts`, `components/admin/AdminCampaignsTab.tsx`, `components/admin/AdminSidebar.tsx`, `app/admin/page.tsx`)**: Added an admin-authorized analytics endpoint and a dedicated **Campaigns** tab under **Insights** displaying KPI cards, 6-step conversion funnel, 10-persona match distribution with 1-click stats-post export, traffic sources, share channels, 14-day completion trend, and direct Parlor visibility toggling.
+- **"Building in Public" Content Takeaway**:
+  > *"A viral side-game isn't a growth strategy until you can see the exact funnel from WhatsApp click → completion → share → signup inside your own admin dashboard—and turn live match-distribution stats into your second-wave social post with one click."*

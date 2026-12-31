@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import AnswerContestsAdminPanel from "@/components/trivia/AnswerContestsAdminPanel";
 import AdminOverviewTab, { type OverviewApiPayload } from "@/components/admin/AdminOverviewTab";
+import AdminCampaignsTab from "@/components/admin/AdminCampaignsTab";
 import AdminScholarsTab from "@/components/admin/AdminScholarsTab";
 import AdminNotificationsTab from "@/components/admin/AdminNotificationsTab";
 import AdminSidebar, { ADMIN_TAB_META, type AdminTab } from "@/components/admin/AdminSidebar";
@@ -600,6 +601,30 @@ export default function AdminPage() {
                 range={range}
                 onRangeChange={setRange}
                 onOpenTab={(t) => setActiveTab(t)}
+              />
+            )}
+
+            {/* ── TAB: CAMPAIGNS ── */}
+            {activeTab === "campaigns" && (
+              <AdminCampaignsTab
+                range={range}
+                onRangeChange={setRange}
+                isBannerLive={features?.enablePoliticianQuiz ?? true}
+                isTogglingBanner={featureUpdatingKey === "enablePoliticianQuiz"}
+                onToggleBanner={async (nextEnabled) => {
+                  setFeatureUpdatingKey("enablePoliticianQuiz");
+                  const ok = await setFeature("enablePoliticianQuiz", nextEnabled);
+                  setFeatureUpdatingKey(null);
+                  setFeatureToast({
+                    message: ok
+                      ? nextEnabled
+                        ? "Politician campaign banner is now live in The Parlor."
+                        : "Politician campaign banner hidden from The Parlor."
+                      : "Could not update campaign banner flag.",
+                    type: ok ? "success" : "info",
+                  });
+                }}
+                refreshSignal={refreshTick}
               />
             )}
 
