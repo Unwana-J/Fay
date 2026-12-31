@@ -453,9 +453,9 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
       },
       {
         id: "q4-b",
-        label: "Fresh outfit, dark shades, looking like you're shooting a music video.",
+        label: "Show up looking sharp — fresh fit, dark shades, good energy from the gate.",
         deltas: { showmanship: 24, frugality: -10, bluntness: 4 },
-        affinity: { "dino-melaye": 20, "godswill-akpabio": 10, "nyesom-wike": 8 },
+        affinity: { "dino-melaye": 22, "godswill-akpabio": 10, "nyesom-wike": 10 },
         reaction: "Even airport staff looked twice.",
       },
       {
@@ -482,9 +482,9 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
     options: [
       {
         id: "q5-a",
-        label: "Enter with full energy — the talking drummer spots you from the gate.",
+        label: "Bring the energy — greet everyone warmly, tip the band, and light up the hall.",
         deltas: { showmanship: 22, bluntness: 14, frugality: -8 },
-        affinity: { "nyesom-wike": 18, "dino-melaye": 16 },
+        affinity: { "nyesom-wike": 22, "dino-melaye": 18 },
         reaction: "A live band has entered the chat.",
       },
       {
@@ -590,9 +590,9 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
     options: [
       {
         id: "q8-a",
-        label: "Call them out loud so the whole hall hears. \"Are the rest of us invisible?\"",
+        label: "Speak up on the spot — \"Excuse me, we've all been waiting here.\"",
         deltas: { bluntness: 24, showmanship: 10, diplomacy: -8 },
-        affinity: { "nyesom-wike": 20, "nasir-el-rufai": 20, "olusegun-obasanjo": 12 },
+        affinity: { "nyesom-wike": 22, "nasir-el-rufai": 18, "olusegun-obasanjo": 12 },
         reaction: "They quietly walked to the back of the line.",
       },
       {
@@ -604,9 +604,9 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
       },
       {
         id: "q8-c",
-        label: "Leave them — you are not fighting a stranger over 5 minutes.",
+        label: "Let it slide — 5 minutes is not worth ruining your good mood.",
         deltas: { diplomacy: 22, bluntness: -10 },
-        affinity: { "goodluck-jonathan": 22 },
+        affinity: { "goodluck-jonathan": 24 },
         reaction: "Peace of mind > winning a queue fight.",
       },
       {
@@ -719,9 +719,9 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
       },
       {
         id: "q11-d",
-        label: "Turn the rejection into a viral motivational video with background music.",
+        label: "Keep your head high, turn the story into great content, and rally everyone behind your next move.",
         deltas: { showmanship: 24, bluntness: 8, diplomacy: 6 },
-        affinity: { "dino-melaye": 22, "godswill-akpabio": 14 },
+        affinity: { "dino-melaye": 22, "godswill-akpabio": 16, "nyesom-wike": 10 },
         reaction: "Your comeback clip already hit 12k views.",
       },
     ],
@@ -864,18 +864,61 @@ export function calculatePoliticianResult(
     "diplomacy",
   ];
 
-  // Score each politician by combining vector proximity (60%) + cultural affinity (40%)
-  const maxAffinity = Math.max(1, ...Object.values(affinityScores));
+  // Compute each politician's maximum achievable affinity across the 12 questions
+  // so no persona gets an unfair advantage just from appearing on more options.
+  const maxPossibleAffinity: Record<PoliticianId, number> = {
+    "peter-obi": 0,
+    "bola-tinubu": 0,
+    "goodluck-jonathan": 0,
+    "nyesom-wike": 0,
+    "dino-melaye": 0,
+    "olusegun-obasanjo": 0,
+    "godswill-akpabio": 0,
+    "ngozi-okonjo-iweala": 0,
+    "atiku-abubakar": 0,
+    "nasir-el-rufai": 0,
+  };
 
+  POLITICIAN_QUESTIONS.forEach((q) => {
+    (Object.keys(maxPossibleAffinity) as PoliticianId[]).forEach((pid) => {
+      const bestOnQ = Math.max(0, ...q.options.map((o) => o.affinity[pid] ?? 0));
+      maxPossibleAffinity[pid] += bestOnQ;
+    });
+  });
+
+  // Mean-center a 5-trait vector so extreme personas (Wike, Dino, GEJ, El-Rufai)
+  // are matched by personality shape rather than penalized for low traits.
+  const centerVector = (v: TraitVector): number[] => {
+    const vals = traitKeys.map((t) => v[t]);
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    return vals.map((x) => x - mean);
+  };
+
+  const cosineCentered = (a: TraitVector, b: TraitVector): number => {
+    const ca = centerVector(a);
+    const cb = centerVector(b);
+    let dot = 0;
+    let magA = 0;
+    let magB = 0;
+    for (let i = 0; i < ca.length; i++) {
+      dot += ca[i] * cb[i];
+      magA += ca[i] * ca[i];
+      magB += cb[i] * cb[i];
+    }
+    if (magA === 0 || magB === 0) return 0.5;
+    // Map [-1, 1] -> [0, 1]
+    return (dot / (Math.sqrt(magA) * Math.sqrt(magB)) + 1) / 2;
+  };
+
+  // Score each politician by combining centered trait-shape similarity (22%)
+  // + per-politician normalized cultural affinity (78%)
   const ranked = POLITICIANS.map((pol) => {
-    const sumSq = traitKeys.reduce((acc, t) => {
-      const diff = normalizedTraits[t] - pol.traits[t];
-      return acc + diff * diff;
-    }, 0);
-    const maxDist = Math.sqrt(traitKeys.length * 100 * 100);
-    const vectorSimilarity = 1 - Math.sqrt(sumSq) / maxDist; // 0..1
-    const affinityNorm = affinityScores[pol.id] / maxAffinity; // 0..1
-    const composite = vectorSimilarity * 0.52 + affinityNorm * 0.48;
+    const shapeSimilarity = cosineCentered(normalizedTraits, pol.traits);
+    const affinityNorm =
+      maxPossibleAffinity[pol.id] > 0
+        ? affinityScores[pol.id] / maxPossibleAffinity[pol.id]
+        : 0;
+    const composite = shapeSimilarity * 0.22 + affinityNorm * 0.78;
     return { pol, composite };
   }).sort((a, b) => b.composite - a.composite);
 
