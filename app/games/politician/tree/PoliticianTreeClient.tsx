@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -177,6 +177,37 @@ export default function PoliticianTreeClient() {
       ? POLITICIAN_MAP[effectiveData.branchStats.dominantResult as PoliticianId]
       : null;
 
+  // In "Your Tree" mode, scope strictly to the focused player's own leaf + descendants
+  const displayedNodes = useMemo(() => {
+    const raw = effectiveData?.nodes ?? [];
+    const targetId = effectiveData?.focusNodeId ?? myNodeId;
+    if (viewMode === "global" || !targetId) return raw;
+    const byId = new Map(raw.map((n) => [n.id, n]));
+    if (!byId.has(targetId)) return raw;
+    const childrenMap = new Map<string, typeof raw>();
+    for (const n of raw) {
+      if (n.parent_id) {
+        const list = childrenMap.get(n.parent_id) ?? [];
+        list.push(n);
+        childrenMap.set(n.parent_id, list);
+      }
+    }
+    const out: typeof raw = [];
+    const seen = new Set<string>([targetId]);
+    const queue = [byId.get(targetId)!];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      out.push(cur);
+      for (const kid of childrenMap.get(cur.id) ?? []) {
+        if (!seen.has(kid.id)) {
+          seen.add(kid.id);
+          queue.push(kid);
+        }
+      }
+    }
+    return out;
+  }, [effectiveData, viewMode, myNodeId]);
+
   return (
     <div className="min-h-dvh px-4 py-6 sm:px-8 sm:py-10 max-w-5xl mx-auto space-y-6">
       {/* Top Bar */}
@@ -212,7 +243,7 @@ export default function PoliticianTreeClient() {
                   color: viewMode === "branch" ? "#FAF8F2" : "var(--text-dim)",
                 }}
               >
-                Your Branch
+                Your Tree
               </button>
               <button
                 type="button"
@@ -227,7 +258,7 @@ export default function PoliticianTreeClient() {
                   color: viewMode === "global" ? "#FAF8F2" : "var(--text-dim)",
                 }}
               >
-                National Canopy
+                General Tree
               </button>
             </div>
           )}
@@ -433,7 +464,7 @@ export default function PoliticianTreeClient() {
 
       {/* Botanical SVG Tree */}
       <CampaignCanopyTree
-        nodes={effectiveData?.nodes ?? []}
+        nodes={displayedNodes}
         focusNodeId={effectiveData?.focusNodeId ?? myNodeId}
       />
 

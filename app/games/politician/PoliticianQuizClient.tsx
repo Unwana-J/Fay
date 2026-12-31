@@ -266,6 +266,7 @@ export default function PoliticianQuizClient({
   );
   const [unlockingViaShare, setUnlockingViaShare] = useState<boolean>(false);
   const [inlineTree, setInlineTree] = useState<CampaignTreeResponse | null>(null);
+  const [inlineTreeScope, setInlineTreeScope] = useState<"mine" | "general">("mine");
   const [expandedLineage, setExpandedLineage] = useState<boolean>(false);
 
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -453,14 +454,16 @@ export default function PoliticianQuizClient({
       .catch(() => {});
   }, [effectivePhase, myNodeId, challenge, isSelfChallenge, challengeCode, refNodeId]);
 
-  // Load the player's live branch whenever they are viewing their Result screen
+  // Load either the player's focused tree ("mine") or the general canopy ("general")
   useEffect(() => {
-    if (effectivePhase !== "result" || !myNodeId) return;
+    if (effectivePhase !== "result") return;
+    if (inlineTreeScope === "mine" && !myNodeId) return;
     let cancelled = false;
-    fetch(
-      `/api/campaigns/tree?campaign=${CAMPAIGN_SLUG}&node=${encodeURIComponent(myNodeId)}`,
-      { cache: "no-store" }
-    )
+    const url =
+      inlineTreeScope === "mine" && myNodeId
+        ? `/api/campaigns/tree?campaign=${CAMPAIGN_SLUG}&node=${encodeURIComponent(myNodeId)}`
+        : `/api/campaigns/tree?campaign=${CAMPAIGN_SLUG}`;
+    fetch(url, { cache: "no-store" })
       .then(async (res) => {
         const json = await res.json();
         if (!cancelled && res.ok && json?.success) {
@@ -471,7 +474,38 @@ export default function PoliticianQuizClient({
     return () => {
       cancelled = true;
     };
-  }, [effectivePhase, myNodeId, treeReloadTick]);
+  }, [effectivePhase, myNodeId, inlineTreeScope, treeReloadTick]);
+
+  // In "Your Tree" mode, scope strictly to the player's own leaf + descendants
+  // so every player gets a clean, focused view of their own branch.
+  const displayedInlineNodes = useMemo(() => {
+    if (!inlineTree) return [];
+    if (inlineTreeScope === "general" || !myNodeId) return inlineTree.nodes;
+    const byId = new Map(inlineTree.nodes.map((n) => [n.id, n]));
+    if (!byId.has(myNodeId)) return inlineTree.nodes;
+    const childrenMap = new Map<string, typeof inlineTree.nodes>();
+    for (const n of inlineTree.nodes) {
+      if (n.parent_id) {
+        const list = childrenMap.get(n.parent_id) ?? [];
+        list.push(n);
+        childrenMap.set(n.parent_id, list);
+      }
+    }
+    const out: typeof inlineTree.nodes = [];
+    const seen = new Set<string>([myNodeId]);
+    const queue = [byId.get(myNodeId)!];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      out.push(cur);
+      for (const kid of childrenMap.get(cur.id) ?? []) {
+        if (!seen.has(kid.id)) {
+          seen.add(kid.id);
+          queue.push(kid);
+        }
+      }
+    }
+    return out;
+  }, [inlineTree, inlineTreeScope, myNodeId]);
 
   // Countdown timer during playing phase
   useEffect(() => {
@@ -1954,8 +1988,43 @@ export default function PoliticianQuizClient({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {inlineTree && (
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                  <div
+                    className="inline-flex rounded-xl p-0.5 border"
+                    style={{
+                      borderColor: "var(--border-dim)",
+                      backgroundColor: "var(--bg)",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setInlineTreeScope("mine")}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor:
+                          inlineTreeScope === "mine" ? "var(--olive)" : "transparent",
+                        color:
+                          inlineTreeScope === "mine" ? "#FAF8F2" : "var(--text-dim)",
+                      }}
+                    >
+                      Your Tree
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInlineTreeScope("general")}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor:
+                          inlineTreeScope === "general" ? "var(--olive)" : "transparent",
+                        color:
+                          inlineTreeScope === "general" ? "#FAF8F2" : "var(--text-dim)",
+                      }}
+                    >
+                      General Tree
+                    </button>
+                  </div>
+
+                  {displayedInlineNodes.length > 0 && (
                     <span
                       className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold"
                       style={{
@@ -1963,8 +2032,8 @@ export default function PoliticianQuizClient({
                         color: "var(--olive-text)",
                       }}
                     >
-                      {inlineTree.branchStats.totalInTree}{" "}
-                      {inlineTree.branchStats.totalInTree === 1 ? "Leaf" : "Leaves"}
+                      {displayedInlineNodes.length}{" "}
+                      {displayedInlineNodes.length === 1 ? "Leaf" : "Leaves"}
                     </span>
                   )}
                   <button
@@ -1994,14 +2063,14 @@ export default function PoliticianQuizClient({
                       backgroundColor: "var(--bg)",
                     }}
                   >
-                    Full Tree
+                    Expand
                   </Link>
                 </div>
               </div>
 
-              {inlineTree && inlineTree.nodes.length > 0 && (
+              {displayedInlineNodes.length > 0 && (
                 <CampaignCanopyTree
-                  nodes={inlineTree.nodes}
+                  nodes={displayedInlineNodes}
                   focusNodeId={myNodeId}
                   heightClass="h-[240px] sm:h-[280px]"
                   compact={true}
