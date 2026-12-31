@@ -14,6 +14,7 @@ import {
   Landmark,
   Lock,
   Mic,
+  RefreshCw,
   RotateCcw,
   Share2,
   ShieldCheck,
@@ -1952,6 +1953,20 @@ export default function PoliticianQuizClient() {
                       {inlineTree.branchStats.totalInTree === 1 ? "Leaf" : "Leaves"}
                     </span>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setTreeReloadTick((t) => t + 1)}
+                    className="p-1.5 rounded-xl border transition-opacity hover:opacity-85 cursor-pointer"
+                    style={{
+                      borderColor: "var(--border-dim)",
+                      color: "var(--text-dim)",
+                      backgroundColor: "var(--bg)",
+                    }}
+                    title="Refresh tree for new leaves"
+                    aria-label="Refresh tree"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
                   <Link
                     href={
                       myNodeId

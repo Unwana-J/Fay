@@ -148,6 +148,93 @@ export async function POST(req: NextRequest) {
 
     // Try Supabase first
     if (isSupabaseConfigured && supabase) {
+      // Helper: resolve the intended parent row from rawParentId or legacy ?c= challenger
+      const resolveParentRow = async (): Promise<{
+        id: string;
+        root_id: string;
+        depth: number;
+      } | null> => {
+        if (rawParentId) {
+          const { data: parentRow } = await supabase!
+            .from("campaign_tree_nodes")
+            .select("id, root_id, depth")
+            .eq("campaign_slug", campaignSlug)
+            .eq("id", rawParentId)
+            .maybeSingle();
+          if (parentRow) return parentRow;
+        }
+        if (challengerName && challengerResult) {
+          const { data: fallbackParent } = await supabase!
+            .from("campaign_tree_nodes")
+            .select("id, root_id, depth, session_id")
+            .eq("campaign_slug", campaignSlug)
+            .ilike("display_name", challengerName)
+            .eq("matched_result", challengerResult)
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (fallbackParent && fallbackParent.session_id !== sessionId) {
+            return {
+              id: fallbackParent.id,
+              root_id: fallbackParent.root_id,
+              depth: fallbackParent.depth,
+            };
+          }
+        }
+        return null;
+      };
+
+      // Helper: graft an orphan root node (and any of its descendants) under a parent node
+      const graftOrphanInSupabase = async (
+        orphan: CampaignTreeNode,
+        targetParent: { id: string; root_id: string; depth: number }
+      ): Promise<CampaignTreeNode> => {
+        // Guard against cycles (cannot graft a tree onto itself or its own descendant)
+        if (
+          orphan.parent_id !== null ||
+          orphan.id === targetParent.id ||
+          targetParent.root_id === orphan.id
+        ) {
+          return orphan;
+        }
+        const depthShift = (targetParent.depth ?? 0) + 1;
+
+        // Shift any existing descendants of this orphan to the new root_id & depth
+        const { data: subtree } = await supabase!
+          .from("campaign_tree_nodes")
+          .select("id, depth")
+          .eq("campaign_slug", campaignSlug)
+          .eq("root_id", orphan.id);
+
+        if (Array.isArray(subtree)) {
+          for (const desc of subtree) {
+            if (desc.id === orphan.id) continue;
+            await supabase!
+              .from("campaign_tree_nodes")
+              .update({
+                root_id: targetParent.root_id,
+                depth: (desc.depth ?? 0) + depthShift,
+                updated_at: now,
+              })
+              .eq("id", desc.id);
+          }
+        }
+
+        const { data: grafted } = await supabase!
+          .from("campaign_tree_nodes")
+          .update({
+            parent_id: targetParent.id,
+            root_id: targetParent.root_id,
+            depth: depthShift,
+            updated_at: now,
+          })
+          .eq("id", orphan.id)
+          .select("*")
+          .single();
+
+        return (grafted as CampaignTreeNode) || orphan;
+      };
+
       // Match by signed-in user_id first (cross-device sync), then by session_id
       let existing: CampaignTreeNode | null = null;
       let fetchErr: { message: string } | null = null;
@@ -177,8 +264,12 @@ export async function POST(req: NextRequest) {
       }
 
       if (!fetchErr) {
+        const resolvedParent = await resolveParentRow();
+
         if (skipIfAlreadyInTree) {
-          // If the link already carries a valid node ID that exists, don't duplicate
+          // If the friend's link already carries a node ID:
+          // - If it's already in our tree, return it.
+          // - If it's a standalone orphan root, GRAFT it onto our branch so they appear!
           if (existingRefId) {
             const { data: refExists } = await supabase
               .from("campaign_tree_nodes")
@@ -187,43 +278,48 @@ export async function POST(req: NextRequest) {
               .eq("id", existingRefId)
               .maybeSingle();
             if (refExists) {
+              let refNode = refExists as CampaignTreeNode;
+              if (
+                resolvedParent &&
+                refNode.parent_id === null &&
+                refNode.root_id !== resolvedParent.root_id
+              ) {
+                refNode = await graftOrphanInSupabase(refNode, resolvedParent);
+              }
               return NextResponse.json({
                 success: true,
                 persisted: true,
-                node: refExists as CampaignTreeNode,
+                node: refNode,
               });
             }
           }
           // If a leaf with the same name + politician already exists in this tree, don't duplicate
-          if (rawParentId) {
-            const { data: parentRow } = await supabase
+          if (resolvedParent) {
+            const { data: dupInTree } = await supabase
               .from("campaign_tree_nodes")
-              .select("id, root_id")
+              .select("*")
               .eq("campaign_slug", campaignSlug)
-              .eq("id", rawParentId)
+              .eq("root_id", resolvedParent.root_id)
+              .ilike("display_name", displayName)
+              .eq("matched_result", matchedResult)
+              .limit(1)
               .maybeSingle();
-            if (parentRow) {
-              const { data: dupInTree } = await supabase
-                .from("campaign_tree_nodes")
-                .select("*")
-                .eq("campaign_slug", campaignSlug)
-                .eq("root_id", parentRow.root_id)
-                .ilike("display_name", displayName)
-                .eq("matched_result", matchedResult)
-                .limit(1)
-                .maybeSingle();
-              if (dupInTree) {
-                return NextResponse.json({
-                  success: true,
-                  persisted: true,
-                  node: dupInTree as CampaignTreeNode,
-                });
-              }
+            if (dupInTree) {
+              return NextResponse.json({
+                success: true,
+                persisted: true,
+                node: dupInTree as CampaignTreeNode,
+              });
             }
           }
         }
 
         if (existing) {
+          // If this player was previously an orphan root and now arrived via an inviter, graft them!
+          if (resolvedParent && existing.parent_id === null) {
+            existing = await graftOrphanInSupabase(existing, resolvedParent);
+          }
+
           // Retake or cross-device link: update leaf color, user_id & result_payload in place
           const { data: updated, error: updErr } = await supabase
             .from("campaign_tree_nodes")
@@ -247,44 +343,10 @@ export async function POST(req: NextRequest) {
             });
           }
         } else {
-          // Resolve valid parent if provided
-          let parentId: string | null = null;
-          let rootId = generateShortId();
-          let depth = 0;
-          const newId = rootId;
-
-          if (rawParentId) {
-            const { data: parentRow } = await supabase
-              .from("campaign_tree_nodes")
-              .select("id, root_id, depth")
-              .eq("campaign_slug", campaignSlug)
-              .eq("id", rawParentId)
-              .maybeSingle();
-
-            if (parentRow) {
-              parentId = parentRow.id;
-              rootId = parentRow.root_id;
-              depth = (parentRow.depth ?? 0) + 1;
-            }
-          } else if (challengerName && challengerResult) {
-            // Fallback for older ?c=... challenge links shared before &ref= existed:
-            // match the inviter's most recent node by display_name + matched_result.
-            const { data: fallbackParent } = await supabase
-              .from("campaign_tree_nodes")
-              .select("id, root_id, depth, session_id")
-              .eq("campaign_slug", campaignSlug)
-              .ilike("display_name", challengerName)
-              .eq("matched_result", challengerResult)
-              .order("updated_at", { ascending: false })
-              .limit(1)
-              .maybeSingle();
-
-            if (fallbackParent && fallbackParent.session_id !== sessionId) {
-              parentId = fallbackParent.id;
-              rootId = fallbackParent.root_id;
-              depth = (fallbackParent.depth ?? 0) + 1;
-            }
-          }
+          const newId = generateShortId();
+          const parentId = resolvedParent ? resolvedParent.id : null;
+          const rootId = resolvedParent ? resolvedParent.root_id : newId;
+          const depth = resolvedParent ? (resolvedParent.depth ?? 0) + 1 : 0;
 
           const { data: inserted, error: insErr } = await supabase
             .from("campaign_tree_nodes")
@@ -319,33 +381,79 @@ export async function POST(req: NextRequest) {
 
     // In-memory fallback
     const mem = getMemNodes();
+    const resolveMemParent = (): CampaignTreeNode | null => {
+      if (rawParentId) {
+        const p = mem.find(
+          (n) => n.campaign_slug === campaignSlug && n.id === rawParentId
+        );
+        if (p) return p;
+      }
+      if (challengerName && challengerResult) {
+        const fb = [...mem]
+          .reverse()
+          .find(
+            (n) =>
+              n.campaign_slug === campaignSlug &&
+              n.session_id !== sessionId &&
+              n.display_name.toLowerCase() === challengerName.toLowerCase() &&
+              n.matched_result === challengerResult
+          );
+        if (fb) return fb;
+      }
+      return null;
+    };
+
+    const graftOrphanInMem = (
+      orphan: CampaignTreeNode,
+      targetParent: CampaignTreeNode
+    ) => {
+      if (
+        orphan.parent_id !== null ||
+        orphan.id === targetParent.id ||
+        targetParent.root_id === orphan.id
+      ) {
+        return;
+      }
+      const oldRootId = orphan.id;
+      const shift = targetParent.depth + 1;
+      for (const n of mem) {
+        if (n.campaign_slug === campaignSlug && n.root_id === oldRootId) {
+          n.root_id = targetParent.root_id;
+          n.depth += shift;
+          n.updated_at = now;
+        }
+      }
+      orphan.parent_id = targetParent.id;
+    };
+
+    const memParent = resolveMemParent();
+
     if (skipIfAlreadyInTree) {
       if (existingRefId) {
         const refMem = mem.find(
           (n) => n.campaign_slug === campaignSlug && n.id === existingRefId
         );
         if (refMem) {
+          if (memParent && refMem.parent_id === null && refMem.root_id !== memParent.root_id) {
+            graftOrphanInMem(refMem, memParent);
+          }
           return NextResponse.json({ success: true, persisted: false, node: refMem });
         }
       }
-      if (rawParentId) {
-        const pMem = mem.find(
-          (n) => n.campaign_slug === campaignSlug && n.id === rawParentId
+      if (memParent) {
+        const dupMem = mem.find(
+          (n) =>
+            n.campaign_slug === campaignSlug &&
+            n.root_id === memParent.root_id &&
+            n.display_name.toLowerCase() === displayName.toLowerCase() &&
+            n.matched_result === matchedResult
         );
-        if (pMem) {
-          const dupMem = mem.find(
-            (n) =>
-              n.campaign_slug === campaignSlug &&
-              n.root_id === pMem.root_id &&
-              n.display_name.toLowerCase() === displayName.toLowerCase() &&
-              n.matched_result === matchedResult
-          );
-          if (dupMem) {
-            return NextResponse.json({ success: true, persisted: false, node: dupMem });
-          }
+        if (dupMem) {
+          return NextResponse.json({ success: true, persisted: false, node: dupMem });
         }
       }
     }
+
     const existingMem =
       (userId
         ? mem.find(
@@ -356,6 +464,9 @@ export async function POST(req: NextRequest) {
         (n) => n.campaign_slug === campaignSlug && n.session_id === sessionId
       );
     if (existingMem) {
+      if (memParent && existingMem.parent_id === null) {
+        graftOrphanInMem(existingMem, memParent);
+      }
       existingMem.display_name = displayName;
       existingMem.matched_result = matchedResult;
       existingMem.match_pct = matchPct;
@@ -370,35 +481,9 @@ export async function POST(req: NextRequest) {
     }
 
     const newId = generateShortId();
-    let parentId: string | null = null;
-    let rootId = newId;
-    let depth = 0;
-
-    if (rawParentId && rawParentId !== newId) {
-      const parentMem = mem.find(
-        (n) => n.campaign_slug === campaignSlug && n.id === rawParentId
-      );
-      if (parentMem) {
-        parentId = parentMem.id;
-        rootId = parentMem.root_id;
-        depth = parentMem.depth + 1;
-      }
-    } else if (challengerName && challengerResult) {
-      const fallbackMem = [...mem]
-        .reverse()
-        .find(
-          (n) =>
-            n.campaign_slug === campaignSlug &&
-            n.session_id !== sessionId &&
-            n.display_name.toLowerCase() === challengerName.toLowerCase() &&
-            n.matched_result === challengerResult
-        );
-      if (fallbackMem) {
-        parentId = fallbackMem.id;
-        rootId = fallbackMem.root_id;
-        depth = fallbackMem.depth + 1;
-      }
-    }
+    const parentId = memParent && memParent.id !== newId ? memParent.id : null;
+    const rootId = memParent && memParent.id !== newId ? memParent.root_id : newId;
+    const depth = memParent && memParent.id !== newId ? memParent.depth + 1 : 0;
 
     const created: CampaignTreeNode = {
       id: newId,
