@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAppStore, ArticulateHistoryItem } from "@/store/useAppStore";
 import { useGameStore } from "@/store/useGameStore";
 import { useFeatureStore } from "@/store/useFeatureStore";
+import { DEFAULT_FEATURE_FLAGS } from "@/lib/feature-flags";
 import { GAME_CATEGORIES, CATEGORY_COLORS, CATEGORY_ICONS } from "@/lib/game-words";
 import { ArrowLeft, Plus, Trash2, ArrowRight, Settings, Users, Gamepad2, Mic, Bot, Globe, Smartphone, Lock, Loader2, Sparkles, Play, Pause, Trophy, X, ChevronRight, Clock, Target, Eye, CheckCircle2, Volume2, HelpCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -26,7 +27,7 @@ export default function SetupScreen({ onStart }: { onStart: () => void }) {
     dismissArticulateGuide,
   } = useAppStore();
   const { features, fetchFeatures } = useFeatureStore();
-  const enablePassThePhone = features?.enablePassThePhone ?? true;
+  const enablePassThePhone = features?.enablePassThePhone ?? DEFAULT_FEATURE_FLAGS.enablePassThePhone;
 
   const [playMode, setPlayMode] = useState<"online" | "local">("online");
   const [showGuideModal, setShowGuideModal] = useState(false);

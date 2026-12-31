@@ -4,6 +4,7 @@ import HoldToConfirmButton from "@/components/ui/HoldToConfirmButton";
 import React, { useState, useCallback, useEffect } from "react";
 import { useGameStore } from "@/store/useGameStore";
 import { useFeatureStore } from "@/store/useFeatureStore";
+import { DEFAULT_FEATURE_FLAGS } from "@/lib/feature-flags";
 import SetupScreen from "./SetupScreen";
 import HandoffScreen from "./HandoffScreen";
 import SpeakerView from "./SpeakerView";
@@ -28,7 +29,7 @@ const stageVariants = {
 export default function PlayPage() {
   const [overlayHidden, setOverlayHidden] = useState(false);
   const { features } = useFeatureStore();
-  const enablePassThePhone = features?.enablePassThePhone ?? true;
+  const enablePassThePhone = features?.enablePassThePhone ?? DEFAULT_FEATURE_FLAGS.enablePassThePhone;
 
   const {
     activeSpeaker,

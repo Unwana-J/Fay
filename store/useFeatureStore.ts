@@ -5,8 +5,7 @@ import { persist } from "zustand/middleware";
 import {
   FeatureFlags,
   DEFAULT_FEATURE_FLAGS,
-  FEATURE_DEFINITIONS,
-  FeatureDefinition,
+  FeatureFlagsStorageStatus,
 } from "@/lib/feature-flags";
 
 interface FeatureStoreState {
@@ -14,9 +13,11 @@ interface FeatureStoreState {
   isLoading: boolean;
   lastFetchedAt: number | null;
   error: string | null;
+  storageStatus: FeatureFlagsStorageStatus | null;
 
   // Actions
   fetchFeatures: () => Promise<FeatureFlags>;
+  fetchAdminFeatures: () => Promise<FeatureFlags>;
   setFeature: (key: keyof FeatureFlags, enabled: boolean) => Promise<boolean>;
   resetAllFeatures: () => Promise<boolean>;
   setLocalFeatures: (features: FeatureFlags) => void;
@@ -31,6 +32,7 @@ export const useFeatureStore = create<FeatureStoreState>()(
       isLoading: false,
       lastFetchedAt: null,
       error: null,
+      storageStatus: null,
 
       fetchFeatures: async () => {
         try {
@@ -49,9 +51,39 @@ export const useFeatureStore = create<FeatureStoreState>()(
               return data.features;
             }
           }
-        } catch (err: any) {
+          set({ isLoading: false });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : "Failed to fetch features";
           console.warn("Failed to fetch feature flags from server:", err);
-          set({ error: err?.message || "Failed to fetch features", isLoading: false });
+          set({ error: message, isLoading: false });
+        }
+        return get().features;
+      },
+
+      fetchAdminFeatures: async () => {
+        try {
+          set({ isLoading: true, error: null });
+          const res = await fetch("/api/admin/features", {
+            cache: "no-store",
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.success && data.features) {
+              set({
+                features: data.features,
+                storageStatus: data.storage || null,
+                lastFetchedAt: Date.now(),
+                isLoading: false,
+                error: data.storage?.lastError || null,
+              });
+              return data.features;
+            }
+          }
+          set({ isLoading: false });
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : "Failed to fetch admin features";
+          console.warn("Failed to fetch admin feature flags:", err);
+          set({ error: message, isLoading: false });
         }
         return get().features;
       },
@@ -60,18 +92,21 @@ export const useFeatureStore = create<FeatureStoreState>()(
         // Optimistic local update
         const current = get().features;
         const optimistic = { ...current, [key]: enabled };
-        set({ features: optimistic });
+        set({ features: optimistic, error: null });
 
-        // Broadcast to other open browser tabs
-        if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-          try {
-            const channel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
-            channel.postMessage({ type: "SYNC_FEATURES", features: optimistic });
-            channel.close();
-          } catch (e) {
-            // Ignore channel errors
+        const broadcast = (payload: FeatureFlags) => {
+          if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+            try {
+              const channel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
+              channel.postMessage({ type: "SYNC_FEATURES", features: payload });
+              channel.close();
+            } catch {
+              // Ignore channel errors
+            }
           }
-        }
+        };
+
+        broadcast(optimistic);
 
         try {
           const res = await fetch("/api/admin/features", {
@@ -80,49 +115,62 @@ export const useFeatureStore = create<FeatureStoreState>()(
             body: JSON.stringify({ key, enabled }),
           });
 
-          if (res.ok) {
-            const data = await res.json();
-            if (data.success && data.features) {
-              set({ features: data.features, lastFetchedAt: Date.now() });
-              return true;
-            }
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.success && data.features) {
+            set({ features: data.features, lastFetchedAt: Date.now(), error: null });
+            broadcast(data.features);
+            return true;
           }
-          // Revert on failure
-          set({ features: current });
+
+          // Revert on failure and surface persistence error
+          set({
+            features: current,
+            error: data.error || "Failed to save feature flag to database.",
+          });
+          broadcast(current);
           return false;
-        } catch (err) {
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : "Network error while saving feature flag.";
           console.error("Failed to persist feature flag update:", err);
-          set({ features: current });
+          set({
+            features: current,
+            error: message,
+          });
+          broadcast(current);
           return false;
         }
       },
 
       resetAllFeatures: async () => {
         try {
+          set({ error: null });
           const res = await fetch("/api/admin/features", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ action: "reset" }),
           });
 
-          if (res.ok) {
-            const data = await res.json();
-            if (data.success && data.features) {
-              set({ features: data.features, lastFetchedAt: Date.now() });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.success && data.features) {
+            set({ features: data.features, lastFetchedAt: Date.now(), error: null });
 
-              if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-                try {
-                  const channel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
-                  channel.postMessage({ type: "SYNC_FEATURES", features: data.features });
-                  channel.close();
-                } catch (e) {}
+            if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+              try {
+                const channel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
+                channel.postMessage({ type: "SYNC_FEATURES", features: data.features });
+                channel.close();
+              } catch {
+                // Ignore channel errors
               }
-              return true;
             }
+            return true;
           }
+          set({ error: data.error || "Failed to reset feature flags in database." });
           return false;
-        } catch (err) {
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : "Network error while resetting feature flags.";
           console.error("Failed to reset features:", err);
+          set({ error: message });
           return false;
         }
       },
@@ -150,7 +198,7 @@ if (typeof window !== "undefined" && "BroadcastChannel" in window) {
         useFeatureStore.getState().setLocalFeatures(event.data.features);
       }
     };
-  } catch (e) {
+  } catch {
     // Graceful fallback
   }
 }

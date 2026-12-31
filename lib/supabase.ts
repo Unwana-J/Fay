@@ -12,10 +12,12 @@ export const isSupabaseConfigured = Boolean(
 
 // Client-side and server-side Supabase client instance (null-safe fallback)
 // On server environments, prefers SUPABASE_SERVICE_ROLE_KEY if available
-const activeKey =
-  typeof window === "undefined" && supabaseServiceKey.trim()
-    ? supabaseServiceKey.trim()
-    : supabaseAnonKey.trim();
+export const isSupabaseServiceRole =
+  typeof window === "undefined" && Boolean(supabaseServiceKey.trim());
+
+const activeKey = isSupabaseServiceRole
+  ? supabaseServiceKey.trim()
+  : supabaseAnonKey.trim();
 
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, activeKey)

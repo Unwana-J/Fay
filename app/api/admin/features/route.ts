@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  getFeatureFlags,
+  getFeatureFlagsWithStatus,
   updateFeatureFlag,
   updateMultipleFeatureFlags,
   resetFeatureFlagsToDefaults,
@@ -15,17 +15,28 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    const features = await getFeatureFlags();
-    return NextResponse.json({
-      success: true,
-      features,
+    const { features, storage } = await getFeatureFlagsWithStatus({
+      forceRefresh: true,
     });
-  } catch (error: any) {
+    return NextResponse.json(
+      {
+        success: true,
+        features,
+        storage,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0",
+        },
+      }
+    );
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Failed to fetch features";
     console.error("Admin feature fetch error:", error);
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to fetch features",
+        error: message,
       },
       { status: 500 }
     );
@@ -42,11 +53,15 @@ export async function POST(req: NextRequest) {
     // Check if reset action requested
     if (body.action === "reset") {
       const resetFeatures = await resetFeatureFlagsToDefaults();
-      return NextResponse.json({
-        success: true,
-        features: resetFeatures,
-        message: "Feature flags successfully reset to system defaults",
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          persisted: true,
+          features: resetFeatures,
+          message: "Feature flags successfully reset to system defaults",
+        },
+        { headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
     }
 
     // Single key update: { key: "enablePassThePhone", enabled: false }
@@ -55,21 +70,29 @@ export async function POST(req: NextRequest) {
         body.key as keyof FeatureFlags,
         body.enabled
       );
-      return NextResponse.json({
-        success: true,
-        features: updated,
-        updatedKey: body.key,
-        enabled: body.enabled,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          persisted: true,
+          features: updated,
+          updatedKey: body.key,
+          enabled: body.enabled,
+        },
+        { headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
     }
 
     // Bulk update: { features: { enablePassThePhone: false, ... } }
     if (body.features && typeof body.features === "object") {
       const updated = await updateMultipleFeatureFlags(body.features);
-      return NextResponse.json({
-        success: true,
-        features: updated,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          persisted: true,
+          features: updated,
+        },
+        { headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
     }
 
     return NextResponse.json(
@@ -79,12 +102,14 @@ export async function POST(req: NextRequest) {
       },
       { status: 400 }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Failed to update feature flags";
     console.error("Admin feature update error:", error);
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to update feature flags",
+        persisted: false,
+        error: message,
       },
       { status: 500 }
     );

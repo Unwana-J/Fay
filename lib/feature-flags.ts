@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured, isSupabaseServiceRole } from "@/lib/supabase";
 
 export interface FeatureFlags {
   // Main Game Modules
@@ -18,7 +18,7 @@ export interface FeatureFlags {
 }
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
-  enablePassThePhone: true,
+  enablePassThePhone: false,
   enableOnlineArticulate: true,
   enablePodium: true,
   enableTrivia: true,
@@ -198,92 +198,159 @@ export const FEATURE_DEFINITIONS: FeatureDefinition[] = [
   },
 ];
 
-// In-memory runtime cache for server-side persistence across requests
+// Short-lived in-memory cache per serverless instance so toggles propagate across
+// warm instances without hammering Supabase on every request.
+const CACHE_TTL_MS = 15_000;
 const globalFlagsCache: FeatureFlags = { ...DEFAULT_FEATURE_FLAGS };
-let hasInitializedFromDb = false;
+let lastSyncedFromDbAt = 0;
+
+function formatSupabaseFlagError(err: { code?: string; message?: string } | null | undefined, action: string): string {
+  const code = err?.code ? ` (${err.code})` : "";
+  if (err?.code === "42501") {
+    return `Database permission denied${code} while ${action} feature flags. Verify SUPABASE_SERVICE_ROLE_KEY is set on the server.`;
+  }
+  if (err?.code === "42P01") {
+    return `The public.feature_flags table does not exist${code}. Run section 13 of supabase/schema.sql in Supabase SQL Editor.`;
+  }
+  return `Failed ${action} feature flags in Supabase${code}: ${err?.message || "Unknown database error"}`;
+}
+
+export interface FeatureFlagsStorageStatus {
+  supabaseConfigured: boolean;
+  usingServiceRole: boolean;
+  dbReachable: boolean;
+  lastError: string | null;
+}
 
 /**
- * Retrieve current feature flags from database or in-memory runtime cache
+ * Retrieve current feature flags from Supabase (with a short TTL cache) or
+ * in-memory fallback when Supabase is not configured.
  */
-export async function getFeatureFlags(): Promise<FeatureFlags> {
-  if (isSupabaseConfigured && supabase && !hasInitializedFromDb) {
+export async function getFeatureFlags(options?: {
+  forceRefresh?: boolean;
+}): Promise<FeatureFlags> {
+  const result = await getFeatureFlagsWithStatus(options);
+  return result.features;
+}
+
+export async function getFeatureFlagsWithStatus(options?: {
+  forceRefresh?: boolean;
+}): Promise<{ features: FeatureFlags; storage: FeatureFlagsStorageStatus }> {
+  const forceRefresh = Boolean(options?.forceRefresh);
+  const now = Date.now();
+  const isCacheFresh = lastSyncedFromDbAt > 0 && now - lastSyncedFromDbAt < CACHE_TTL_MS;
+
+  const storage: FeatureFlagsStorageStatus = {
+    supabaseConfigured: isSupabaseConfigured,
+    usingServiceRole: isSupabaseServiceRole,
+    dbReachable: false,
+    lastError: null,
+  };
+
+  if (isSupabaseConfigured && supabase && (forceRefresh || !isCacheFresh)) {
     try {
       const { data, error } = await supabase
         .from("feature_flags")
         .select("key, enabled");
 
-      if (!error && data && data.length > 0) {
-        data.forEach((row: { key: string; enabled: boolean }) => {
-          if (row.key in globalFlagsCache) {
-            globalFlagsCache[row.key as keyof FeatureFlags] = Boolean(row.enabled);
-          }
-        });
-        hasInitializedFromDb = true;
+      if (error) {
+        storage.lastError = formatSupabaseFlagError(error, "reading");
+        console.error(storage.lastError);
+      } else {
+        storage.dbReachable = true;
+        // Start from defaults on a clean DB read so removed rows don't linger in memory
+        const nextFlags: FeatureFlags = { ...DEFAULT_FEATURE_FLAGS };
+        if (data && data.length > 0) {
+          data.forEach((row: { key: string; enabled: boolean }) => {
+            if (row.key in nextFlags) {
+              nextFlags[row.key as keyof FeatureFlags] = Boolean(row.enabled);
+            }
+          });
+        }
+        Object.assign(globalFlagsCache, nextFlags);
+        lastSyncedFromDbAt = Date.now();
       }
-    } catch (err) {
-      console.warn("Supabase feature flags read error, falling back to cache:", err);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      storage.lastError = `Supabase feature flags read error: ${msg}`;
+      console.error(storage.lastError);
     }
+  } else if (isSupabaseConfigured && isCacheFresh) {
+    storage.dbReachable = true;
   }
 
-  return { ...globalFlagsCache };
+  return { features: { ...globalFlagsCache }, storage };
 }
 
 /**
- * Update a single feature flag
+ * Update a single feature flag and persist to Supabase.
+ * Throws if Supabase is configured and the write fails so callers never silently
+ * succeed with an ephemeral in-memory-only change that resets on deployment.
  */
 export async function updateFeatureFlag(
   key: keyof FeatureFlags,
   enabled: boolean
 ): Promise<FeatureFlags> {
-  globalFlagsCache[key] = enabled;
-
   if (isSupabaseConfigured && supabase) {
-    try {
-      await supabase
-        .from("feature_flags")
-        .upsert(
-          {
-            key,
-            enabled,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "key" }
-        );
-    } catch (err) {
-      console.warn(`Supabase feature flag update error for ${key}:`, err);
+    const { error } = await supabase
+      .from("feature_flags")
+      .upsert(
+        {
+          key,
+          enabled,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "key" }
+      );
+
+    if (error) {
+      const message = formatSupabaseFlagError(error, `saving '${key}'`);
+      console.error(message);
+      throw new Error(message);
     }
+
+    // Refresh from DB so the returned object reflects the full authoritative state
+    return getFeatureFlags({ forceRefresh: true });
   }
 
+  globalFlagsCache[key] = enabled;
   return { ...globalFlagsCache };
 }
 
 /**
- * Update multiple feature flags at once
+ * Update multiple feature flags at once and persist to Supabase.
  */
 export async function updateMultipleFeatureFlags(
   updates: Partial<FeatureFlags>
 ): Promise<FeatureFlags> {
-  Object.entries(updates).forEach(([key, val]) => {
-    if (key in globalFlagsCache && typeof val === "boolean") {
-      globalFlagsCache[key as keyof FeatureFlags] = val;
-    }
-  });
+  const validEntries = Object.entries(updates).filter(
+    ([key, val]) => key in globalFlagsCache && typeof val === "boolean"
+  );
 
   if (isSupabaseConfigured && supabase) {
-    try {
-      const upsertRows = Object.entries(updates).map(([key, enabled]) => ({
-        key,
-        enabled: Boolean(enabled),
-        updated_at: new Date().toISOString(),
-      }));
+    const nowIso = new Date().toISOString();
+    const upsertRows = validEntries.map(([key, enabled]) => ({
+      key,
+      enabled: Boolean(enabled),
+      updated_at: nowIso,
+    }));
 
-      await supabase
-        .from("feature_flags")
-        .upsert(upsertRows, { onConflict: "key" });
-    } catch (err) {
-      console.warn("Supabase multiple feature flags update error:", err);
+    const { error } = await supabase
+      .from("feature_flags")
+      .upsert(upsertRows, { onConflict: "key" });
+
+    if (error) {
+      const message = formatSupabaseFlagError(error, "saving");
+      console.error(message);
+      throw new Error(message);
     }
+
+    return getFeatureFlags({ forceRefresh: true });
   }
+
+  validEntries.forEach(([key, val]) => {
+    globalFlagsCache[key as keyof FeatureFlags] = Boolean(val);
+  });
 
   return { ...globalFlagsCache };
 }

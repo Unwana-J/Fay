@@ -1672,3 +1672,19 @@
   2. **Composer Edit Mode (`components/admin/AdminNotificationsTab.tsx`)**: Added an **Edit** button on each queued item that hydrates the composer (including local timezone `datetime-local` formatting), highlights an active edit banner with **Cancel Edit**, and switches the primary CTA to **Save Changes**.
 - **"Building in Public" Content Takeaway**:
   > *"Scheduled queues feel fragile when the only escape hatch is 'Cancel and start over.' Guarding updates with `WHERE status = 'scheduled'` gives admins safe in-place editing right up until the cron claims the row."*
+
+
+---
+
+## Feature Flag Persistence Hardening & Pass-the-Phone Default-Off Fix
+
+- **Date / Phase**: 31 Dec 2026 — Phase 2, Admin Reliability & Deployment Safety
+- **The Problem / Context**:
+  Turning off **Pass-the-Phone (Local Articulate)** in `/admin` → Feature Controls appeared to succeed, but every new deployment automatically flipped it back on. Three compounding bugs caused this: (1) `updateFeatureFlag` and `updateMultipleFeatureFlags` in `lib/feature-flags.ts` called `supabase.from("feature_flags").upsert(...)` without checking the returned `{ error }`—because `@supabase/supabase-js` resolves DB/RLS/missing-table errors rather than throwing, failed writes silently updated only the current serverless container's in-memory cache and returned HTTP 200; (2) `getFeatureFlags()` used a permanent `hasInitializedFromDb` boolean so warm serverless instances never re-read Supabase after cold start; and (3) `DEFAULT_FEATURE_FLAGS.enablePassThePhone` (plus the `supabase/schema.sql` seed and `/play` fallbacks) defaulted to `true`, so every fresh deployment or cold instance reverted Pass-the-Phone back on.
+- **User Insight & Guiding Philosophy**:
+  An admin toggle must never lie: if Supabase fails to persist a change (missing `SUPABASE_SERVICE_ROLE_KEY`, RLS rejection, or missing table), fail loudly, revert the switch, and tell the admin exactly why—while ensuring multi-instance serverless caches refresh automatically and Pass-the-Phone defaults to `false` until explicitly enabled.
+- **Architectural & Product Landing**:
+  1. **Strict DB Write Verification & TTL Cache (`lib/feature-flags.ts`, `lib/supabase.ts`)**: Checked `{ error }` on every Supabase `feature_flags` read and upsert, throwing descriptive errors for RLS (`42501`) and missing-table (`42P01`) failures instead of swallowing them; replaced the infinite `hasInitializedFromDb` flag with a 15-second TTL cache (`CACHE_TTL_MS = 15_000`) plus `forceRefresh` for admin reads; exposed `isSupabaseServiceRole` and `getFeatureFlagsWithStatus` diagnostics; and changed `DEFAULT_FEATURE_FLAGS.enablePassThePhone` (and `supabase/schema.sql` seed + `app/play` fallbacks) to `false`.
+  2. **Uncached Admin Reads & Loud Error Surfacing (`app/api/admin/features/route.ts`, `app/api/features/route.ts`, `store/useFeatureStore.ts`, `app/admin/page.tsx`)**: Added `fetchAdminFeatures()` calling `GET /api/admin/features` (`Cache-Control: no-store`) instead of the CDN-cached `/api/features` (whose edge cache was also tightened to `s-maxage=15, stale-while-revalidate=30`); reverted optimistic updates and re-broadcast on save failure; and added a Persistence Warning banner + `--red` error toast in `/admin` whenever `SUPABASE_SERVICE_ROLE_KEY` is missing or a Supabase write fails.
+- **"Building in Public" Content Takeaway**:
+  > *"The sneakiest serverless bug in Supabase apps is forgetting that `await supabase.from(...).upsert(...)` does NOT throw on RLS or table errors—it returns `{ error }`. If you pair an unchecked upsert with an in-memory cache, your admin toggles look completely saved until the very next deployment wipes them."*

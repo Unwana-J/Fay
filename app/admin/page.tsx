@@ -40,9 +40,15 @@ export default function AdminPage() {
   const currentProfile = useAppStore((s) => s.profile);
   const updateProfile = useAppStore((s) => s.updateProfile);
 
-  const { features, setFeature, resetAllFeatures, fetchFeatures: fetchFeatureFlags } = useFeatureStore();
+  const {
+    features,
+    storageStatus: featureStorageStatus,
+    setFeature,
+    resetAllFeatures,
+    fetchAdminFeatures: fetchFeatureFlags,
+  } = useFeatureStore();
   const [featureUpdatingKey, setFeatureUpdatingKey] = useState<string | null>(null);
-  const [featureToast, setFeatureToast] = useState<{ message: string; type: "success" | "info" } | null>(null);
+  const [featureToast, setFeatureToast] = useState<{ message: string; type: "success" | "info" | "error" } | null>(null);
 
   // Server-backed session auth
   const [authChecking, setAuthChecking] = useState(true);
@@ -244,6 +250,12 @@ export default function AdminPage() {
         type: "success",
       });
       setTimeout(() => setFeatureToast(null), 4000);
+    } else {
+      const errMsg = useFeatureStore.getState().error;
+      setFeatureToast({
+        message: errMsg || "Could not save feature flag to Supabase. Change was reverted.",
+        type: "error",
+      });
     }
   };
 
@@ -258,6 +270,12 @@ export default function AdminPage() {
         type: "info",
       });
       setTimeout(() => setFeatureToast(null), 4000);
+    } else {
+      const errMsg = useFeatureStore.getState().error;
+      setFeatureToast({
+        message: errMsg || "Could not reset feature flags in Supabase.",
+        type: "error",
+      });
     }
   };
 
@@ -566,12 +584,17 @@ export default function AdminPage() {
                 exit={{ opacity: 0, y: -8 }}
                 className="mb-5 p-3.5 rounded-2xl border text-xs font-mono flex items-center justify-between shadow-sm bg-[var(--bg-card)]"
                 style={{
-                  borderColor: "var(--olive)",
+                  borderColor: featureToast.type === "error" ? "var(--red)" : "var(--olive)",
                   color: "var(--text)",
                 }}
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: "var(--olive)" }} />
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: featureToast.type === "error" ? "var(--red)" : "var(--olive)",
+                    }}
+                  />
                   <span>{featureToast.message}</span>
                 </div>
                 <button
@@ -993,6 +1016,26 @@ export default function AdminPage() {
             {/* ── TAB: FEATURE CONTROLS ── */}
             {activeTab === "features" && (
               <div className="space-y-6">
+                {featureStorageStatus?.supabaseConfigured &&
+                  (!featureStorageStatus.usingServiceRole || featureStorageStatus.lastError) && (
+                    <div
+                      className="surface border rounded-2xl p-4 text-xs font-mono leading-relaxed"
+                      style={{
+                        borderColor: "var(--red)",
+                        background: "rgba(181, 58, 58, 0.08)",
+                        color: "var(--text)",
+                      }}
+                    >
+                      <div className="font-bold uppercase tracking-wide mb-1" style={{ color: "var(--red)" }}>
+                        Persistence Warning — Toggles May Reset on Redeploy
+                      </div>
+                      <div>
+                        {featureStorageStatus.lastError ||
+                          "SUPABASE_SERVICE_ROLE_KEY is not set on this server deployment. Feature flag writes require the service role key to bypass row-level security in Supabase."}
+                      </div>
+                    </div>
+                  )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div
                     className="surface border rounded-2xl p-5"

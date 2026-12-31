@@ -433,7 +433,7 @@ drop policy if exists "Allow public insert/update on feature_flags" on public.fe
 -- Seed default feature flags
 insert into public.feature_flags (key, enabled)
 values
-  ('enablePassThePhone', true),
+  ('enablePassThePhone', false),
   ('enableOnlineArticulate', true),
   ('enablePodium', true),
   ('enableTrivia', true),
