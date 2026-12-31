@@ -20,15 +20,19 @@ import {
   Users,
 } from "lucide-react";
 import {
+  POLITICIAN_LAST_RESULT_KEY,
   POLITICIAN_MAP,
   POLITICIAN_QUESTIONS,
+  POLITICIAN_STORAGE_EVENT,
   TRAIT_META,
   calculatePoliticianResult,
   decodePoliticianChallenge,
   encodePoliticianChallenge,
   getCoalitionCompatibility,
+  parseSavedPoliticianRecord,
   type PoliticianTrait,
   type QuizResult,
+  type SavedPoliticianRecord,
 } from "@/lib/politician-quiz";
 import {
   shareOrDownloadPoliticianCardPng,
@@ -40,32 +44,23 @@ import { analytics } from "@/lib/analytics";
 
 type Phase = "intro" | "playing" | "collating" | "capture" | "result";
 
-const LAST_RESULT_KEY = "fey_politician_last_result";
 const XP_CLAIMED_KEY = "fey_politician_xp_claimed";
 const OWN_CODE_KEY = "fey_politician_own_code";
-const STORAGE_EVENT = "fey_politician_storage_change";
-
-interface SavedPoliticianRecord {
-  playerName: string;
-  result: QuizResult;
-  fastCount: number;
-  timedMode: boolean;
-}
 
 function subscribeStorage(callback: () => void) {
   if (typeof window === "undefined") return () => {};
   window.addEventListener("storage", callback);
-  window.addEventListener(STORAGE_EVENT, callback);
+  window.addEventListener(POLITICIAN_STORAGE_EVENT, callback);
   return () => {
     window.removeEventListener("storage", callback);
-    window.removeEventListener(STORAGE_EVENT, callback);
+    window.removeEventListener(POLITICIAN_STORAGE_EVENT, callback);
   };
 }
 
 function getSavedRaw(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    return window.localStorage.getItem(LAST_RESULT_KEY);
+    return window.localStorage.getItem(POLITICIAN_LAST_RESULT_KEY);
   } catch {
     return null;
   }
@@ -97,7 +92,7 @@ function writeStorageItem(key: string, value: string | null) {
     } else {
       window.localStorage.setItem(key, value);
     }
-    window.dispatchEvent(new Event(STORAGE_EVENT));
+    window.dispatchEvent(new Event(POLITICIAN_STORAGE_EVENT));
   } catch {
     // Ignore storage quota / private mode errors
   }
@@ -134,6 +129,7 @@ export default function PoliticianQuizClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const challengeCode = searchParams.get("c");
+  const wantsRetake = searchParams.get("retake") === "1";
 
   const challenge = useMemo(
     () => decodePoliticianChallenge(challengeCode),
@@ -190,18 +186,10 @@ export default function PoliticianQuizClient() {
     () => null
   );
 
-  const savedRecord = useMemo<SavedPoliticianRecord | null>(() => {
-    if (!savedRaw) return null;
-    try {
-      const parsed = JSON.parse(savedRaw) as SavedPoliticianRecord;
-      if (parsed?.result?.primary?.id && parsed.result.primary.id in POLITICIAN_MAP) {
-        return parsed;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }, [savedRaw]);
+  const savedRecord = useMemo<SavedPoliticianRecord | null>(
+    () => parseSavedPoliticianRecord(savedRaw),
+    [savedRaw]
+  );
 
   const playerName = customName ?? savedRecord?.playerName ?? defaultProfileName;
   const setPlayerName = (val: string) => setCustomName(val);
@@ -246,7 +234,11 @@ export default function PoliticianQuizClient() {
 
   // Restore saved result seamlessly after mobile tab reloads (unless taking a friend's challenge or retaking)
   const effectivePhase: Phase =
-    phase === "intro" && !hasRetaken && savedRecord && (!challenge || isSelfChallenge)
+    phase === "intro" &&
+    !hasRetaken &&
+    !wantsRetake &&
+    savedRecord &&
+    (!challenge || isSelfChallenge)
       ? "result"
       : phase;
   const activeResult = result ?? (effectivePhase === "result" ? savedRecord?.result ?? null : null);
@@ -355,7 +347,7 @@ export default function PoliticianQuizClient() {
         setSelectedCategories(computed.primary.suggestedCategories);
         setCollationStep(0);
         writeStorageItem(
-          LAST_RESULT_KEY,
+          POLITICIAN_LAST_RESULT_KEY,
           JSON.stringify({
             playerName: finalName,
             result: computed,
@@ -575,7 +567,7 @@ export default function PoliticianQuizClient() {
   }
 
   function handleRetake() {
-    writeStorageItem(LAST_RESULT_KEY, null);
+    writeStorageItem(POLITICIAN_LAST_RESULT_KEY, null);
     setHasRetaken(true);
     setPhase("intro");
     setCurrentIndex(0);
