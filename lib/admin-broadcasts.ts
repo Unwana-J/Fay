@@ -449,6 +449,77 @@ export async function createScheduledBroadcast(
   return mapDbRow(data as DbScheduledRow);
 }
 
+export async function updateScheduledBroadcast(
+  id: string,
+  input: BroadcastInput & { scheduledFor: string }
+): Promise<ScheduledBroadcastItem | null> {
+  const fallbackName = sanitizeFallbackName(input.fallbackName);
+  const url = input.url.startsWith("/") ? input.url : "/";
+  const channel = normalizeChannel(input.channel);
+
+  if (!supabase) {
+    const idx = memoryScheduledBroadcasts.findIndex((i) => i.id === id && i.status === "scheduled");
+    if (idx === -1) return null;
+    const updated: ScheduledBroadcastItem = {
+      ...memoryScheduledBroadcasts[idx],
+      title: input.title,
+      body: input.body,
+      url,
+      audience: input.audience,
+      channel,
+      includePaused: input.includePaused,
+      respectQuietHours: input.respectQuietHours,
+      fallbackName,
+      scheduledFor: input.scheduledFor,
+    };
+    memoryScheduledBroadcasts[idx] = updated;
+    return updated;
+  }
+
+  const updatePayload: Record<string, unknown> = {
+    title: input.title,
+    body: input.body,
+    url,
+    audience: input.audience,
+    channel,
+    include_paused: input.includePaused,
+    respect_quiet_hours: input.respectQuietHours,
+    fallback_name: fallbackName,
+    scheduled_for: input.scheduledFor,
+    updated_at: new Date().toISOString(),
+  };
+
+  let { data, error } = await supabase
+    .from(SCHEDULE_TABLE)
+    .update(updatePayload)
+    .eq("id", id)
+    .eq("status", "scheduled")
+    .select("*")
+    .maybeSingle();
+
+  if (error && isMissingChannelColumnError(error.message)) {
+    if (channel !== "push") {
+      throw new Error(
+        "Run migration 20261230_scheduled_broadcasts_channel.sql in Supabase before editing Email or Push+Email broadcasts."
+      );
+    }
+    delete updatePayload.channel;
+    const retry = await supabase
+      .from(SCHEDULE_TABLE)
+      .update(updatePayload)
+      .eq("id", id)
+      .eq("status", "scheduled")
+      .select("*")
+      .maybeSingle();
+    data = retry.data;
+    error = retry.error;
+  }
+
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  return mapDbRow(data as DbScheduledRow);
+}
+
 export async function cancelScheduledBroadcast(id: string): Promise<boolean> {
   if (!supabase) {
     const idx = memoryScheduledBroadcasts.findIndex((i) => i.id === id && i.status === "scheduled");

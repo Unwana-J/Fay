@@ -10,6 +10,7 @@ import {
   Clock,
   Layers,
   Mail,
+  Pencil,
   Play,
   RefreshCw,
   RotateCcw,
@@ -17,6 +18,7 @@ import {
   Smartphone,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 import { getStoredPushEndpoint } from "@/lib/push-notifications";
 import {
@@ -198,6 +200,13 @@ function formatTime(iso: string | null): string {
   });
 }
 
+function toLocalDateTimeInputValue(iso: string): string {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return defaultScheduledLocalValue();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function defaultScheduledLocalValue(): string {
   const d = new Date(Date.now() + 60 * 60 * 1000);
   d.setSeconds(0, 0);
@@ -229,6 +238,7 @@ export default function AdminNotificationsTab() {
   // Delivery mode: send immediately or schedule for later
   const [deliveryMode, setDeliveryMode] = useState<"now" | "schedule">("now");
   const [scheduledForLocal, setScheduledForLocal] = useState<string>(() => defaultScheduledLocalValue());
+  const [editingScheduledId, setEditingScheduledId] = useState<string | null>(null);
   const [previewSurface, setPreviewSurface] = useState<"email" | "push">("email");
   const [previewPersona, setPreviewPersona] = useState<"named" | "fallback">("named");
 
@@ -535,6 +545,31 @@ export default function AdminNotificationsTab() {
     }
   }
 
+  function startEditingScheduled(item: ScheduledBroadcastItem) {
+    setEditingScheduledId(item.id);
+    setActivePresetId(null);
+    setChannel(item.channel);
+    setTitle(item.title);
+    setBody(item.body);
+    setUrl(item.url || "/");
+    setAudience(item.audience);
+    setIncludePaused(item.includePaused);
+    setRespectQuietHours(item.respectQuietHours);
+    setFallbackName(item.fallbackName || DEFAULT_FALLBACK_NAME);
+    setDeliveryMode("schedule");
+    setScheduledForLocal(toLocalDateTimeInputValue(item.scheduledFor));
+    setBroadcastFeedback({
+      tone: "info",
+      text: "Editing scheduled broadcast. Update any field above and click Save Changes.",
+    });
+    document.getElementById("broadcast-composer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function exitEditingScheduled() {
+    setEditingScheduledId(null);
+    setBroadcastFeedback(null);
+  }
+
   async function handleScheduleBroadcast() {
     if (!title.trim() || !body.trim()) {
       setBroadcastFeedback({ tone: "error", text: "Enter both a title and message body." });
@@ -550,6 +585,7 @@ export default function AdminNotificationsTab() {
       return;
     }
 
+    const isEditing = Boolean(editingScheduledId);
     setBroadcastBusy("schedule");
     setBroadcastFeedback(null);
     try {
@@ -557,7 +593,8 @@ export default function AdminNotificationsTab() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "schedule_broadcast",
+          action: isEditing ? "update_scheduled" : "schedule_broadcast",
+          ...(isEditing ? { id: editingScheduledId } : {}),
           title,
           body,
           url,
@@ -571,18 +608,27 @@ export default function AdminNotificationsTab() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setBroadcastFeedback({ tone: "error", text: json.error || "Could not schedule broadcast." });
+        setBroadcastFeedback({
+          tone: "error",
+          text: json.error || (isEditing ? "Could not update scheduled broadcast." : "Could not schedule broadcast."),
+        });
         return;
       }
 
       setBroadcastFeedback({
         tone: "ok",
-        text: `Scheduled (${CHANNEL_LABEL[channel]}) for ${formatTime(json.item.scheduledFor)}. It will dispatch automatically via the 5-minute cron.`,
+        text: isEditing
+          ? `Saved changes — scheduled (${CHANNEL_LABEL[channel]}) for ${formatTime(json.item.scheduledFor)}.`
+          : `Scheduled (${CHANNEL_LABEL[channel]}) for ${formatTime(json.item.scheduledFor)}. It will dispatch automatically via the 5-minute cron.`,
       });
+      setEditingScheduledId(null);
       setScheduledForLocal(defaultScheduledLocalValue());
       loadOverview();
     } catch {
-      setBroadcastFeedback({ tone: "error", text: "Network error while scheduling broadcast." });
+      setBroadcastFeedback({
+        tone: "error",
+        text: isEditing ? "Network error while saving changes." : "Network error while scheduling broadcast.",
+      });
     } finally {
       setBroadcastBusy(null);
     }
@@ -599,6 +645,9 @@ export default function AdminNotificationsTab() {
       });
       const json = await res.json();
       if (res.ok && json.success) {
+        if (editingScheduledId === id) {
+          setEditingScheduledId(null);
+        }
         loadOverview();
       } else {
         setBroadcastFeedback({ tone: "error", text: json.error || "Could not cancel scheduled broadcast." });
@@ -767,7 +816,35 @@ export default function AdminNotificationsTab() {
       )}
 
       {/* Broadcast Composer */}
-      <div className="surface border rounded-2xl p-6 space-y-5" style={{ borderColor: "var(--border-dim)" }}>
+      <div
+        id="broadcast-composer"
+        className="surface border rounded-2xl p-6 space-y-5"
+        style={{ borderColor: editingScheduledId ? "var(--olive)" : "var(--border-dim)" }}
+      >
+        {editingScheduledId && (
+          <div
+            className="px-3.5 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
+            style={{
+              borderColor: "var(--olive)",
+              background: "rgba(68, 78, 44, 0.08)",
+              color: "var(--olive)",
+            }}
+          >
+            <div className="inline-flex items-center gap-2 font-semibold">
+              <Pencil size={13} />
+              <span>Editing a queued broadcast — save changes below or cancel to exit edit mode.</span>
+            </div>
+            <button
+              type="button"
+              onClick={exitEditingScheduled}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold hover:bg-[var(--bg-card)] transition-colors cursor-pointer"
+              style={{ borderColor: "var(--olive)", color: "var(--olive)" }}
+            >
+              <X size={11} />
+              <span>Cancel Edit</span>
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="font-serif text-base font-bold">Broadcast &amp; Scheduled Messages</h3>
@@ -1211,7 +1288,7 @@ export default function AdminNotificationsTab() {
                 {broadcastBusy === "preview" ? "Counting..." : "Preview Recipient Count"}
               </button>
 
-              {deliveryMode === "now" ? (
+              {deliveryMode === "now" && !editingScheduledId ? (
                 <button
                   type="button"
                   onClick={() => handleBroadcast(false)}
@@ -1230,8 +1307,16 @@ export default function AdminNotificationsTab() {
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-mono font-bold text-white transition-opacity cursor-pointer disabled:opacity-50"
                   style={{ background: "var(--terra)" }}
                 >
-                  <CalendarClock size={13} />
-                  <span>{broadcastBusy === "schedule" ? "Scheduling..." : "Schedule Broadcast"}</span>
+                  {editingScheduledId ? <Pencil size={13} /> : <CalendarClock size={13} />}
+                  <span>
+                    {broadcastBusy === "schedule"
+                      ? editingScheduledId
+                        ? "Saving..."
+                        : "Scheduling..."
+                      : editingScheduledId
+                      ? "Save Changes"
+                      : "Schedule Broadcast"}
+                  </span>
                 </button>
               )}
             </div>
@@ -1636,6 +1721,20 @@ export default function AdminNotificationsTab() {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={queueBusyId === item.id || item.status === "sending"}
+                    onClick={() => startEditingScheduled(item)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-mono font-semibold hover:bg-[var(--bg-input)] transition-colors cursor-pointer disabled:opacity-50"
+                    style={{
+                      borderColor: editingScheduledId === item.id ? "var(--olive)" : "var(--border-dim)",
+                      background: editingScheduledId === item.id ? "rgba(68, 78, 44, 0.12)" : "transparent",
+                      color: "var(--text)",
+                    }}
+                  >
+                    <Pencil size={12} />
+                    <span>{editingScheduledId === item.id ? "Editing" : "Edit"}</span>
+                  </button>
                   <button
                     type="button"
                     disabled={queueBusyId === item.id}

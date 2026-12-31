@@ -1656,3 +1656,19 @@
   3. **Reintroduction Presets & 1:1 Live Preview (`components/admin/AdminNotificationsTab.tsx`)**: Added four ready-to-send editorial email presets (*Reintroducing Fey*, *New Year 2027 Letter*, *Meet The Parlor*, and *The 90-Second Habit*) alongside short push nudges, auto-switching channel to `"email"` when an editorial preset is picked, expanding the composer textarea with a subtle formatting guide, and upgrading the Live Email Preview to render the exact same parsed editorial blocks.
 - **"Building in Public" Content Takeaway**:
   > *"When you bolt email onto a push-notification composer, your emails end up sounding like 2-line reminders. Decoupling the character budget and adding a tiny shared markdown-to-broadside parser turned our admin tool into an editorial letter studio without touching a single database column."*
+
+
+---
+
+## In-Place Editing for Scheduled Broadcasts
+
+- **Date / Phase**: 31 Dec 2026 — Phase 2, Admin Communications Ergonomics
+- **The Problem / Context**:
+  Once a broadcast was queued in `scheduled_push_broadcasts`, admins could only send it early or cancel and recreate it from scratch—making small copy tweaks, channel changes, or rescheduling tedious.
+- **User Insight & Guiding Philosophy**:
+  Let admins click **Edit** on any upcoming queued broadcast to load it straight back into the composer, adjust any field or timestamp, and save in place without losing the draft or risking a race condition with the 5-minute cron.
+- **Architectural & Product Landing**:
+  1. **Atomic Guarded Update (`lib/admin-broadcasts.ts`, `app/api/admin/push/route.ts`)**: Added `updateScheduledBroadcast` and the `update_scheduled` admin API action, restricting updates to `status = 'scheduled'` rows with full channel-aware length validation and future-timestamp checks.
+  2. **Composer Edit Mode (`components/admin/AdminNotificationsTab.tsx`)**: Added an **Edit** button on each queued item that hydrates the composer (including local timezone `datetime-local` formatting), highlights an active edit banner with **Cancel Edit**, and switches the primary CTA to **Save Changes**.
+- **"Building in Public" Content Takeaway**:
+  > *"Scheduled queues feel fragile when the only escape hatch is 'Cancel and start over.' Guarding updates with `WHERE status = 'scheduled'` gives admins safe in-place editing right up until the cron claims the row."*

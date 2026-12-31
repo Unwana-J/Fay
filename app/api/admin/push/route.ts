@@ -25,6 +25,7 @@ import {
   personalizeBroadcastText,
   sanitizeFallbackName,
   sendScheduledBroadcastNow,
+  updateScheduledBroadcast,
   type BroadcastChannel,
 } from "@/lib/admin-broadcasts";
 import {
@@ -216,6 +217,47 @@ export async function POST(req: NextRequest) {
         fallbackName: parsed.fallbackName,
         scheduledFor: scheduledDate.toISOString(),
       });
+      return NextResponse.json({ success: true, item });
+    }
+
+    if (action === "update_scheduled") {
+      const id = typeof body?.id === "string" ? body.id.trim() : "";
+      if (!id) {
+        return NextResponse.json({ error: "Missing scheduled broadcast ID." }, { status: 400 });
+      }
+      const parsed = validateBroadcastFields(body);
+      if ("error" in parsed) {
+        return NextResponse.json({ error: parsed.error }, { status: 400 });
+      }
+      const rawScheduledFor = typeof body?.scheduledFor === "string" ? body.scheduledFor.trim() : "";
+      const scheduledDate = new Date(rawScheduledFor);
+      if (!rawScheduledFor || !Number.isFinite(scheduledDate.getTime())) {
+        return NextResponse.json({ error: "Choose a valid date and time to schedule." }, { status: 400 });
+      }
+      if (scheduledDate.getTime() < Date.now() - 60_000) {
+        return NextResponse.json(
+          { error: "Scheduled time must be in the future." },
+          { status: 400 }
+        );
+      }
+
+      const item = await updateScheduledBroadcast(id, {
+        title: parsed.title,
+        body: parsed.message,
+        url: parsed.url,
+        audience: parsed.audience,
+        channel: parsed.channel,
+        includePaused: parsed.includePaused,
+        respectQuietHours: parsed.respectQuietHours,
+        fallbackName: parsed.fallbackName,
+        scheduledFor: scheduledDate.toISOString(),
+      });
+      if (!item) {
+        return NextResponse.json(
+          { error: "Scheduled broadcast not found or already sent/cancelled." },
+          { status: 404 }
+        );
+      }
       return NextResponse.json({ success: true, item });
     }
 
