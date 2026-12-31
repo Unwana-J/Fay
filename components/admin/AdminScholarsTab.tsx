@@ -15,7 +15,7 @@ import type { AdminUserItem } from "@/lib/admin-data";
 import type { ScholarActivityBrief, TopScholarRow } from "@/lib/admin-engagement";
 
 type UserFilter = "all" | "registered" | "guest" | "active" | "banned" | "deactivated";
-type UserSort = "xp" | "hours" | "streak" | "recent";
+type UserSort = "xp" | "hours" | "streak" | "recent" | "newest";
 const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
 function buildPageNumbers(current: number, total: number): Array<number | "ellipsis"> {
@@ -107,6 +107,11 @@ export default function AdminScholarsTab({
         const tb = b.effectiveLastActiveIso ? new Date(b.effectiveLastActiveIso).getTime() : 0;
         return tb - ta;
       }
+      if (userSort === "newest") {
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return tb - ta || b.xp - a.xp;
+      }
       return b.xp - a.xp;
     });
 
@@ -134,6 +139,7 @@ export default function AdminScholarsTab({
       "Longest Streak",
       "Hours Played",
       "Rounds Played",
+      "Joined",
       "Last Active",
     ];
     const rows = enrichedAndSorted.map((u) => [
@@ -147,6 +153,7 @@ export default function AdminScholarsTab({
       String(u.streakLongest),
       String(u.totalHours),
       String(u.totalSessions),
+      u.createdAt || "",
       u.effectiveLastActiveIso || "",
     ]);
     const csv = [header, ...rows]
@@ -211,6 +218,7 @@ export default function AdminScholarsTab({
             <option value="hours">Sort: Most Hours Played</option>
             <option value="streak">Sort: Longest Streak</option>
             <option value="recent">Sort: Recently Active</option>
+            <option value="newest">Sort: Recently Added</option>
           </select>
 
           <div className="relative flex-1 sm:w-56">
@@ -359,14 +367,26 @@ export default function AdminScholarsTab({
                     </div>
                   </td>
 
-                  <td className="py-3 px-3 whitespace-nowrap" style={{ color: "var(--text-mute)" }}>
-                    {u.effectiveLastActiveIso
-                      ? new Date(u.effectiveLastActiveIso).toLocaleDateString("en-US", {
+                  <td className="py-3 px-3 whitespace-nowrap">
+                    <div style={{ color: "var(--text-dim)" }}>
+                      {u.effectiveLastActiveIso
+                        ? new Date(u.effectiveLastActiveIso).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })
+                        : u.lastActive || "—"}
+                    </div>
+                    {u.createdAt && (
+                      <div className="text-[10px]" style={{ color: "var(--text-mute)" }}>
+                        Joined{" "}
+                        {new Date(u.createdAt).toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric",
                           year: "numeric",
-                        })
-                      : u.lastActive || "—"}
+                        })}
+                      </div>
+                    )}
                   </td>
 
                   <td className="py-3 px-3 whitespace-nowrap">
