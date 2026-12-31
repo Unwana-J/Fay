@@ -27,6 +27,10 @@ import {
   sendScheduledBroadcastNow,
   type BroadcastChannel,
 } from "@/lib/admin-broadcasts";
+import {
+  getMaxBodyLength,
+  MAX_TITLE_LENGTH,
+} from "@/lib/admin-broadcasts-shared";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +38,10 @@ export const maxDuration = 60;
 
 const SUB_TABLE = "push_subscriptions";
 
-function validateBroadcastFields(body: Record<string, unknown> | null) {
+function validateBroadcastFields(
+  body: Record<string, unknown> | null,
+  options?: { forceEmailLimits?: boolean }
+) {
   const title = typeof body?.title === "string" ? body.title.trim() : "";
   const message = typeof body?.body === "string" ? body.body.trim() : "";
   const rawUrl = typeof body?.url === "string" ? body.url.trim() : "/";
@@ -48,11 +55,17 @@ function validateBroadcastFields(body: Record<string, unknown> | null) {
     typeof body?.fallbackName === "string" ? body.fallbackName : undefined
   );
 
-  if (!title || title.length > 90) {
-    return { error: "Title is required (max 90 characters)." as const };
+  const maxBodyLength = options?.forceEmailLimits
+    ? getMaxBodyLength("email")
+    : getMaxBodyLength(channel);
+
+  if (!title || title.length > MAX_TITLE_LENGTH) {
+    return { error: `Title is required (max ${MAX_TITLE_LENGTH} characters).` as const };
   }
-  if (!message || message.length > 240) {
-    return { error: "Message body is required (max 240 characters)." as const };
+  if (!message || message.length > maxBodyLength) {
+    return {
+      error: `Message body is required (max ${maxBodyLength} characters for ${channel === "email" || options?.forceEmailLimits ? "email" : "push"}).` as const,
+    };
   }
 
   return {
@@ -232,7 +245,7 @@ export async function POST(req: NextRequest) {
 
     // Single test email (works even if Supabase isn't connected locally, as long as RESEND_API_KEY is set)
     if (action === "broadcast" && typeof body?.testEmail === "string" && body.testEmail.trim()) {
-      const parsed = validateBroadcastFields(body);
+      const parsed = validateBroadcastFields(body, { forceEmailLimits: true });
       if ("error" in parsed) {
         return NextResponse.json({ error: parsed.error }, { status: 400 });
       }

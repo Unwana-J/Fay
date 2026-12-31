@@ -1639,3 +1639,20 @@
   3. **Live Visual Email Preview in `/admin` (`components/admin/AdminNotificationsTab.tsx`)**: Added an inbox-style live preview card mirroring `buildBroadcastEmailHtml` (including `From` / `Subj` header strip, full rendered editorial card, CTA destination path, an `Email | Push` toggle in `Push + Email` mode, and an `@Chidi | Fallback` persona toggle when `@username` is used).
 - **"Building in Public" Content Takeaway**:
   > *"Don't spam users on both push and email—use Push + Email Fallback to reach every registered member once on the best channel they have, and put a live visual inbox preview right next to the composer so you never send a blind broadcast."*
+
+
+---
+
+## Editorial Reintroduction Emails & Structured Broadside Email Renderer
+
+- **Date / Phase**: 31 Dec 2026 — Phase 2, Retention & Brand Storytelling
+- **The Problem / Context**:
+  Because Fey's admin email composer shared the original Web Push 240-character body limit and rendered only flat plain paragraphs with a generic `"Open Fey"` button, admin emails read like short push nudges rather than clear editorial letters. Registered scholars who had signed up earlier had no concise, memorable email reintroducing what Fey actually is (90-second Feynman voice sprints, 7-day Classrooms, and The Parlor games).
+- **User Insight & Guiding Philosophy**:
+  An email inbox is a calm reading surface, not a push banner. Give email broadcasts proper editorial breathing room (up to 2,500 characters) and structured broadside typography—section headings, pull quotes, and scannable feature highlights—paired with ready-to-send "Reintroducing Fey" presets written in Fey's warm, plainspoken voice.
+- **Architectural & Product Landing**:
+  1. **Channel-Aware Limits & Shared Editorial Parser (`lib/admin-broadcasts-shared.ts`, `app/api/admin/push/route.ts`)**: Raised `MAX_TITLE_LENGTH` to 110 and decoupled `getMaxBodyLength(channel)` (`2,500` chars for `"email"`, `240` chars for `"push"` / `"both"`), requiring zero database migrations since `scheduled_push_broadcasts.body` is already `TEXT`. Added `parseEditorialEmailBlocks` (supporting `## Section`, `> Pull quote`, `- **Highlight** — description`, `---`, and inline `**bold**`) plus destination-aware CTA labels via `getEmailCtaLabel`.
+  2. **Upgraded Resend Editorial Template (`lib/email-sender.ts`)**: Upgraded `buildBroadcastEmailHtml` to render Fey's warm-cream broadside aesthetic (`#F4EFE6` canvas, `#FDFCFA` card, `#7A1C2E` wine-red top rule & CTA, `#444E2C` forest-olive eyebrows, italic serif pull-quotes, structured bullet rows, and clean plain-text fallback).
+  3. **Reintroduction Presets & 1:1 Live Preview (`components/admin/AdminNotificationsTab.tsx`)**: Added four ready-to-send editorial email presets (*Reintroducing Fey*, *New Year 2027 Letter*, *Meet The Parlor*, and *The 90-Second Habit*) alongside short push nudges, auto-switching channel to `"email"` when an editorial preset is picked, expanding the composer textarea with a subtle formatting guide, and upgrading the Live Email Preview to render the exact same parsed editorial blocks.
+- **"Building in Public" Content Takeaway**:
+  > *"When you bolt email onto a push-notification composer, your emails end up sounding like 2-line reminders. Decoupling the character budget and adding a tiny shared markdown-to-broadside parser turned our admin tool into an editorial letter studio without touching a single database column."*

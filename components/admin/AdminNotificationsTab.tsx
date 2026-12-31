@@ -22,7 +22,12 @@ import { getStoredPushEndpoint } from "@/lib/push-notifications";
 import {
   DEFAULT_FALLBACK_NAME,
   FALLBACK_NAME_SUGGESTIONS,
+  getEmailCtaLabel,
+  getMaxBodyLength,
   hasUsernameToken,
+  MAX_TITLE_LENGTH,
+  parseEditorialEmailBlocks,
+  parseInlineBold,
   personalizeBroadcastText,
   type BroadcastChannel,
   type ScheduledBroadcastItem,
@@ -56,6 +61,7 @@ interface AdminPushOverview {
 interface BroadcastPreset {
   id: string;
   label: string;
+  recommendedChannel: BroadcastChannel;
   title: string;
   body: string;
   url: string;
@@ -63,29 +69,98 @@ interface BroadcastPreset {
 
 const PRESETS: BroadcastPreset[] = [
   {
+    id: "reintroduce-fey",
+    label: "Reintroducing Fey",
+    recommendedChannel: "email",
+    title: "A quick reintroduction to Fey, @username",
+    body: `Hi @username,
+
+You signed up for Fey a little while ago, and we have been quietly shaping it into something much clearer. If you have wondered what Fey is really for, here is the honest answer.
+
+> If you cannot explain an idea simply in your own voice, you do not truly understand it yet.
+
+Most days, we skim articles, save threads, and watch videos — and forget half of it by the next morning. Fey is built to turn that passive reading into real clarity, and to make sharpening your mind something you can enjoy with friends.
+
+## What you can do inside Fey
+- **90-Second Voice Sprints** — Pick an idea outside your usual circle, read up on it, and explain it out loud in 90 seconds. Your recordings stay in your personal library so you can hear yourself get sharper over time.
+- **7-Day Classrooms** — Start a private, speak-to-unlock group with close friends where everyone tackles one topic and shares their take.
+- **The Parlor** — Smart games built for curious people: Naija Trivia, Quant (daily mental math and 25-second speed sprints), Online Articulate, and The Podium.
+
+No noise, no endless feeds — just a quiet corner of the internet to think deeper and speak more clearly.
+
+Step back in whenever you have two quiet minutes today.`,
+    url: "/",
+  },
+  {
+    id: "new-year-2027-letter",
+    label: "New Year 2027 Letter",
+    recommendedChannel: "email",
+    title: "A sharper 2027 starts in 90 seconds, @username",
+    body: `Happy New Year, @username.
+
+Most January habits fail because they ask for an hour a day. Fey asks for 90 seconds.
+
+We built Fey around a simple idea: the fastest way to think clearly is to explain one concept out loud in your own words. No textbook, no lecture — just you, one topic, and a 90-second timer.
+
+## Three ways to use Fey in 2027
+- **Build a daily speaking habit** — Pick a suggested topic each day, distill what matters, and record your 90-second explanation.
+- **Train your mental sharpness** — Try Quant for daily mental math and 25-second speed sprints, or test yourself on Naija Trivia.
+- **Bring friends into The Parlor** — Host a live round of Online Articulate, spin hot-take slide decks in The Podium, or start a 7-day Classroom together.
+
+Here is to a year of clearer thinking, better conversations, and ideas you actually remember.`,
+    url: "/",
+  },
+  {
+    id: "parlor-spotlight",
+    label: "Meet The Parlor",
+    recommendedChannel: "email",
+    title: "More than solo study: welcome to The Parlor, @username",
+    body: `Hi @username,
+
+You may know Fey for 90-second voice sprints, but there is a whole social side to the platform built for friends, hangouts, and friendly rivalry: **The Parlor**.
+
+## Four games waiting for you
+- **Naija Trivia** — Fast-paced questions across Nigerian history, culture, and general knowledge, with 1v1 and group challenges you can share by link.
+- **Quant** — Daily mental math training, adaptive level checks, 25-second speed sprints, and friend leagues.
+- **Online Articulate** — The classic fast-paced word-describing party game, playable live with friends.
+- **The Podium** — Spin a hot-take topic, add your angle, and get an instant 5-slide deck to present to the room.
+
+Everything runs right in your browser — just open a game and share a link with your group.`,
+    url: "/games",
+  },
+  {
+    id: "feynman-habit",
+    label: "The 90-Second Habit",
+    recommendedChannel: "email",
+    title: "The simplest test of what you actually know, @username",
+    body: `Hi @username,
+
+Reading something and nodding along feels like learning. Then someone asks you to explain it over dinner, and the words disappear.
+
+> The Feynman Technique: when you force yourself to explain a concept plainly out loud, the gaps in your understanding show up immediately.
+
+That is the heart of Fey.
+
+## How a 90-second sprint works
+- **Pick one idea** — Choose from your daily suggestion or explore a topic outside your usual field.
+- **Explain it out loud** — Hit record and talk through it in plain, everyday words for 90 seconds.
+- **Keep your voice library** — Listen back, retry if you want, and build a personal archive of ideas you genuinely own.
+
+Try one topic today — 90 seconds is all it takes to feel the difference.`,
+    url: "/",
+  },
+  {
     id: "personal-checkin",
-    label: "Personal Check-In",
+    label: "Quick Check-In",
+    recommendedChannel: "both",
     title: "Hey @username, got 90 seconds?",
     body: "Pick one topic today and explain it in your own words — clarity compounds fast.",
     url: "/",
   },
   {
-    id: "new-year-2027",
-    label: "New Year 2027",
-    title: "A sharper year starts with 90 seconds, @username",
-    body: "Make clear thinking one of your 2027 habits. Pick one topic and explain it in your own words today.",
-    url: "/",
-  },
-  {
-    id: "parlor-return",
-    label: "Parlor Challenge",
-    title: "Ready for a quick round, @username?",
-    body: "Jump into Trivia or Quant Arena and challenge a friend today.",
-    url: "/games/trivia",
-  },
-  {
     id: "study-nudge",
     label: "Back to the Study",
+    recommendedChannel: "push",
     title: "One idea, in your own words",
     body: "Ninety seconds is enough to find out what you really understand. Step back into Fey today.",
     url: "/",
@@ -140,7 +215,8 @@ export default function AdminNotificationsTab() {
   const [cronOutput, setCronOutput] = useState<string | null>(null);
 
   // Broadcast composer state
-  const [channel, setChannel] = useState<BroadcastChannel>("both");
+  const [channel, setChannel] = useState<BroadcastChannel>("email");
+  const [activePresetId, setActivePresetId] = useState<string | null>(PRESETS[0].id);
   const [title, setTitle] = useState(PRESETS[0].title);
   const [body, setBody] = useState(PRESETS[0].body);
   const [url, setUrl] = useState(PRESETS[0].url);
@@ -217,16 +293,18 @@ export default function AdminNotificationsTab() {
     .reverse()
     .slice(0, 6);
 
+  const maxBodyLength = getMaxBodyLength(channel);
+
   function insertUsernameToken(target: "title" | "body") {
     if (target === "title") {
       setTitle((prev) => {
         const suffix = prev.length > 0 && !prev.endsWith(" ") ? " @username" : "@username";
-        return (prev + suffix).slice(0, 90);
+        return (prev + suffix).slice(0, MAX_TITLE_LENGTH);
       });
     } else {
       setBody((prev) => {
         const suffix = prev.length > 0 && !prev.endsWith(" ") ? " @username" : "@username";
-        return (prev + suffix).slice(0, 240);
+        return (prev + suffix).slice(0, maxBodyLength);
       });
     }
   }
@@ -578,12 +656,11 @@ export default function AdminNotificationsTab() {
     previewUsername,
     previewFallback
   );
-  const previewParagraphs = previewBody
-    .split(/\n+/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const previewBlocks = parseEditorialEmailBlocks(previewBody);
   const previewPath = url.trim().startsWith("/") ? url.trim() : "/";
+  const previewCtaLabel = getEmailCtaLabel(previewPath);
   const previewFromAddress = data?.emailFrom || "Fey <hello@fey.lokinlabs.com.ng>";
+  const bodyExceedsChannelLimit = body.length > maxBodyLength;
 
   return (
     <div className="space-y-6">
@@ -699,22 +776,33 @@ export default function AdminNotificationsTab() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => {
-                  setTitle(preset.title);
-                  setBody(preset.body);
-                  setUrl(preset.url);
-                  setBroadcastFeedback(null);
-                }}
-                className="px-2.5 py-1 rounded-lg border text-[11px] font-mono hover:bg-[var(--bg-input)] transition-colors cursor-pointer"
-                style={{ borderColor: "var(--border-dim)", color: "var(--olive)" }}
-              >
-                {preset.label}
-              </button>
-            ))}
+            {PRESETS.map((preset) => {
+              const isEmailPreset = preset.recommendedChannel === "email";
+              const isSelected = activePresetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    setActivePresetId(preset.id);
+                    setChannel(preset.recommendedChannel);
+                    setTitle(preset.title);
+                    setBody(preset.body);
+                    setUrl(preset.url);
+                    setBroadcastFeedback(null);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-mono transition-colors cursor-pointer"
+                  style={{
+                    borderColor: isSelected ? "var(--olive)" : "var(--border-dim)",
+                    background: isSelected ? "rgba(68, 78, 44, 0.12)" : "transparent",
+                    color: "var(--olive)",
+                  }}
+                >
+                  {isEmailPreset ? <Mail size={10} /> : <Bell size={10} />}
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -870,17 +958,20 @@ export default function AdminNotificationsTab() {
                     <span>Insert @username</span>
                   </button>
                   <span className="text-[10px] font-mono tabular-nums" style={{ color: "var(--text-mute)" }}>
-                    {title.length} / 90
+                    {title.length} / {MAX_TITLE_LENGTH}
                   </span>
                 </div>
               </div>
               <input
                 id="broadcast-title"
                 type="text"
-                maxLength={90}
+                maxLength={MAX_TITLE_LENGTH}
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Hey @username, got 90 seconds?"
+                onChange={(e) => {
+                  setActivePresetId(null);
+                  setTitle(e.target.value);
+                }}
+                placeholder="A quick reintroduction to Fey, @username"
                 className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-1 focus:ring-[var(--olive)]"
                 style={{ borderColor: "var(--border-dim)", background: "var(--bg-input)", color: "var(--text)" }}
               />
@@ -889,7 +980,7 @@ export default function AdminNotificationsTab() {
             <div>
               <div className="flex items-center justify-between mb-1.5 gap-2">
                 <label htmlFor="broadcast-body" className="text-[11px] font-mono uppercase" style={{ color: "var(--text-mute)" }}>
-                  Message Body
+                  {channel === "email" ? "Editorial Email Body" : "Message Body"}
                 </label>
                 <div className="flex items-center gap-2">
                   <button
@@ -901,21 +992,45 @@ export default function AdminNotificationsTab() {
                     <AtSign size={10} />
                     <span>Insert @username</span>
                   </button>
-                  <span className="text-[10px] font-mono tabular-nums" style={{ color: "var(--text-mute)" }}>
-                    {body.length} / 240
+                  <span
+                    className="text-[10px] font-mono tabular-nums"
+                    style={{ color: bodyExceedsChannelLimit ? "var(--red)" : "var(--text-mute)" }}
+                  >
+                    {body.length} / {maxBodyLength}
                   </span>
                 </div>
               </div>
               <textarea
                 id="broadcast-body"
-                rows={3}
-                maxLength={240}
+                rows={channel === "email" ? 11 : 3}
+                maxLength={channel === "email" ? maxBodyLength : undefined}
                 value={body}
-                onChange={(e) => setBody(e.target.value)}
-                placeholder="Write a concise, clear invitation back into Fey..."
-                className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-1 focus:ring-[var(--olive)] resize-none"
-                style={{ borderColor: "var(--border-dim)", background: "var(--bg-input)", color: "var(--text)" }}
+                onChange={(e) => {
+                  setActivePresetId(null);
+                  setBody(e.target.value);
+                }}
+                placeholder={
+                  channel === "email"
+                    ? "Write an editorial email introducing Fey..."
+                    : "Write a concise, clear invitation back into Fey..."
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl border text-sm leading-relaxed focus:outline-none focus:ring-1 focus:ring-[var(--olive)] resize-y"
+                style={{
+                  borderColor: bodyExceedsChannelLimit ? "var(--red)" : "var(--border-dim)",
+                  background: "var(--bg-input)",
+                  color: "var(--text)",
+                }}
               />
+              {channel === "email" ? (
+                <p className="text-[10.5px] font-mono mt-1.5" style={{ color: "var(--text-mute)" }}>
+                  Formatting: <code className="font-mono">## Section</code> · <code className="font-mono">&gt; Pull quote</code> ·{" "}
+                  <code className="font-mono">- **Highlight** — description</code> · <code className="font-mono">**bold**</code>
+                </p>
+              ) : bodyExceedsChannelLimit ? (
+                <p className="text-[11px] font-mono mt-1.5" style={{ color: "var(--red)" }}>
+                  Push notifications are capped at {maxBodyLength} characters. Switch to Email (All Registered) for longer editorial letters, or shorten the message.
+                </p>
+              ) : null}
             </div>
 
             {/* Neutral Fallback Panel (shown whenever @username is present) */}
@@ -1243,11 +1358,11 @@ export default function AdminNotificationsTab() {
                 </div>
 
                 {/* Rendered Editorial Email Card (mirrors lib/email-sender.ts) */}
-                <div className="p-3.5">
+                <div className="p-3.5 max-h-[560px] overflow-y-auto" style={{ background: "#F4EFE6" }}>
                   <div
                     className="rounded-xl overflow-hidden"
                     style={{
-                      background: "#FFFFFF",
+                      background: "#FDFCFA",
                       border: "1px solid #DCD5C9",
                       borderTop: "4px solid #7A1C2E",
                     }}
@@ -1257,34 +1372,112 @@ export default function AdminNotificationsTab() {
                         className="text-[9px] font-bold uppercase tracking-[0.14em] mb-2"
                         style={{ color: "#444E2C" }}
                       >
-                        FEY · THINK DEEPER
+                        FEY · THINK DEEPER, ARTICULATE CLEARLY
                       </div>
                       <h4
-                        className="text-[17px] leading-snug font-bold mb-3"
+                        className="text-[17px] leading-snug font-bold mb-3.5"
                         style={{
                           fontFamily: "Georgia, 'Times New Roman', serif",
-                          color: "#16190D",
+                          color: "#1E2211",
                         }}
                       >
                         {previewTitle}
                       </h4>
                       <div className="space-y-2.5">
-                        {previewParagraphs.map((para, idx) => (
-                          <p
-                            key={idx}
-                            className="text-[12.5px] leading-[1.6]"
-                            style={{ color: "#2C3022" }}
-                          >
-                            {para}
-                          </p>
-                        ))}
+                        {previewBlocks.map((block, idx) => {
+                          if (block.type === "heading") {
+                            return (
+                              <div
+                                key={idx}
+                                className="pt-3 mt-3 text-[9.5px] font-bold uppercase tracking-[0.13em]"
+                                style={{ borderTop: "1px solid #EAE4D8", color: "#444E2C" }}
+                              >
+                                {block.text}
+                              </div>
+                            );
+                          }
+                          if (block.type === "quote") {
+                            return (
+                              <div
+                                key={idx}
+                                className="my-2.5 px-3.5 py-2.5 rounded-r-lg italic text-[12.5px] leading-[1.55]"
+                                style={{
+                                  background: "#F4EFE6",
+                                  borderLeft: "3px solid #7A1C2E",
+                                  fontFamily: "Georgia, 'Times New Roman', serif",
+                                  color: "#1E2211",
+                                }}
+                              >
+                                {parseInlineBold(block.text).map((seg, sIdx) =>
+                                  seg.bold ? (
+                                    <strong key={sIdx} style={{ color: "#1E2211" }}>
+                                      {seg.text}
+                                    </strong>
+                                  ) : (
+                                    <span key={sIdx}>{seg.text}</span>
+                                  )
+                                )}
+                              </div>
+                            );
+                          }
+                          if (block.type === "list") {
+                            return (
+                              <ul key={idx} className="space-y-2 py-0.5">
+                                {block.items.map((item, iIdx) => (
+                                  <li
+                                    key={iIdx}
+                                    className="flex items-start gap-2 text-[12px] leading-[1.55]"
+                                    style={{ color: "#2C3022" }}
+                                  >
+                                    <span className="font-bold shrink-0" style={{ color: "#7A1C2E" }}>
+                                      &bull;
+                                    </span>
+                                    <span>
+                                      {item.lead ? (
+                                        <>
+                                          <strong style={{ color: "#1E2211" }}>{item.lead}</strong>
+                                          {" — "}
+                                        </>
+                                      ) : null}
+                                      {parseInlineBold(item.text).map((seg, sIdx) =>
+                                        seg.bold ? (
+                                          <strong key={sIdx} style={{ color: "#1E2211" }}>
+                                            {seg.text}
+                                          </strong>
+                                        ) : (
+                                          <span key={sIdx}>{seg.text}</span>
+                                        )
+                                      )}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            );
+                          }
+                          if (block.type === "divider") {
+                            return <hr key={idx} style={{ borderColor: "#EAE4D8" }} />;
+                          }
+                          return (
+                            <p key={idx} className="text-[12.5px] leading-[1.6]" style={{ color: "#2C3022" }}>
+                              {parseInlineBold(block.text).map((seg, sIdx) =>
+                                seg.bold ? (
+                                  <strong key={sIdx} style={{ color: "#1E2211" }}>
+                                    {seg.text}
+                                  </strong>
+                                ) : (
+                                  <span key={sIdx}>{seg.text}</span>
+                                )
+                              )}
+                            </p>
+                          );
+                        })}
                       </div>
                       <div className="pt-3.5 pb-1.5">
                         <span
                           className="inline-block text-[12px] font-bold text-white px-4 py-2 rounded-lg"
                           style={{ background: "#7A1C2E" }}
                         >
-                          Open Fey
+                          {previewCtaLabel}
                         </span>
                         <div className="mt-1.5 text-[10px] font-mono truncate" style={{ color: "#6E735F" }}>
                           fey.lokinlabs.com.ng{previewPath}
@@ -1292,13 +1485,25 @@ export default function AdminNotificationsTab() {
                       </div>
                     </div>
                     <div
-                      className="px-5 py-3 text-[10.5px] leading-snug"
-                      style={{ borderTop: "1px solid #EFECE5", color: "#6E735F" }}
+                      className="px-5 py-3 text-[10.5px] leading-snug space-y-1"
+                      style={{ borderTop: "1px solid #EAE4D8", background: "#F9F6F0", color: "#525645" }}
                     >
-                      Sent by <strong style={{ color: "#444E2C" }}>Fey</strong> (Lokin Labs) ·{" "}
-                      <span className="underline" style={{ color: "#444E2C" }}>
-                        fey.lokinlabs.com.ng
-                      </span>
+                      <div>
+                        Sent by <strong style={{ color: "#444E2C" }}>Fey</strong> (Lokin Labs)
+                      </div>
+                      <div className="text-[10px]" style={{ color: "#6E735F" }}>
+                        <span className="underline" style={{ color: "#444E2C" }}>
+                          fey.lokinlabs.com.ng
+                        </span>
+                        {" · "}
+                        <span className="underline" style={{ color: "#444E2C" }}>
+                          The Parlor
+                        </span>
+                        {" · "}
+                        <span className="underline" style={{ color: "#444E2C" }}>
+                          About Fey
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
