@@ -345,14 +345,14 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
       },
       {
         id: "q1-b",
-        label: "Just pay your own plus extra so nobody fights. Then mute the group chat.",
+        label: "Cover the extra quietly so the night stays fun — no point ruining dinner over money.",
         deltas: { diplomacy: 22, frugality: 4, bluntness: -8 },
         affinity: { "goodluck-jonathan": 18 },
         reaction: "Zero stress. Blood pressure stayed calm.",
       },
       {
         id: "q1-c",
-        label: "Raise your voice immediately. Nobody is scamming you today.",
+        label: "Call it out straight at the table — if you stay quiet, people will try it again next time.",
         deltas: { bluntness: 22, showmanship: 12, diplomacy: -8 },
         affinity: { "nyesom-wike": 18, "nasir-el-rufai": 14, "olusegun-obasanjo": 8 },
         reaction: "Even the waiter stepped back quietly.",
@@ -381,10 +381,10 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
       },
       {
         id: "q2-b",
-        label: "Rant on IG Story for 2 minutes… then still order the ride.",
+        label: "Pay it and enjoy the AC — life is too short to suffer in Lagos rain, gist about the price later.",
         deltas: { showmanship: 24, bluntness: 10, frugality: -10 },
         affinity: { "dino-melaye": 20, "godswill-akpabio": 10, "nyesom-wike": 6 },
-        reaction: "Your story already has 48 laugh reactions.",
+        reaction: "Comfort first. Your story already has 48 laugh reactions.",
       },
       {
         id: "q2-c",
@@ -410,14 +410,14 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
     options: [
       {
         id: "q3-a",
-        label: "Drop a 10-paragraph essay starting with \"I am disappointed in you…\"",
+        label: "Write a thorough, no-nonsense message laying out every fact so nobody twists the story.",
         deltas: { bluntness: 20, strategy: 10, showmanship: 8 },
         affinity: { "olusegun-obasanjo": 22 },
         reaction: "The whole group chat went dead silent to read.",
       },
       {
         id: "q3-b",
-        label: "Send a 40-second voice note singing a playful diss track.",
+        label: "Drop a hilarious voice note roasting them back so the whole chat starts laughing.",
         deltas: { showmanship: 24, bluntness: 12, diplomacy: -4 },
         affinity: { "dino-melaye": 22, "nyesom-wike": 8 },
         reaction: "Three people already forwarded your voice note.",
@@ -525,21 +525,21 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
       },
       {
         id: "q6-b",
-        label: "Give a fiery 2-minute rant about why nothing works, then still crush the call.",
+        label: "Speak your mind about unreliable power, switch to hotspot, and still crush the call.",
         deltas: { bluntness: 22, showmanship: 10, strategy: 6 },
         affinity: { "nyesom-wike": 18, "nasir-el-rufai": 16, "olusegun-obasanjo": 14 },
         reaction: "Everybody on the call woke up immediately.",
       },
       {
         id: "q6-c",
-        label: "Start comparing Nigeria's megawatts to South Africa and Egypt while tethering.",
+        label: "Tether immediately and drop real stats comparing Nigeria's power grid to other countries.",
         deltas: { frugality: 16, strategy: 14, bluntness: 8 },
         affinity: { "peter-obi": 20, "ngozi-okonjo-iweala": 8 },
         reaction: "You dropped 3 country stats in 15 seconds.",
       },
       {
         id: "q6-d",
-        label: "Crack a dry joke on the mic so everyone laughs while light comes back.",
+        label: "Crack a quick joke to keep the room relaxed while your backup kicks in.",
         deltas: { diplomacy: 20, showmanship: 12, strategy: 6 },
         affinity: { "goodluck-jonathan": 18, "godswill-akpabio": 18, "atiku-abubakar": 14 },
         reaction: "Everyone laughed and forgot light even went out.",
@@ -568,10 +568,10 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
       },
       {
         id: "q7-c",
-        label: "Book the loudest villa and a DJ. Budget can sort itself out later.",
+        label: "Go big on the vibe — top villa, great music. People remember memories, not spreadsheets.",
         deltas: { showmanship: 24, frugality: -12, bluntness: 6 },
         affinity: { "dino-melaye": 20, "nyesom-wike": 10 },
-        reaction: "Budget ruined, memories unforgettable.",
+        reaction: "Budget stretched, memories unforgettable.",
       },
       {
         id: "q7-d",
@@ -662,7 +662,7 @@ export const POLITICIAN_QUESTIONS: QuizQuestion[] = [
     options: [
       {
         id: "q10-a",
-        label: "Break down the kiosk on Saturday morning. Rules are rules.",
+        label: "Enforce the estate rules strictly — if one person breaks the layout, the whole estate loses order.",
         deltas: { bluntness: 22, strategy: 16, frugality: 8, diplomacy: -8 },
         affinity: { "nasir-el-rufai": 24, "nyesom-wike": 10 },
         reaction: "Kiosk gone before 8am. Order restored.",
