@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import {
   Ban,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Flame,
   Search,
@@ -14,6 +16,21 @@ import type { ScholarActivityBrief, TopScholarRow } from "@/lib/admin-engagement
 
 type UserFilter = "all" | "registered" | "guest" | "active" | "banned" | "deactivated";
 type UserSort = "xp" | "hours" | "streak" | "recent";
+const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
+
+function buildPageNumbers(current: number, total: number): Array<number | "ellipsis"> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: Array<number | "ellipsis"> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push("ellipsis");
+  for (let p = start; p <= end; p += 1) pages.push(p);
+  if (end < total - 1) pages.push("ellipsis");
+  pages.push(total);
+  return pages;
+}
 
 interface Props {
   users: AdminUserItem[];
@@ -37,6 +54,8 @@ export default function AdminScholarsTab({
   const [userFilter, setUserFilter] = useState<UserFilter>("all");
   const [userSort, setUserSort] = useState<UserSort>("xp");
   const [userSearch, setUserSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(10);
 
   const statsByIdOrName = useMemo(() => {
     const map = new Map<string, TopScholarRow>();
@@ -94,6 +113,15 @@ export default function AdminScholarsTab({
     return list;
   }, [users, scholarStatsById, statsByIdOrName, userFilter, userSort, userSearch]);
 
+  const totalCount = enrichedAndSorted.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const paginatedScholars = enrichedAndSorted.slice(startIndex, startIndex + pageSize);
+  const rangeStart = totalCount === 0 ? 0 : startIndex + 1;
+  const rangeEnd = Math.min(startIndex + pageSize, totalCount);
+  const pageNumbers = buildPageNumbers(safePage, totalPages);
+
   const exportCsv = () => {
     const header = [
       "ID",
@@ -144,7 +172,10 @@ export default function AdminScholarsTab({
           {(["all", "registered", "guest", "active", "banned", "deactivated"] as const).map((uf) => (
             <button
               key={uf}
-              onClick={() => setUserFilter(uf)}
+              onClick={() => {
+                setUserFilter(uf);
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-xl text-xs font-mono capitalize transition-colors cursor-pointer ${
                 userFilter === uf
                   ? "text-white font-bold"
@@ -164,7 +195,10 @@ export default function AdminScholarsTab({
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <select
             value={userSort}
-            onChange={(e) => setUserSort(e.target.value as UserSort)}
+            onChange={(e) => {
+              setUserSort(e.target.value as UserSort);
+              setPage(1);
+            }}
             className="text-xs font-mono rounded-xl px-3 py-2 border focus:outline-none"
             style={{
               background: "var(--bg-input)",
@@ -185,7 +219,10 @@ export default function AdminScholarsTab({
               type="text"
               placeholder="Search scholars..."
               value={userSearch}
-              onChange={(e) => setUserSearch(e.target.value)}
+              onChange={(e) => {
+                setUserSearch(e.target.value);
+                setPage(1);
+              }}
               className="w-full text-xs rounded-xl pl-8 pr-3 py-2 border focus:outline-none"
               style={{
                 background: "var(--bg-input)",
@@ -220,19 +257,26 @@ export default function AdminScholarsTab({
               }}
             >
               <tr>
-                <th className="py-3 px-4">Scholar</th>
-                <th className="py-3 px-4">Account Type</th>
-                <th className="py-3 px-4">Hours &amp; Rounds</th>
-                <th className="py-3 px-4">XP &amp; Streak</th>
-                <th className="py-3 px-4">Last Active</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-3">Scholar</th>
+                <th className="py-3 px-3">Account Type</th>
+                <th className="py-3 px-3 whitespace-nowrap">Hours &amp; Rounds</th>
+                <th className="py-3 px-3 whitespace-nowrap">XP &amp; Streak</th>
+                <th className="py-3 px-3 whitespace-nowrap">Last Active</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y font-sans tabular-nums text-xs" style={{ borderColor: "var(--border-dim)" }}>
-              {enrichedAndSorted.map((u) => (
+              {paginatedScholars.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 px-4 text-center font-mono text-xs" style={{ color: "var(--text-mute)" }}>
+                    No scholars match your current filter.
+                  </td>
+                </tr>
+              ) : (
+                paginatedScholars.map((u) => (
                 <tr key={u.id} className="hover:bg-[var(--bg-input)]/40 transition-colors">
-                  <td className="py-3 px-4">
+                  <td className="py-3 px-3">
                     <div className="flex items-center gap-2.5">
                       <div
                         className="w-7 h-7 rounded-full border flex items-center justify-center font-bold text-xs shrink-0"
@@ -243,38 +287,42 @@ export default function AdminScholarsTab({
                       >
                         {u.username.slice(0, 1).toUpperCase()}
                       </div>
-                      <div>
-                        <div className="font-bold font-sans" style={{ color: "var(--text)" }}>
+                      <div className="min-w-0">
+                        <div className="font-bold font-sans truncate max-w-[130px]" style={{ color: "var(--text)" }}>
                           {u.username}
                         </div>
-                        <div className="text-[10px] truncate max-w-[140px]" style={{ color: "var(--text-mute)" }}>
-                          ID: {u.id.slice(0, 14)}...
+                        <div className="text-[10px] truncate max-w-[115px]" style={{ color: "var(--text-mute)" }}>
+                          ID: {u.id.slice(0, 12)}...
                         </div>
                       </div>
                     </div>
                   </td>
 
-                  <td className="py-3 px-4">
+                  <td className="py-3 px-3">
                     {u.isRegistered || u.email ? (
                       <div className="space-y-1">
                         <span
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold"
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold"
                           style={{
                             background: "rgba(68, 78, 44, 0.14)",
                             color: "var(--olive)",
                           }}
                         >
-                          <CheckCircle2 size={12} />
+                          <CheckCircle2 size={11} />
                           <span>Registered</span>
                         </span>
-                        <div className="text-[11px] font-medium truncate max-w-[180px]" style={{ color: "var(--text)" }}>
+                        <div
+                          className="text-[11px] font-medium truncate max-w-[165px]"
+                          style={{ color: "var(--text)" }}
+                          title={u.email || undefined}
+                        >
                           {u.email}
                         </div>
                       </div>
                     ) : (
                       <div className="space-y-1">
                         <span
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold"
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold"
                           style={{
                             background: "var(--bg-input)",
                             color: "var(--text-dim)",
@@ -289,14 +337,14 @@ export default function AdminScholarsTab({
                     )}
                   </td>
 
-                  <td className="py-3 px-4">
+                  <td className="py-3 px-3 whitespace-nowrap">
                     <div className="font-semibold">{u.totalHours} hrs</div>
                     <div className="text-[10px]" style={{ color: "var(--text-mute)" }}>
                       {u.totalSessions} rounds
                     </div>
                   </td>
 
-                  <td className="py-3 px-4">
+                  <td className="py-3 px-3 whitespace-nowrap">
                     <div className="font-semibold" style={{ color: "var(--gold)" }}>
                       {u.xp.toLocaleString()} XP
                     </div>
@@ -304,14 +352,14 @@ export default function AdminScholarsTab({
                       className="flex items-center gap-1 text-[11px]"
                       style={{ color: "var(--text-dim)" }}
                     >
-                      <Flame size={11} style={{ color: "var(--gold)" }} />
+                      <Flame size={11} className="shrink-0" style={{ color: "var(--gold)" }} />
                       <span>
-                        {u.streakCurrent}d streak (Max {u.streakLongest}d)
+                        {u.streakCurrent}d (Max {u.streakLongest}d)
                       </span>
                     </div>
                   </td>
 
-                  <td className="py-3 px-4" style={{ color: "var(--text-mute)" }}>
+                  <td className="py-3 px-3 whitespace-nowrap" style={{ color: "var(--text-mute)" }}>
                     {u.effectiveLastActiveIso
                       ? new Date(u.effectiveLastActiveIso).toLocaleDateString("en-US", {
                           month: "short",
@@ -321,10 +369,10 @@ export default function AdminScholarsTab({
                       : u.lastActive || "—"}
                   </td>
 
-                  <td className="py-3 px-4">
+                  <td className="py-3 px-3 whitespace-nowrap">
                     {u.isBanned ? (
                       <span
-                        className="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-bold"
+                        className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold"
                         style={{
                           background: "rgba(181, 58, 58, 0.16)",
                           color: "var(--red)",
@@ -334,7 +382,7 @@ export default function AdminScholarsTab({
                       </span>
                     ) : u.isDeactivated ? (
                       <span
-                        className="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-bold"
+                        className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold"
                         style={{
                           background: "rgba(166, 124, 30, 0.16)",
                           color: "var(--gold)",
@@ -344,7 +392,7 @@ export default function AdminScholarsTab({
                       </span>
                     ) : (
                       <span
-                        className="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-bold"
+                        className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold"
                         style={{
                           background: "rgba(68, 78, 44, 0.15)",
                           color: "var(--olive)",
@@ -355,7 +403,7 @@ export default function AdminScholarsTab({
                     )}
                     {u.banReason && (
                       <div
-                        className="text-[10px] font-semibold truncate max-w-xs mt-1"
+                        className="text-[10px] font-semibold truncate max-w-[140px] mt-1"
                         style={{ color: "var(--red)" }}
                         title={u.banReason}
                       >
@@ -364,8 +412,8 @@ export default function AdminScholarsTab({
                     )}
                   </td>
 
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
+                  <td className="py-3 px-3 text-right whitespace-nowrap">
+                    <div className="flex items-center justify-end gap-1.5">
                       {u.isBanned || u.isDeactivated ? (
                         <button
                           onClick={() => onModerate(u.id, "activate")}
@@ -397,9 +445,93 @@ export default function AdminScholarsTab({
                     </div>
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div
+          className="px-4 py-3 border-t flex flex-wrap items-center justify-between gap-3 text-xs font-mono"
+          style={{ borderColor: "var(--border-dim)", background: "var(--bg-input)" }}
+        >
+          <div className="flex items-center gap-3">
+            <span className="tabular-nums" style={{ color: "var(--text-dim)" }}>
+              {totalCount === 0
+                ? "0 scholars"
+                : `Showing ${rangeStart}–${rangeEnd} of ${totalCount} scholar${totalCount === 1 ? "" : "s"}`}
+            </span>
+            <label className="inline-flex items-center gap-1.5" style={{ color: "var(--text-mute)" }}>
+              <span>Rows</span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                aria-label="Scholars per page"
+                className="rounded-lg px-2 py-1 border text-xs font-mono focus:outline-none"
+                style={{
+                  background: "var(--bg-card)",
+                  borderColor: "var(--border-dim)",
+                  color: "var(--text)",
+                }}
+              >
+                {PAGE_SIZE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-mono font-semibold hover:bg-[var(--bg-card)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ borderColor: "var(--border-dim)", color: "var(--text)" }}
+            >
+              <ChevronLeft size={13} />
+              <span>Prev</span>
+            </button>
+
+            {pageNumbers.map((entry, idx) =>
+              entry === "ellipsis" ? (
+                <span key={`e-${idx}`} className="px-1.5" style={{ color: "var(--text-mute)" }}>
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={entry}
+                  type="button"
+                  onClick={() => setPage(entry)}
+                  className="min-w-[30px] px-2 py-1.5 rounded-lg border text-xs font-mono font-semibold tabular-nums transition-colors cursor-pointer"
+                  style={{
+                    borderColor: entry === safePage ? "var(--olive)" : "var(--border-dim)",
+                    background: entry === safePage ? "var(--olive)" : "var(--bg-card)",
+                    color: entry === safePage ? "#FFFFFF" : "var(--text-dim)",
+                  }}
+                >
+                  {entry}
+                </button>
+              )
+            )}
+
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-mono font-semibold hover:bg-[var(--bg-card)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ borderColor: "var(--border-dim)", color: "var(--text)" }}
+            >
+              <span>Next</span>
+              <ChevronRight size={13} />
+            </button>
+          </div>
         </div>
       </div>
     </div>
