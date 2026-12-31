@@ -552,6 +552,7 @@ create table if not exists public.scheduled_push_broadcasts (
   body                text not null,
   url                 text not null default '/',
   audience            text not null default 'registered' check (audience in ('registered', 'all')),
+  channel             text not null default 'push' check (channel in ('push', 'email', 'both')),
   include_paused      boolean not null default true,
   respect_quiet_hours boolean not null default true,
   fallback_name       text not null default 'friend',

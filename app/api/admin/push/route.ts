@@ -8,6 +8,11 @@ import {
   type PushPayload,
   type PushTargetRow,
 } from "@/lib/push-sender";
+import {
+  getEmailFromAddress,
+  isEmailConfigured,
+  sendBroadcastEmail,
+} from "@/lib/email-sender";
 import { runPushReminderCron } from "@/lib/push-cron-runner";
 import {
   cancelScheduledBroadcast,
@@ -20,6 +25,7 @@ import {
   personalizeBroadcastText,
   sanitizeFallbackName,
   sendScheduledBroadcastNow,
+  type BroadcastChannel,
 } from "@/lib/admin-broadcasts";
 
 export const runtime = "nodejs";
@@ -34,6 +40,8 @@ function validateBroadcastFields(body: Record<string, unknown> | null) {
   const rawUrl = typeof body?.url === "string" ? body.url.trim() : "/";
   const url = rawUrl.startsWith("/") ? rawUrl : "/";
   const audience = body?.audience === "all" ? ("all" as const) : ("registered" as const);
+  const channel: BroadcastChannel =
+    body?.channel === "email" || body?.channel === "both" ? body.channel : "push";
   const includePaused = Boolean(body?.includePaused);
   const respectQuietHours = body?.respectQuietHours !== false;
   const fallbackName = sanitizeFallbackName(
@@ -52,6 +60,7 @@ function validateBroadcastFields(body: Record<string, unknown> | null) {
     message,
     url,
     audience,
+    channel,
     includePaused,
     respectQuietHours,
     fallbackName,
@@ -130,6 +139,8 @@ export async function GET(req: NextRequest) {
           supabaseConnected: Boolean(supabase),
           vapidConfigured: ensureWebPushConfigured(),
           cronSecretConfigured: Boolean(process.env.CRON_SECRET),
+          resendConfigured: isEmailConfigured(),
+          emailFrom: getEmailFromAddress(),
           fleet: {
             totalDevices: subs.length,
             activeDevices,
@@ -186,6 +197,7 @@ export async function POST(req: NextRequest) {
         body: parsed.message,
         url: parsed.url,
         audience: parsed.audience,
+        channel: parsed.channel,
         includePaused: parsed.includePaused,
         respectQuietHours: parsed.respectQuietHours,
         fallbackName: parsed.fallbackName,
@@ -216,6 +228,31 @@ export async function POST(req: NextRequest) {
       }
       const summary = await sendScheduledBroadcastNow(id);
       return NextResponse.json({ success: true, ...summary });
+    }
+
+    // Single test email (works even if Supabase isn't connected locally, as long as RESEND_API_KEY is set)
+    if (action === "broadcast" && typeof body?.testEmail === "string" && body.testEmail.trim()) {
+      const parsed = validateBroadcastFields(body);
+      if ("error" in parsed) {
+        return NextResponse.json({ error: parsed.error }, { status: 400 });
+      }
+      const testEmail = body.testEmail.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testEmail)) {
+        return NextResponse.json({ error: "Enter a valid test email address." }, { status: 400 });
+      }
+      const testUsername = typeof body?.testUsername === "string" ? body.testUsername.trim() : "";
+      const subject = personalizeBroadcastText(parsed.title, testUsername || null, parsed.fallbackName);
+      const emailBody = personalizeBroadcastText(parsed.message, testUsername || null, parsed.fallbackName);
+      const res = await sendBroadcastEmail({
+        to: testEmail,
+        subject,
+        body: emailBody,
+        path: parsed.url,
+      });
+      if (!res.ok) {
+        return NextResponse.json({ error: res.error || "Test email failed." }, { status: 500 });
+      }
+      return NextResponse.json({ success: true, testEmail: true });
     }
 
     if (!supabase) {
@@ -301,6 +338,7 @@ export async function POST(req: NextRequest) {
           body: parsed.message,
           url: parsed.url,
           audience: parsed.audience,
+          channel: parsed.channel,
           includePaused: parsed.includePaused,
           respectQuietHours: parsed.respectQuietHours,
           fallbackName: parsed.fallbackName,

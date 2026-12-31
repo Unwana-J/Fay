@@ -5,16 +5,21 @@ const GENERIC_USERNAMES = new Set(["scholar", "guest", "anonymous", "user"]);
 const USERNAME_TOKEN_RE = /@username\b/gi;
 
 export type BroadcastAudience = "registered" | "all";
+export type BroadcastChannel = "push" | "email" | "both";
 export type ScheduledBroadcastStatus = "scheduled" | "sending" | "sent" | "cancelled" | "failed";
 
 export interface BroadcastDeliverySummary {
   audience: BroadcastAudience;
+  channel: BroadcastChannel;
   targeted: number;
   uniqueUsers: number;
   quietSkipped: number;
   sent: number;
   expired: number;
   failed: number;
+  emailTargeted?: number;
+  emailSent?: number;
+  emailFailed?: number;
 }
 
 export interface ScheduledBroadcastItem {
@@ -23,6 +28,7 @@ export interface ScheduledBroadcastItem {
   body: string;
   url: string;
   audience: BroadcastAudience;
+  channel: BroadcastChannel;
   includePaused: boolean;
   respectQuietHours: boolean;
   fallbackName: string;
@@ -39,6 +45,7 @@ export interface BroadcastInput {
   body: string;
   url: string;
   audience: BroadcastAudience;
+  channel?: BroadcastChannel;
   includePaused: boolean;
   respectQuietHours: boolean;
   fallbackName?: string;

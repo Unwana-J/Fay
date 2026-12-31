@@ -8,6 +8,8 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  Layers,
+  Mail,
   Play,
   RefreshCw,
   RotateCcw,
@@ -22,6 +24,7 @@ import {
   FALLBACK_NAME_SUGGESTIONS,
   hasUsernameToken,
   personalizeBroadcastText,
+  type BroadcastChannel,
   type ScheduledBroadcastItem,
 } from "@/lib/admin-broadcasts-shared";
 
@@ -30,6 +33,8 @@ interface AdminPushOverview {
   supabaseConnected?: boolean;
   vapidConfigured: boolean;
   cronSecretConfigured: boolean;
+  resendConfigured?: boolean;
+  emailFrom?: string;
   fleet: {
     totalDevices: number;
     activeDevices: number;
@@ -100,6 +105,12 @@ const REASON_LABELS: Record<string, string> = {
   paused: "Auto-paused",
 };
 
+const CHANNEL_LABEL: Record<BroadcastChannel, string> = {
+  push: "Push",
+  email: "Email",
+  both: "Push + Email",
+};
+
 function formatTime(iso: string | null): string {
   if (!iso) return "Never";
   const d = new Date(iso);
@@ -129,6 +140,7 @@ export default function AdminNotificationsTab() {
   const [cronOutput, setCronOutput] = useState<string | null>(null);
 
   // Broadcast composer state
+  const [channel, setChannel] = useState<BroadcastChannel>("both");
   const [title, setTitle] = useState(PRESETS[0].title);
   const [body, setBody] = useState(PRESETS[0].body);
   const [url, setUrl] = useState(PRESETS[0].url);
@@ -136,12 +148,17 @@ export default function AdminNotificationsTab() {
   const [includePaused, setIncludePaused] = useState(true);
   const [respectQuietHours, setRespectQuietHours] = useState(true);
   const [fallbackName, setFallbackName] = useState(DEFAULT_FALLBACK_NAME);
+  const [testEmail, setTestEmail] = useState("");
 
   // Delivery mode: send immediately or schedule for later
   const [deliveryMode, setDeliveryMode] = useState<"now" | "schedule">("now");
   const [scheduledForLocal, setScheduledForLocal] = useState<string>(() => defaultScheduledLocalValue());
+  const [previewSurface, setPreviewSurface] = useState<"email" | "push">("email");
+  const [previewPersona, setPreviewPersona] = useState<"named" | "fallback">("named");
 
-  const [broadcastBusy, setBroadcastBusy] = useState<"test" | "preview" | "send" | "schedule" | null>(null);
+  const [broadcastBusy, setBroadcastBusy] = useState<
+    "test" | "test_email" | "preview" | "send" | "schedule" | null
+  >(null);
   const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
   const [broadcastFeedback, setBroadcastFeedback] = useState<{
     tone: "ok" | "error" | "info";
@@ -217,7 +234,9 @@ export default function AdminNotificationsTab() {
   async function handleCronAction(mode: "dry" | "live") {
     if (
       mode === "live" &&
-      !confirm("Run the daily reminder cron right now? Eligible subscribers and due scheduled broadcasts will be sent immediately.")
+      !confirm(
+        "Run the daily reminder cron right now? Eligible subscribers and due scheduled broadcasts will be sent immediately."
+      )
     ) {
       return;
     }
@@ -241,7 +260,7 @@ export default function AdminNotificationsTab() {
           );
         } else {
           setCronOutput(
-            `Cron finished: ${r.sent ?? 0} daily sent, ${r.expired ?? 0} expired, ${r.failed ?? 0} failed. Scheduled broadcasts sent: ${r.scheduledBroadcasts?.sentBroadcasts ?? 0} (${r.scheduledBroadcasts?.deliveredDevices ?? 0} devices). Leagues: ${r.leagues?.sent ?? 0}, Friend Streaks: ${r.friendStreaks?.sent ?? 0}.`
+            `Cron finished: ${r.sent ?? 0} daily sent, ${r.expired ?? 0} expired, ${r.failed ?? 0} failed. Scheduled broadcasts sent: ${r.scheduledBroadcasts?.sentBroadcasts ?? 0} (${r.scheduledBroadcasts?.deliveredDevices ?? 0} push, ${r.scheduledBroadcasts?.deliveredEmails ?? 0} email). Leagues: ${r.leagues?.sent ?? 0}, Friend Streaks: ${r.friendStreaks?.sent ?? 0}.`
           );
           loadOverview();
         }
@@ -303,12 +322,46 @@ export default function AdminNotificationsTab() {
       });
       const json = await res.json();
       if (res.ok && json.success) {
-        setBroadcastFeedback({ tone: "ok", text: "Test notification sent to this device." });
+        setBroadcastFeedback({ tone: "ok", text: "Test push notification sent to this device." });
       } else {
         setBroadcastFeedback({ tone: "error", text: json.error || "Test notification failed." });
       }
     } catch {
       setBroadcastFeedback({ tone: "error", text: "Network error while sending test." });
+    } finally {
+      setBroadcastBusy(null);
+    }
+  }
+
+  async function handleTestEmail() {
+    if (!testEmail.trim()) {
+      setBroadcastFeedback({ tone: "error", text: "Enter your email address to send a test email." });
+      return;
+    }
+    setBroadcastBusy("test_email");
+    setBroadcastFeedback(null);
+    try {
+      const res = await fetch("/api/admin/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "broadcast",
+          title,
+          body,
+          url,
+          fallbackName,
+          testEmail: testEmail.trim(),
+          testUsername: "Chidi",
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setBroadcastFeedback({ tone: "ok", text: `Test email sent to ${testEmail.trim()}.` });
+      } else {
+        setBroadcastFeedback({ tone: "error", text: json.error || "Test email failed." });
+      }
+    } catch {
+      setBroadcastFeedback({ tone: "error", text: "Network error while sending test email." });
     } finally {
       setBroadcastBusy(null);
     }
@@ -321,13 +374,20 @@ export default function AdminNotificationsTab() {
     }
 
     if (!dryRun) {
-      const audienceLabel = audience === "registered" ? "registered members" : "all push subscribers";
+      const channelDesc =
+        channel === "email"
+          ? "all registered accounts by Email"
+          : channel === "both"
+          ? "Push-enabled devices + Email fallback for all other registered accounts"
+          : audience === "registered"
+          ? "registered members by Web Push"
+          : "all push subscribers by Web Push";
       const tokenNote = usesUsernameToken
         ? `\nPersonalization: @username (fallback: "${fallbackName.trim() || DEFAULT_FALLBACK_NAME}")`
         : "";
       if (
         !confirm(
-          `Send this push notification now to ${audienceLabel}?\n\nTitle: ${title.trim()}\nMessage: ${body.trim()}${tokenNote}`
+          `Send this broadcast now to ${channelDesc}?\n\nTitle: ${title.trim()}\nMessage: ${body.trim()}${tokenNote}`
         )
       ) {
         return;
@@ -346,6 +406,7 @@ export default function AdminNotificationsTab() {
           body,
           url,
           audience,
+          channel,
           includePaused,
           respectQuietHours,
           fallbackName,
@@ -359,14 +420,33 @@ export default function AdminNotificationsTab() {
       }
 
       if (dryRun) {
-        setBroadcastFeedback({
-          tone: "info",
-          text: `Preview: ${json.targeted} device(s) across ${json.uniqueUsers} member(s) would receive this right now (${json.quietSkipped} skipped for quiet hours).`,
-        });
+        if (channel === "email") {
+          setBroadcastFeedback({
+            tone: "info",
+            text: `Preview: ${json.emailTargeted ?? 0} registered member(s) would receive this email right now.`,
+          });
+        } else if (channel === "both") {
+          setBroadcastFeedback({
+            tone: "info",
+            text: `Preview: ${json.targeted} push device(s) + ${json.emailTargeted ?? 0} fallback email(s) across ${json.uniqueUsers} member(s) (${json.quietSkipped} push skipped for quiet hours).`,
+          });
+        } else {
+          setBroadcastFeedback({
+            tone: "info",
+            text: `Preview: ${json.targeted} push device(s) across ${json.uniqueUsers} member(s) would receive this right now (${json.quietSkipped} skipped for quiet hours).`,
+          });
+        }
       } else {
+        const parts: string[] = [];
+        if (channel !== "email") {
+          parts.push(`Push: ${json.sent} delivered (${json.expired} expired, ${json.failed} failed)`);
+        }
+        if (channel !== "push") {
+          parts.push(`Email: ${json.emailSent ?? 0} sent (${json.emailFailed ?? 0} failed)`);
+        }
         setBroadcastFeedback({
           tone: "ok",
-          text: `Broadcast sent: ${json.sent} delivered, ${json.expired} expired, ${json.failed} failed (${json.quietSkipped} skipped for quiet hours).`,
+          text: `Broadcast sent — ${parts.join(" · ")}.`,
         });
         loadOverview();
       }
@@ -404,6 +484,7 @@ export default function AdminNotificationsTab() {
           body,
           url,
           audience,
+          channel,
           includePaused,
           respectQuietHours,
           fallbackName,
@@ -418,7 +499,7 @@ export default function AdminNotificationsTab() {
 
       setBroadcastFeedback({
         tone: "ok",
-        text: `Scheduled for ${formatTime(json.item.scheduledFor)}. It will dispatch automatically via the 5-minute reminder cron.`,
+        text: `Scheduled (${CHANNEL_LABEL[channel]}) for ${formatTime(json.item.scheduledFor)}. It will dispatch automatically via the 5-minute cron.`,
       });
       setScheduledForLocal(defaultScheduledLocalValue());
       loadOverview();
@@ -466,7 +547,7 @@ export default function AdminNotificationsTab() {
       if (res.ok && json.success) {
         setBroadcastFeedback({
           tone: "ok",
-          text: `Sent scheduled broadcast early: ${json.sent} delivered, ${json.expired} expired, ${json.failed} failed.`,
+          text: `Sent scheduled broadcast early: ${json.sent ?? 0} push, ${json.emailSent ?? 0} email delivered.`,
         });
         loadOverview();
       } else {
@@ -482,13 +563,35 @@ export default function AdminNotificationsTab() {
   const fleet = data?.fleet;
   const diagEntries = Object.entries(data?.diagnostics ?? {});
   const previewFallback = fallbackName.trim() || DEFAULT_FALLBACK_NAME;
+  const usesEmail = channel === "email" || channel === "both";
+  const usesPush = channel === "push" || channel === "both";
+  const activePreviewSurface: "email" | "push" =
+    channel === "email" ? "email" : channel === "push" ? "push" : previewSurface;
+  const previewUsername = previewPersona === "named" ? "Chidi" : null;
+  const previewTitle = personalizeBroadcastText(
+    title.trim() || "Notification title",
+    previewUsername,
+    previewFallback
+  );
+  const previewBody = personalizeBroadcastText(
+    body.trim() || "Notification message body will appear here.",
+    previewUsername,
+    previewFallback
+  );
+  const previewParagraphs = previewBody
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const previewPath = url.trim().startsWith("/") ? url.trim() : "/";
+  const previewFromAddress = data?.emailFrom || "Fey <hello@fey.lokinlabs.com.ng>";
 
   return (
     <div className="space-y-6">
       {/* Fleet Sync Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs" style={{ color: "var(--text-dim)" }}>
-          Inspect daily reminder delivery health, personalize pushes with <code className="font-mono">@username</code>, or schedule broadcasts for any time of day.
+          Reach opted-in devices by Web Push or every registered scholar by Email (Resend), personalized with{" "}
+          <code className="font-mono">@username</code>.
         </p>
         <button
           type="button"
@@ -534,13 +637,13 @@ export default function AdminNotificationsTab() {
               <Users size={14} style={{ color: "var(--olive)" }} />
             </div>
             <div className="font-mono text-3xl font-bold tabular-nums" style={{ color: "var(--text)" }}>
-              {fleet.registeredMembersReachable}
+              {fleet.registeredMembersTotal}
               <span className="text-sm font-normal ml-1" style={{ color: "var(--text-mute)" }}>
-                / {fleet.registeredMembersTotal}
+                emails
               </span>
             </div>
             <div className="text-[11px] font-mono mt-1 tabular-nums" style={{ color: "var(--text-mute)" }}>
-              {fleet.registeredMembersReachableWithPaused} including auto-paused
+              {fleet.registeredMembersReachableWithPaused} also on push ({fleet.registeredMembersReachable} active)
             </div>
           </div>
 
@@ -564,20 +667,22 @@ export default function AdminNotificationsTab() {
             </div>
             <div className="space-y-1 text-xs font-mono mt-1">
               <div className="flex items-center justify-between">
-                <span style={{ color: "var(--text-mute)" }}>VAPID Keys</span>
+                <span style={{ color: "var(--text-mute)" }}>Web Push (VAPID)</span>
                 <span style={{ color: data?.vapidConfigured ? "var(--olive)" : "var(--red)" }}>
                   {data?.vapidConfigured ? "Ready" : "Missing"}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span style={{ color: "var(--text-mute)" }}>CRON_SECRET</span>
-                <span style={{ color: data?.cronSecretConfigured ? "var(--olive)" : "var(--red)" }}>
-                  {data?.cronSecretConfigured ? "Ready" : "Missing"}
+                <span style={{ color: "var(--text-mute)" }}>Email (Resend)</span>
+                <span style={{ color: data?.resendConfigured ? "var(--olive)" : "var(--gold)" }}>
+                  {data?.resendConfigured ? "Ready" : "Add Key"}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span style={{ color: "var(--text-mute)" }}>Scheduler</span>
-                <span style={{ color: "var(--olive)" }}>Every 5m</span>
+                <span style={{ color: "var(--text-mute)" }}>Cron Scheduler</span>
+                <span style={{ color: data?.cronSecretConfigured ? "var(--olive)" : "var(--red)" }}>
+                  {data?.cronSecretConfigured ? "Every 5m" : "Missing"}
+                </span>
               </div>
             </div>
           </div>
@@ -588,9 +693,9 @@ export default function AdminNotificationsTab() {
       <div className="surface border rounded-2xl p-6 space-y-5" style={{ borderColor: "var(--border-dim)" }}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="font-serif text-base font-bold">Broadcast &amp; Scheduled Push</h3>
+            <h3 className="font-serif text-base font-bold">Broadcast &amp; Scheduled Messages</h3>
             <p className="text-xs mt-0.5" style={{ color: "var(--text-dim)" }}>
-              Send now or schedule for later. Use <code className="font-mono">@username</code> anywhere in the title or message to personalize per scholar.
+              Send now or schedule for later. Use <code className="font-mono">@username</code> anywhere to personalize per scholar.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -613,41 +718,125 @@ export default function AdminNotificationsTab() {
           </div>
         </div>
 
+        {/* Channel Picker */}
+        <div className="space-y-1.5">
+          <label className="block text-[11px] font-mono uppercase" style={{ color: "var(--text-mute)" }}>
+            Delivery Channel
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {(
+              [
+                {
+                  id: "both" as const,
+                  label: "Push + Email Fallback",
+                  desc: "Push if enabled, Email for everyone else",
+                  icon: Layers,
+                },
+                {
+                  id: "email" as const,
+                  label: "Email (All Registered)",
+                  desc: `All ${fleet?.registeredMembersTotal ?? 0} registered accounts`,
+                  icon: Mail,
+                },
+                {
+                  id: "push" as const,
+                  label: "Web Push Only",
+                  desc: `${fleet?.activeDevices ?? 0} opted-in devices`,
+                  icon: Smartphone,
+                },
+              ]
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const active = channel === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setChannel(opt.id)}
+                  className="p-3 rounded-xl border text-left transition-colors cursor-pointer"
+                  style={{
+                    borderColor: active ? "var(--olive)" : "var(--border-dim)",
+                    background: active ? "rgba(68, 78, 44, 0.1)" : "var(--bg-input)",
+                  }}
+                >
+                  <div className="flex items-center gap-2 text-xs font-mono font-bold" style={{ color: active ? "var(--olive)" : "var(--text)" }}>
+                    <Icon size={13} />
+                    <span>{opt.label}</span>
+                  </div>
+                  <div className="text-[11px] mt-0.5" style={{ color: "var(--text-dim)" }}>
+                    {opt.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {usesEmail && !data?.resendConfigured && (
+            <div
+              className="mt-2 p-3 rounded-xl border text-xs flex items-start gap-2"
+              style={{ borderColor: "var(--gold)", background: "rgba(166, 124, 30, 0.08)", color: "var(--text)" }}
+            >
+              <Mail size={14} className="shrink-0 mt-0.5" style={{ color: "var(--gold)" }} />
+              <div>
+                <strong>Resend is not connected yet.</strong> Add{" "}
+                <code className="font-mono">RESEND_API_KEY</code> (and optionally{" "}
+                <code className="font-mono">RESEND_FROM_EMAIL</code>, default{" "}
+                <code className="font-mono">{data?.emailFrom || "Fey <hello@fey.lokinlabs.com.ng>"}</code>) in
+                Vercel Environment Variables and redeploy to send emails.
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: Form */}
           <div className="lg:col-span-2 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-mono uppercase mb-1.5" style={{ color: "var(--text-mute)" }}>
-                  Audience
-                </label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAudience("registered")}
-                    className="flex-1 py-2 px-3 rounded-xl border text-xs font-mono font-semibold transition-colors cursor-pointer"
-                    style={{
-                      borderColor: audience === "registered" ? "var(--olive)" : "var(--border-dim)",
-                      background: audience === "registered" ? "rgba(68, 78, 44, 0.12)" : "var(--bg-input)",
-                      color: audience === "registered" ? "var(--olive)" : "var(--text-dim)",
-                    }}
-                  >
-                    Registered Members
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAudience("all")}
-                    className="flex-1 py-2 px-3 rounded-xl border text-xs font-mono font-semibold transition-colors cursor-pointer"
-                    style={{
-                      borderColor: audience === "all" ? "var(--olive)" : "var(--border-dim)",
-                      background: audience === "all" ? "rgba(68, 78, 44, 0.12)" : "var(--bg-input)",
-                      color: audience === "all" ? "var(--olive)" : "var(--text-dim)",
-                    }}
-                  >
-                    All Subscribers
-                  </button>
+              {usesPush ? (
+                <div>
+                  <label className="block text-[11px] font-mono uppercase mb-1.5" style={{ color: "var(--text-mute)" }}>
+                    Push Audience
+                  </label>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAudience("registered")}
+                      className="flex-1 py-2 px-3 rounded-xl border text-xs font-mono font-semibold transition-colors cursor-pointer"
+                      style={{
+                        borderColor: audience === "registered" ? "var(--olive)" : "var(--border-dim)",
+                        background: audience === "registered" ? "rgba(68, 78, 44, 0.12)" : "var(--bg-input)",
+                        color: audience === "registered" ? "var(--olive)" : "var(--text-dim)",
+                      }}
+                    >
+                      Registered
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAudience("all")}
+                      className="flex-1 py-2 px-3 rounded-xl border text-xs font-mono font-semibold transition-colors cursor-pointer"
+                      style={{
+                        borderColor: audience === "all" ? "var(--olive)" : "var(--border-dim)",
+                        background: audience === "all" ? "rgba(68, 78, 44, 0.12)" : "var(--bg-input)",
+                        color: audience === "all" ? "var(--olive)" : "var(--text-dim)",
+                      }}
+                    >
+                      All + Guests
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div>
+                  <label className="block text-[11px] font-mono uppercase mb-1.5" style={{ color: "var(--text-mute)" }}>
+                    Email Audience
+                  </label>
+                  <div
+                    className="py-2 px-3 rounded-xl border text-xs font-mono"
+                    style={{ borderColor: "var(--border-dim)", background: "var(--bg-input)", color: "var(--text-dim)" }}
+                  >
+                    All active registered accounts ({fleet?.registeredMembersTotal ?? 0})
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label htmlFor="broadcast-url" className="block text-[11px] font-mono uppercase mb-1.5" style={{ color: "var(--text-mute)" }}>
@@ -668,7 +857,7 @@ export default function AdminNotificationsTab() {
             <div>
               <div className="flex items-center justify-between mb-1.5 gap-2">
                 <label htmlFor="broadcast-title" className="text-[11px] font-mono uppercase" style={{ color: "var(--text-mute)" }}>
-                  Notification Title
+                  {channel === "email" ? "Email Subject & Heading" : "Title / Email Subject"}
                 </label>
                 <div className="flex items-center gap-2">
                   <button
@@ -836,38 +1025,66 @@ export default function AdminNotificationsTab() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-5 text-xs">
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includePaused}
-                  onChange={(e) => setIncludePaused(e.target.checked)}
-                  className="accent-[var(--olive)]"
-                />
-                <span style={{ color: "var(--text-dim)" }}>Include auto-paused devices (re-engagement)</span>
-              </label>
+            {usesPush && (
+              <div className="flex flex-wrap items-center gap-5 text-xs">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includePaused}
+                    onChange={(e) => setIncludePaused(e.target.checked)}
+                    className="accent-[var(--olive)]"
+                  />
+                  <span style={{ color: "var(--text-dim)" }}>Include auto-paused push devices</span>
+                </label>
 
-              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={respectQuietHours}
+                    onChange={(e) => setRespectQuietHours(e.target.checked)}
+                    className="accent-[var(--olive)]"
+                  />
+                  <span style={{ color: "var(--text-dim)" }}>Respect push quiet hours (22:00–08:00)</span>
+                </label>
+              </div>
+            )}
+
+            {/* Quick Test Email Row when Email channel is active */}
+            {usesEmail && (
+              <div className="flex flex-wrap items-center gap-2">
                 <input
-                  type="checkbox"
-                  checked={respectQuietHours}
-                  onChange={(e) => setRespectQuietHours(e.target.checked)}
-                  className="accent-[var(--olive)]"
+                  type="email"
+                  value={testEmail}
+                  onChange={(e) => setTestEmail(e.target.value)}
+                  placeholder="your-email@example.com (for test email)"
+                  className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none focus:border-[var(--olive)]"
+                  style={{ borderColor: "var(--border-dim)", background: "var(--bg-input)", color: "var(--text)" }}
                 />
-                <span style={{ color: "var(--text-dim)" }}>Respect quiet hours (22:00–08:00)</span>
-              </label>
-            </div>
+                <button
+                  type="button"
+                  onClick={handleTestEmail}
+                  disabled={broadcastBusy !== null}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-mono font-semibold hover:bg-[var(--bg-input)] transition-colors cursor-pointer disabled:opacity-50"
+                  style={{ borderColor: "var(--border-dim)", color: "var(--text)" }}
+                >
+                  <Mail size={12} />
+                  <span>{broadcastBusy === "test_email" ? "Sending..." : "Send Test Email"}</span>
+                </button>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={handleTestToSelf}
-                disabled={broadcastBusy !== null}
-                className="px-3.5 py-2.5 rounded-xl border text-xs font-mono font-semibold hover:bg-[var(--bg-input)] transition-colors cursor-pointer disabled:opacity-50"
-                style={{ borderColor: "var(--border-dim)", color: "var(--text)" }}
-              >
-                {broadcastBusy === "test" ? "Sending test..." : "Send Test to My Device"}
-              </button>
+              {usesPush && (
+                <button
+                  type="button"
+                  onClick={handleTestToSelf}
+                  disabled={broadcastBusy !== null}
+                  className="px-3.5 py-2.5 rounded-xl border text-xs font-mono font-semibold hover:bg-[var(--bg-input)] transition-colors cursor-pointer disabled:opacity-50"
+                  style={{ borderColor: "var(--border-dim)", color: "var(--text)" }}
+                >
+                  {broadcastBusy === "test" ? "Sending test..." : "Send Test Push"}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -928,65 +1145,225 @@ export default function AdminNotificationsTab() {
             )}
           </div>
 
-          {/* Right: Live Push Preview (Dual preview when @username is active) */}
+          {/* Right: Live Preview */}
           <div className="space-y-3">
-            <div className="text-[11px] font-mono uppercase" style={{ color: "var(--text-mute)" }}>
-              {usesUsernameToken ? "Live Personalized Preview" : "Notification Preview"}
-            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] font-mono uppercase" style={{ color: "var(--text-mute)" }}>
+                {activePreviewSurface === "email" ? "Live Email Preview" : "Live Push Preview"}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {channel === "both" && (
+                  <div
+                    className="inline-flex rounded-lg border p-0.5"
+                    style={{ borderColor: "var(--border-dim)", background: "var(--bg-input)" }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPreviewSurface("email")}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer"
+                      style={{
+                        background: activePreviewSurface === "email" ? "var(--olive)" : "transparent",
+                        color: activePreviewSurface === "email" ? "#FFFFFF" : "var(--text-dim)",
+                      }}
+                    >
+                      Email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewSurface("push")}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer"
+                      style={{
+                        background: activePreviewSurface === "push" ? "var(--olive)" : "transparent",
+                        color: activePreviewSurface === "push" ? "#FFFFFF" : "var(--text-dim)",
+                      }}
+                    >
+                      Push
+                    </button>
+                  </div>
+                )}
 
-            <div
-              className="rounded-2xl border p-4 space-y-1.5 shadow-sm"
-              style={{ borderColor: "var(--border-dim)", background: "var(--bg-input)" }}
-            >
-              <div className="flex items-center justify-between text-[11px] font-mono" style={{ color: "var(--text-mute)" }}>
-                <span className="font-semibold" style={{ color: "var(--olive)" }}>
-                  Fey {usesUsernameToken ? "· @Chidi" : ""}
-                </span>
-                <span>{deliveryMode === "schedule" ? formatTime(scheduledForLocal) : "now"}</span>
-              </div>
-              <div className="text-sm font-semibold leading-snug" style={{ color: "var(--text)" }}>
-                {personalizeBroadcastText(title.trim() || "Notification title", "Chidi", previewFallback)}
-              </div>
-              <div className="text-xs leading-relaxed" style={{ color: "var(--text-dim)" }}>
-                {personalizeBroadcastText(
-                  body.trim() || "Notification message body will appear here.",
-                  "Chidi",
-                  previewFallback
+                {usesUsernameToken && activePreviewSurface === "email" && (
+                  <div
+                    className="inline-flex rounded-lg border p-0.5"
+                    style={{ borderColor: "var(--border-dim)", background: "var(--bg-input)" }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPersona("named")}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer"
+                      style={{
+                        background: previewPersona === "named" ? "var(--olive)" : "transparent",
+                        color: previewPersona === "named" ? "#FFFFFF" : "var(--text-dim)",
+                      }}
+                    >
+                      @Chidi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPersona("fallback")}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer"
+                      style={{
+                        background: previewPersona === "fallback" ? "var(--olive)" : "transparent",
+                        color: previewPersona === "fallback" ? "#FFFFFF" : "var(--text-dim)",
+                      }}
+                    >
+                      Fallback
+                    </button>
+                  </div>
                 )}
               </div>
-              <div className="text-[10px] font-mono pt-1" style={{ color: "var(--text-mute)" }}>
-                Opens: {url.trim().startsWith("/") ? url.trim() : "/"}
-              </div>
             </div>
 
-            {usesUsernameToken && (
+            {activePreviewSurface === "email" ? (
               <div
-                className="rounded-2xl border p-4 space-y-1.5"
-                style={{ borderColor: "var(--border-dim)", background: "var(--bg-base)" }}
+                className="rounded-2xl border overflow-hidden shadow-sm"
+                style={{ borderColor: "var(--border-dim)", background: "#F7F5F0" }}
               >
-                <div className="flex items-center justify-between text-[11px] font-mono" style={{ color: "var(--text-mute)" }}>
-                  <span className="font-semibold" style={{ color: "var(--text-dim)" }}>
-                    Fallback (no username)
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-input)] text-[10px]">
-                    {previewFallback}
-                  </span>
+                {/* Inbox Header Strip */}
+                <div
+                  className="px-3.5 py-2.5 border-b space-y-1 text-[11px]"
+                  style={{ borderColor: "#E5DFD3", background: "#FFFFFF", color: "#525746" }}
+                >
+                  <div className="flex items-baseline gap-1.5 min-w-0">
+                    <span className="font-mono text-[10px] uppercase shrink-0" style={{ color: "#8B8F7E" }}>
+                      From
+                    </span>
+                    <span className="font-medium truncate" style={{ color: "#16190D" }}>
+                      {previewFromAddress}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5 min-w-0">
+                    <span className="font-mono text-[10px] uppercase shrink-0" style={{ color: "#8B8F7E" }}>
+                      Subj
+                    </span>
+                    <span className="font-semibold truncate" style={{ color: "#16190D" }}>
+                      {previewTitle}
+                    </span>
+                  </div>
                 </div>
-                <div className="text-sm font-semibold leading-snug" style={{ color: "var(--text)" }}>
-                  {personalizeBroadcastText(title.trim() || "Notification title", null, previewFallback)}
-                </div>
-                <div className="text-xs leading-relaxed" style={{ color: "var(--text-dim)" }}>
-                  {personalizeBroadcastText(
-                    body.trim() || "Notification message body will appear here.",
-                    null,
-                    previewFallback
-                  )}
+
+                {/* Rendered Editorial Email Card (mirrors lib/email-sender.ts) */}
+                <div className="p-3.5">
+                  <div
+                    className="rounded-xl overflow-hidden"
+                    style={{
+                      background: "#FFFFFF",
+                      border: "1px solid #DCD5C9",
+                      borderTop: "4px solid #7A1C2E",
+                    }}
+                  >
+                    <div className="px-5 pt-5 pb-3">
+                      <div
+                        className="text-[9px] font-bold uppercase tracking-[0.14em] mb-2"
+                        style={{ color: "#444E2C" }}
+                      >
+                        FEY · THINK DEEPER
+                      </div>
+                      <h4
+                        className="text-[17px] leading-snug font-bold mb-3"
+                        style={{
+                          fontFamily: "Georgia, 'Times New Roman', serif",
+                          color: "#16190D",
+                        }}
+                      >
+                        {previewTitle}
+                      </h4>
+                      <div className="space-y-2.5">
+                        {previewParagraphs.map((para, idx) => (
+                          <p
+                            key={idx}
+                            className="text-[12.5px] leading-[1.6]"
+                            style={{ color: "#2C3022" }}
+                          >
+                            {para}
+                          </p>
+                        ))}
+                      </div>
+                      <div className="pt-3.5 pb-1.5">
+                        <span
+                          className="inline-block text-[12px] font-bold text-white px-4 py-2 rounded-lg"
+                          style={{ background: "#7A1C2E" }}
+                        >
+                          Open Fey
+                        </span>
+                        <div className="mt-1.5 text-[10px] font-mono truncate" style={{ color: "#6E735F" }}>
+                          fey.lokinlabs.com.ng{previewPath}
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      className="px-5 py-3 text-[10.5px] leading-snug"
+                      style={{ borderTop: "1px solid #EFECE5", color: "#6E735F" }}
+                    >
+                      Sent by <strong style={{ color: "#444E2C" }}>Fey</strong> (Lokin Labs) ·{" "}
+                      <span className="underline" style={{ color: "#444E2C" }}>
+                        fey.lokinlabs.com.ng
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
+            ) : (
+              <>
+                <div
+                  className="rounded-2xl border p-4 space-y-1.5 shadow-sm"
+                  style={{ borderColor: "var(--border-dim)", background: "var(--bg-input)" }}
+                >
+                  <div className="flex items-center justify-between text-[11px] font-mono" style={{ color: "var(--text-mute)" }}>
+                    <span className="font-semibold" style={{ color: "var(--olive)" }}>
+                      Fey {usesUsernameToken ? "· @Chidi" : ""}
+                    </span>
+                    <span>{deliveryMode === "schedule" ? formatTime(scheduledForLocal) : "now"}</span>
+                  </div>
+                  <div className="text-sm font-semibold leading-snug" style={{ color: "var(--text)" }}>
+                    {personalizeBroadcastText(title.trim() || "Notification title", "Chidi", previewFallback)}
+                  </div>
+                  <div className="text-xs leading-relaxed" style={{ color: "var(--text-dim)" }}>
+                    {personalizeBroadcastText(
+                      body.trim() || "Notification message body will appear here.",
+                      "Chidi",
+                      previewFallback
+                    )}
+                  </div>
+                  <div className="text-[10px] font-mono pt-1" style={{ color: "var(--text-mute)" }}>
+                    Opens: {previewPath}
+                  </div>
+                </div>
+
+                {usesUsernameToken && (
+                  <div
+                    className="rounded-2xl border p-4 space-y-1.5"
+                    style={{ borderColor: "var(--border-dim)", background: "var(--bg-base)" }}
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-mono" style={{ color: "var(--text-mute)" }}>
+                      <span className="font-semibold" style={{ color: "var(--text-dim)" }}>
+                        Fallback (no username)
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--bg-input)] text-[10px]">
+                        {previewFallback}
+                      </span>
+                    </div>
+                    <div className="text-sm font-semibold leading-snug" style={{ color: "var(--text)" }}>
+                      {personalizeBroadcastText(title.trim() || "Notification title", null, previewFallback)}
+                    </div>
+                    <div className="text-xs leading-relaxed" style={{ color: "var(--text-dim)" }}>
+                      {personalizeBroadcastText(
+                        body.trim() || "Notification message body will appear here.",
+                        null,
+                        previewFallback
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             <p className="text-[11px] leading-relaxed" style={{ color: "var(--text-mute)" }}>
-              Web Push delivers to devices with notifications enabled. Guests or default &ldquo;Scholar&rdquo; profiles automatically receive your neutral fallback.
+              {channel === "both"
+                ? "Push + Email Fallback sends a push to opted-in devices and an editorial email to every other registered account — so nobody gets pinged twice."
+                : channel === "email"
+                ? "Sends a Fey-branded editorial email via Resend to every active registered scholar."
+                : "Web Push delivers only to devices where notifications are enabled."}
             </p>
           </div>
         </div>
@@ -1033,8 +1410,8 @@ export default function AdminNotificationsTab() {
                     >
                       {formatTime(item.scheduledFor)}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-[var(--bg-input)] text-[var(--text-dim)] capitalize">
-                      {item.audience === "registered" ? "Registered" : "All Subscribers"}
+                    <span className="px-2 py-0.5 rounded-md bg-[var(--bg-input)] text-[var(--text)] font-semibold">
+                      {CHANNEL_LABEL[item.channel] || "Push"}
                     </span>
                     {(hasUsernameToken(item.title) || hasUsernameToken(item.body)) && (
                       <span
@@ -1112,13 +1489,16 @@ export default function AdminNotificationsTab() {
                     >
                       {item.status}
                     </span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-card)] text-[var(--text-dim)] shrink-0">
+                      {CHANNEL_LABEL[item.channel] || "Push"}
+                    </span>
                     <span className="font-medium truncate" style={{ color: "var(--text)" }}>
                       {item.title}
                     </span>
                   </div>
                   <div className="text-[11px] font-mono tabular-nums" style={{ color: "var(--text-mute)" }}>
                     {item.status === "sent" && item.resultSummary
-                      ? `${item.resultSummary.sent} sent · ${formatTime(item.sentAt)}`
+                      ? `${item.resultSummary.sent} push · ${item.resultSummary.emailSent ?? 0} email · ${formatTime(item.sentAt)}`
                       : formatTime(item.scheduledFor)}
                   </div>
                 </div>

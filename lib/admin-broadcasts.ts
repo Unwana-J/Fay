@@ -11,7 +11,7 @@ import {
   type PushPayload,
   type PushTargetRow,
 } from "@/lib/push-sender";
-
+import { isEmailConfigured, sendBroadcastEmail } from "@/lib/email-sender";
 import {
   DEFAULT_FALLBACK_NAME,
   FALLBACK_NAME_SUGGESTIONS,
@@ -20,6 +20,7 @@ import {
   resolveRecipientDisplayName,
   sanitizeFallbackName,
   type BroadcastAudience,
+  type BroadcastChannel,
   type BroadcastDeliverySummary,
   type BroadcastInput,
   type ScheduledBroadcastItem,
@@ -34,6 +35,7 @@ export {
   resolveRecipientDisplayName,
   sanitizeFallbackName,
   type BroadcastAudience,
+  type BroadcastChannel,
   type BroadcastDeliverySummary,
   type BroadcastInput,
   type ScheduledBroadcastItem,
@@ -44,6 +46,13 @@ const SUB_TABLE = "push_subscriptions";
 const SCHEDULE_TABLE = "scheduled_push_broadcasts";
 const PAGE_SIZE = 1000;
 const SEND_CONCURRENCY = 25;
+const EMAIL_CONCURRENCY = 5;
+
+export interface RegisteredUserContact {
+  id: string;
+  email: string;
+  username: string | null;
+}
 
 type RawSubRow = PushSubscriptionRow & {
   enabled?: boolean | null;
@@ -56,6 +65,7 @@ type DbScheduledRow = {
   body: string;
   url: string;
   audience: string;
+  channel?: string | null;
   include_paused: boolean;
   respect_quiet_hours: boolean;
   fallback_name: string;
@@ -70,6 +80,11 @@ type DbScheduledRow = {
 // Local in-memory fallback when Supabase is not configured (e.g. local dev without keys)
 const memoryScheduledBroadcasts: ScheduledBroadcastItem[] = [];
 
+function normalizeChannel(raw?: string | null): BroadcastChannel {
+  if (raw === "email" || raw === "both") return raw;
+  return "push";
+}
+
 function mapDbRow(row: DbScheduledRow): ScheduledBroadcastItem {
   return {
     id: row.id,
@@ -77,6 +92,7 @@ function mapDbRow(row: DbScheduledRow): ScheduledBroadcastItem {
     body: row.body,
     url: row.url || "/",
     audience: row.audience === "all" ? "all" : "registered",
+    channel: normalizeChannel(row.channel),
     includePaused: Boolean(row.include_paused),
     respectQuietHours: row.respect_quiet_hours !== false,
     fallbackName: sanitizeFallbackName(row.fallback_name),
@@ -95,6 +111,11 @@ function isMissingTableError(message?: string): boolean {
     message.includes(SCHEDULE_TABLE) &&
     (message.includes("does not exist") || message.includes("schema cache"))
   );
+}
+
+function isMissingChannelColumnError(message?: string): boolean {
+  if (!message) return false;
+  return message.includes("channel") && (message.includes("does not exist") || message.includes("schema cache"));
 }
 
 export async function fetchAllSubscriptions(): Promise<RawSubRow[]> {
@@ -116,10 +137,13 @@ export async function fetchAllSubscriptions(): Promise<RawSubRow[]> {
 export async function fetchRegisteredAndUsernames(): Promise<{
   registeredIds: Set<string>;
   usernamesById: Map<string, string>;
+  registeredContacts: RegisteredUserContact[];
 }> {
   const registeredIds = new Set<string>();
   const usernamesById = new Map<string, string>();
-  if (!supabase) return { registeredIds, usernamesById };
+  const registeredContacts: RegisteredUserContact[] = [];
+  const seenEmails = new Set<string>();
+  if (!supabase) return { registeredIds, usernamesById, registeredContacts };
 
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabase
@@ -137,17 +161,24 @@ export async function fetchRegisteredAndUsernames(): Promise<{
     }>) {
       const id = (row.id ?? "").trim();
       if (!id) continue;
-      if (row.username && row.username.trim()) {
-        usernamesById.set(id, row.username.trim());
+      const username = row.username && row.username.trim() ? row.username.trim() : null;
+      if (username) {
+        usernamesById.set(id, username);
       }
-      if (row.email && row.email.trim().length > 0 && !row.is_banned && !row.is_deactivated) {
+      const email = (row.email ?? "").trim();
+      if (email.length > 0 && !row.is_banned && !row.is_deactivated) {
         registeredIds.add(id);
+        const lowerEmail = email.toLowerCase();
+        if (!seenEmails.has(lowerEmail)) {
+          seenEmails.add(lowerEmail);
+          registeredContacts.push({ id, email, username });
+        }
       }
     }
     if (data.length < PAGE_SIZE) break;
   }
 
-  return { registeredIds, usernamesById };
+  return { registeredIds, usernamesById, registeredContacts };
 }
 
 export async function lookupUsernameByUserId(userId: string | null | undefined): Promise<string | null> {
@@ -166,89 +197,159 @@ export async function executeBroadcast(
   options: { dryRun: boolean; now?: Date; tagSuffix?: string }
 ): Promise<BroadcastDeliverySummary> {
   const now = options.now ?? new Date();
+  const channel: BroadcastChannel = normalizeChannel(input.channel);
   const fallbackName = sanitizeFallbackName(input.fallbackName);
   const needsPersonalization = hasUsernameToken(input.title) || hasUsernameToken(input.body);
+  const safeUrl = input.url.startsWith("/") ? input.url : "/";
 
-  const [subs, { registeredIds, usernamesById }] = await Promise.all([
-    fetchAllSubscriptions(),
+  const [subs, { registeredIds, usernamesById, registeredContacts }] = await Promise.all([
+    channel === "email" ? Promise.resolve([] as RawSubRow[]) : fetchAllSubscriptions(),
     fetchRegisteredAndUsernames(),
   ]);
 
-  const audienceMatched = subs.filter((row) => {
-    if (row.enabled === false) return false;
-    if (!input.includePaused && row.paused_at) return false;
-    if (input.audience === "registered") {
-      const uid = (row.user_id || "").trim();
-      return Boolean(uid && registeredIds.has(uid));
-    }
-    return true;
-  });
+  // 1. Compute Push targets (when channel is "push" or "both")
+  const audienceMatchedPush =
+    channel === "email"
+      ? []
+      : subs.filter((row) => {
+          if (row.enabled === false) return false;
+          if (!input.includePaused && row.paused_at) return false;
+          if (input.audience === "registered") {
+            const uid = (row.user_id || "").trim();
+            return Boolean(uid && registeredIds.has(uid));
+          }
+          return true;
+        });
 
-  const eligible = audienceMatched.filter((row) => {
+  const eligiblePush = audienceMatchedPush.filter((row) => {
     if (!input.respectQuietHours) return true;
     const local = localParts(now, row.timezone || "Africa/Lagos");
     return local.minutes >= QUIET_END_MIN && local.minutes < QUIET_START_MIN;
   });
 
-  const quietSkipped = audienceMatched.length - eligible.length;
-  const uniqueUsers = new Set(eligible.map((r) => (r.user_id || "").trim() || r.id)).size;
+  const quietSkipped = audienceMatchedPush.length - eligiblePush.length;
+  const pushUserIds = new Set(
+    eligiblePush.map((r) => (r.user_id || "").trim()).filter(Boolean)
+  );
+  const uniquePushUsers = new Set(
+    eligiblePush.map((r) => (r.user_id || "").trim() || r.id)
+  ).size;
+
+  // 2. Compute Email targets
+  //    - "email": all registered accounts with an email
+  //    - "both": registered accounts NOT already covered by an eligible push device (smart fallback)
+  const eligibleEmailContacts: RegisteredUserContact[] =
+    channel === "email"
+      ? registeredContacts
+      : channel === "both"
+      ? registeredContacts.filter((c) => !pushUserIds.has(c.id))
+      : [];
+
+  const totalUniqueUsers =
+    channel === "email"
+      ? eligibleEmailContacts.length
+      : channel === "both"
+      ? uniquePushUsers + eligibleEmailContacts.length
+      : uniquePushUsers;
 
   if (options.dryRun) {
     return {
       audience: input.audience,
-      targeted: eligible.length,
-      uniqueUsers,
+      channel,
+      targeted: eligiblePush.length,
+      uniqueUsers: totalUniqueUsers,
       quietSkipped,
       sent: 0,
       expired: 0,
       failed: 0,
+      emailTargeted: eligibleEmailContacts.length,
+      emailSent: 0,
+      emailFailed: 0,
     };
   }
 
-  if (!ensureWebPushConfigured()) {
-    throw new Error("VAPID keys are not configured.");
+  // Validate required providers before sending
+  if (channel !== "email" && eligiblePush.length > 0 && !ensureWebPushConfigured()) {
+    throw new Error("VAPID keys are not configured for Web Push.");
+  }
+  if (channel !== "push" && eligibleEmailContacts.length > 0 && !isEmailConfigured()) {
+    throw new Error("RESEND_API_KEY is not configured. Add it in your environment variables to send emails.");
   }
 
-  const todayKey = now.toISOString().slice(0, 10);
-  const tag = options.tagSuffix ? `fey-broadcast-${options.tagSuffix}` : `fey-broadcast-${todayKey}`;
+  // 3. Dispatch Web Push
+  const pushTally = { sent: 0, expired: 0, failed: 0 };
+  if (eligiblePush.length > 0) {
+    const todayKey = now.toISOString().slice(0, 10);
+    const tag = options.tagSuffix ? `fey-broadcast-${options.tagSuffix}` : `fey-broadcast-${todayKey}`;
 
-  const sharedPayload: PushPayload = {
-    title: input.title,
-    body: input.body,
-    url: input.url.startsWith("/") ? input.url : "/",
-    tag,
-    template: "admin_broadcast",
-    renotify: true,
-  };
+    const sharedPayload: PushPayload = {
+      title: input.title,
+      body: input.body,
+      url: safeUrl,
+      tag,
+      template: "admin_broadcast",
+      renotify: true,
+    };
 
-  const tally = { sent: 0, expired: 0, failed: 0 };
-  for (let i = 0; i < eligible.length; i += SEND_CONCURRENCY) {
-    const batch = eligible.slice(i, i + SEND_CONCURRENCY);
-    const results = await Promise.all(
-      batch.map((row) => {
-        const uid = (row.user_id || "").trim();
-        const payload: PushPayload = needsPersonalization
-          ? {
-              ...sharedPayload,
-              title: personalizeBroadcastText(input.title, usernamesById.get(uid), fallbackName),
-              body: personalizeBroadcastText(input.body, usernamesById.get(uid), fallbackName),
-            }
-          : sharedPayload;
-        return sendPushToRow(row as PushTargetRow, payload, {
-          ttlSeconds: 24 * 3600,
-          urgency: "normal",
-        });
-      })
-    );
-    for (const outcome of results) tally[outcome] += 1;
+    for (let i = 0; i < eligiblePush.length; i += SEND_CONCURRENCY) {
+      const batch = eligiblePush.slice(i, i + SEND_CONCURRENCY);
+      const results = await Promise.all(
+        batch.map((row) => {
+          const uid = (row.user_id || "").trim();
+          const payload: PushPayload = needsPersonalization
+            ? {
+                ...sharedPayload,
+                title: personalizeBroadcastText(input.title, usernamesById.get(uid), fallbackName),
+                body: personalizeBroadcastText(input.body, usernamesById.get(uid), fallbackName),
+              }
+            : sharedPayload;
+          return sendPushToRow(row as PushTargetRow, payload, {
+            ttlSeconds: 24 * 3600,
+            urgency: "normal",
+          });
+        })
+      );
+      for (const outcome of results) pushTally[outcome] += 1;
+    }
+  }
+
+  // 4. Dispatch Email via Resend
+  const emailTally = { emailSent: 0, emailFailed: 0 };
+  if (eligibleEmailContacts.length > 0) {
+    for (let i = 0; i < eligibleEmailContacts.length; i += EMAIL_CONCURRENCY) {
+      const batch = eligibleEmailContacts.slice(i, i + EMAIL_CONCURRENCY);
+      const results = await Promise.all(
+        batch.map((contact) => {
+          const subject = needsPersonalization
+            ? personalizeBroadcastText(input.title, contact.username, fallbackName)
+            : input.title;
+          const body = needsPersonalization
+            ? personalizeBroadcastText(input.body, contact.username, fallbackName)
+            : input.body;
+          return sendBroadcastEmail({
+            to: contact.email,
+            subject,
+            body,
+            path: safeUrl,
+          });
+        })
+      );
+      for (const r of results) {
+        if (r.ok) emailTally.emailSent += 1;
+        else emailTally.emailFailed += 1;
+      }
+    }
   }
 
   return {
     audience: input.audience,
-    targeted: eligible.length,
-    uniqueUsers,
+    channel,
+    targeted: eligiblePush.length,
+    uniqueUsers: totalUniqueUsers,
     quietSkipped,
-    ...tally,
+    ...pushTally,
+    emailTargeted: eligibleEmailContacts.length,
+    ...emailTally,
   };
 }
 
@@ -280,6 +381,7 @@ export async function createScheduledBroadcast(
 ): Promise<ScheduledBroadcastItem> {
   const fallbackName = sanitizeFallbackName(input.fallbackName);
   const url = input.url.startsWith("/") ? input.url : "/";
+  const channel = normalizeChannel(input.channel);
 
   if (!supabase) {
     const item: ScheduledBroadcastItem = {
@@ -288,6 +390,7 @@ export async function createScheduledBroadcast(
       body: input.body,
       url,
       audience: input.audience,
+      channel,
       includePaused: input.includePaused,
       respectQuietHours: input.respectQuietHours,
       fallbackName,
@@ -302,21 +405,37 @@ export async function createScheduledBroadcast(
     return item;
   }
 
-  const { data, error } = await supabase
+  const insertPayload: Record<string, unknown> = {
+    title: input.title,
+    body: input.body,
+    url,
+    audience: input.audience,
+    channel,
+    include_paused: input.includePaused,
+    respect_quiet_hours: input.respectQuietHours,
+    fallback_name: fallbackName,
+    scheduled_for: input.scheduledFor,
+    status: "scheduled",
+  };
+
+  let { data, error } = await supabase
     .from(SCHEDULE_TABLE)
-    .insert({
-      title: input.title,
-      body: input.body,
-      url,
-      audience: input.audience,
-      include_paused: input.includePaused,
-      respect_quiet_hours: input.respectQuietHours,
-      fallback_name: fallbackName,
-      scheduled_for: input.scheduledFor,
-      status: "scheduled",
-    })
+    .insert(insertPayload)
     .select("*")
     .single();
+
+  // Graceful fallback if the channel column migration hasn't been run yet and channel === "push"
+  if (error && isMissingChannelColumnError(error.message)) {
+    if (channel !== "push") {
+      throw new Error(
+        "Run migration 20261230_scheduled_broadcasts_channel.sql in Supabase before scheduling Email or Push+Email broadcasts."
+      );
+    }
+    delete insertPayload.channel;
+    const retry = await supabase.from(SCHEDULE_TABLE).insert(insertPayload).select("*").single();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     if (isMissingTableError(error.message)) {
@@ -351,7 +470,7 @@ export async function cancelScheduledBroadcast(id: string): Promise<boolean> {
 
 export async function sendScheduledBroadcastNow(id: string): Promise<BroadcastDeliverySummary> {
   if (!supabase) {
-    throw new Error("Supabase is not connected in this environment — live push delivery requires Supabase.");
+    throw new Error("Supabase is not connected in this environment — live delivery requires Supabase.");
   }
 
   // Atomically claim so cron cannot double-send
@@ -376,6 +495,7 @@ export async function sendScheduledBroadcastNow(id: string): Promise<BroadcastDe
         body: item.body,
         url: item.url,
         audience: item.audience,
+        channel: item.channel,
         includePaused: item.includePaused,
         respectQuietHours: item.respectQuietHours,
         fallbackName: item.fallbackName,
@@ -411,9 +531,15 @@ export async function sendScheduledBroadcastNow(id: string): Promise<BroadcastDe
 export async function dispatchScheduledBroadcasts(
   now: Date,
   dryRun: boolean
-): Promise<{ due: number; sentBroadcasts: number; deliveredDevices: number; failedBroadcasts: number }> {
+): Promise<{
+  due: number;
+  sentBroadcasts: number;
+  deliveredDevices: number;
+  deliveredEmails: number;
+  failedBroadcasts: number;
+}> {
   if (!supabase) {
-    return { due: 0, sentBroadcasts: 0, deliveredDevices: 0, failedBroadcasts: 0 };
+    return { due: 0, sentBroadcasts: 0, deliveredDevices: 0, deliveredEmails: 0, failedBroadcasts: 0 };
   }
 
   const { data, error } = await supabase
@@ -426,22 +552,28 @@ export async function dispatchScheduledBroadcasts(
 
   if (error) {
     if (isMissingTableError(error.message)) {
-      return { due: 0, sentBroadcasts: 0, deliveredDevices: 0, failedBroadcasts: 0 };
+      return { due: 0, sentBroadcasts: 0, deliveredDevices: 0, deliveredEmails: 0, failedBroadcasts: 0 };
     }
     throw new Error(error.message);
   }
 
   const dueRows = (data ?? []) as DbScheduledRow[];
   if (dryRun || dueRows.length === 0) {
-    return { due: dueRows.length, sentBroadcasts: 0, deliveredDevices: 0, failedBroadcasts: 0 };
+    return {
+      due: dueRows.length,
+      sentBroadcasts: 0,
+      deliveredDevices: 0,
+      deliveredEmails: 0,
+      failedBroadcasts: 0,
+    };
   }
 
   let sentBroadcasts = 0;
   let deliveredDevices = 0;
+  let deliveredEmails = 0;
   let failedBroadcasts = 0;
 
   for (const row of dueRows) {
-    // Atomically claim each due row
     const { data: claimed } = await supabase
       .from(SCHEDULE_TABLE)
       .update({ status: "sending", updated_at: now.toISOString() })
@@ -460,6 +592,7 @@ export async function dispatchScheduledBroadcasts(
           body: item.body,
           url: item.url,
           audience: item.audience,
+          channel: item.channel,
           includePaused: item.includePaused,
           respectQuietHours: item.respectQuietHours,
           fallbackName: item.fallbackName,
@@ -480,6 +613,7 @@ export async function dispatchScheduledBroadcasts(
 
       sentBroadcasts += 1;
       deliveredDevices += summary.sent;
+      deliveredEmails += summary.emailSent ?? 0;
     } catch (err) {
       failedBroadcasts += 1;
       await supabase
@@ -493,5 +627,5 @@ export async function dispatchScheduledBroadcasts(
     }
   }
 
-  return { due: dueRows.length, sentBroadcasts, deliveredDevices, failedBroadcasts };
+  return { due: dueRows.length, sentBroadcasts, deliveredDevices, deliveredEmails, failedBroadcasts };
 }

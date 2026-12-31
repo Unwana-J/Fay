@@ -1622,3 +1622,20 @@
   3. **Multi-Campaign Registry & Admin Portal (`lib/campaigns-registry.ts`, `app/api/admin/campaigns/route.ts`, `components/admin/AdminCampaignsTab.tsx`, `components/admin/AdminSidebar.tsx`, `app/admin/page.tsx`)**: Centralized campaign definitions in `CAMPAIGNS_REGISTRY` (with automatic discovery for any ad-hoc `campaign_slug` in `campaign_events`), returning both an all-campaigns portfolio rollup + selectable campaign switcher cards and a deep-dive view per campaign (KPI cards, 6-step conversion funnel, dynamic result breakdown with 1-click stats-post export, traffic sources, share channels, 14-day trend, and per-campaign feature-flag visibility toggle).
 - **"Building in Public" Content Takeaway**:
   > *"A viral side-game isn't a growth strategy until you can see the exact funnel from WhatsApp click → completion → share → signup inside your own admin dashboard—and turn live match-distribution stats into your second-wave social post with one click."*
+
+
+---
+
+## Resend Email Broadcasts, Smart Push+Email Fallback & Live Admin Email Preview
+
+- **Date / Phase**: 31 Dec 2026 — Phase 2, Retention & Subscriber Communications
+- **The Problem / Context**:
+  Fey's admin broadcast tool previously reached only opted-in Web Push devices, leaving registered scholars who hadn't enabled browser notifications (especially on iOS Safari/Chrome) unreachable. In addition, sending an email broadcast from `/admin` only showed a compact push-style text preview, making it hard to inspect the actual editorial email layout, sender header, or `@username` fallback before dispatching.
+- **User Insight & Guiding Philosophy**:
+  Use one unified composer for Web Push and Resend email broadcasts with a **Push + Email Fallback** default so opted-in devices get a push and everyone else receives an editorial email without double-pinging anyone—and render a **live visual HTML Email Preview** right inside `/admin` matching the exact card subscribers receive in their inbox.
+- **Architectural & Product Landing**:
+  1. **Resend Editorial Email Sender (`lib/email-sender.ts`)**: Added `sendBroadcastEmail` and `buildBroadcastEmailHtml` targeting Resend's REST API from `RESEND_FROM_EMAIL` (default `Fey <hello@fey.lokinlabs.com.ng>`), rendering a warm-paper (`#F7F5F0`) card with a wine-red (`#7A1C2E`) top rule, `FEY · THINK DEEPER` eyebrow, Georgia serif heading, multi-paragraph body, CTA button, and plain-text fallback.
+  2. **Multi-Channel Broadcast Engine & Schema (`lib/admin-broadcasts.ts`, `lib/admin-broadcasts-shared.ts`, `app/api/admin/push/route.ts`, `supabase/migrations/20261230_scheduled_broadcasts_channel.sql`)**: Added `channel` (`'push' | 'email' | 'both'`) across immediate, scheduled, and cron-dispatched broadcasts, deduplicating `both` mode so registered accounts with an eligible push device are excluded from the email fallback list, plus a single-recipient `testEmail` endpoint.
+  3. **Live Visual Email Preview in `/admin` (`components/admin/AdminNotificationsTab.tsx`)**: Added an inbox-style live preview card mirroring `buildBroadcastEmailHtml` (including `From` / `Subj` header strip, full rendered editorial card, CTA destination path, an `Email | Push` toggle in `Push + Email` mode, and an `@Chidi | Fallback` persona toggle when `@username` is used).
+- **"Building in Public" Content Takeaway**:
+  > *"Don't spam users on both push and email—use Push + Email Fallback to reach every registered member once on the best channel they have, and put a live visual inbox preview right next to the composer so you never send a blind broadcast."*
