@@ -254,14 +254,14 @@ export default function PoliticianQuizClient() {
     return false;
   }, [challenge, challengeCode, ownSavedCode, savedRecord]);
 
-  // Restore saved result seamlessly after mobile tab reloads (only if already unlocked or signed in)
+  // Restore saved result seamlessly (including when opening a friend's challenge link
+  // after you've already played, so you see your Coalition Comparison immediately)
   const effectivePhase: Phase =
     phase === "intro" &&
     !hasRetaken &&
     !wantsRetake &&
     savedRecord &&
-    (isAlreadySignedIn || isResultUnlocked) &&
-    (!challenge || isSelfChallenge)
+    (isAlreadySignedIn || isResultUnlocked)
       ? "result"
       : phase;
   const activeResult = result ?? (effectivePhase === "result" ? savedRecord?.result ?? null : null);
@@ -1402,6 +1402,82 @@ export default function PoliticianQuizClient() {
               </div>
             )}
 
+            {/* 2-Player Coalition Compatibility (placed first when opening a friend's challenge link) */}
+            {challenge && !isSelfChallenge && coalition && (
+              <div
+                className="rounded-3xl p-5 sm:p-6 border space-y-4 shadow-xs"
+                style={{
+                  backgroundColor: "rgba(122, 28, 46, 0.06)",
+                  borderColor: "rgba(122, 28, 46, 0.3)",
+                }}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Users
+                      className="w-4 h-4"
+                      style={{ color: "var(--terra)" }}
+                    />
+                    <span
+                      className="text-xs font-semibold uppercase tracking-wider"
+                      style={{ color: "var(--terra)" }}
+                    >
+                      Coalition Check · {challenge.n} × {playerName || "You"}
+                    </span>
+                  </div>
+                  <span
+                    className="px-2.5 py-0.5 rounded-full text-sm font-bold tabular-nums"
+                    style={{
+                      backgroundColor: "var(--terra)",
+                      color: "#FAF8F2",
+                    }}
+                  >
+                    {coalition.score}%
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center -space-x-2 shrink-0">
+                    <div
+                      className="w-11 h-11 rounded-full flex items-center justify-center font-serif font-bold text-sm border-2"
+                      style={{
+                        backgroundColor: POLITICIAN_MAP[challenge.p].accentColor,
+                        borderColor: "#FAF8F2",
+                        color: "#FAF8F2",
+                      }}
+                    >
+                      {POLITICIAN_MAP[challenge.p].initials}
+                    </div>
+                    <div
+                      className="w-11 h-11 rounded-full flex items-center justify-center font-serif font-bold text-sm border-2"
+                      style={{
+                        backgroundColor: activeResult.primary.accentColor,
+                        borderColor: "#FAF8F2",
+                        color: "#FAF8F2",
+                      }}
+                    >
+                      {activeResult.primary.initials}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <p
+                      className="font-serif text-lg sm:text-xl leading-snug"
+                      style={{ color: "var(--text)" }}
+                    >
+                      {POLITICIAN_MAP[challenge.p].shortName} +{" "}
+                      {activeResult.primary.shortName}: {coalition.ticketTitle}
+                    </p>
+                    <p className="text-xs" style={{ color: "var(--text-dim)" }}>
+                      {challenge.n} got {challenge.m}% {POLITICIAN_MAP[challenge.p].name} · You got {activeResult.matchPct}% {activeResult.primary.name}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-sm leading-relaxed" style={{ color: "var(--text)" }}>
+                  {coalition.verdict}
+                </p>
+              </div>
+            )}
+
             {/* Official Electoral Match Card */}
             <div
               className="rounded-3xl p-6 sm:p-8 surface border shadow-sm space-y-6 relative overflow-hidden"
@@ -1580,48 +1656,6 @@ export default function PoliticianQuizClient() {
                 </div>
               </div>
             </div>
-
-            {/* 2-Player Coalition Compatibility (if opened via friend's challenge link) */}
-            {challenge && !isSelfChallenge && coalition && (
-              <div
-                className="rounded-3xl p-5 sm:p-6 border space-y-3"
-                style={{
-                  backgroundColor: "rgba(122, 28, 46, 0.06)",
-                  borderColor: "rgba(122, 28, 46, 0.28)",
-                }}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Users
-                      className="w-4 h-4"
-                      style={{ color: "var(--terra)" }}
-                    />
-                    <span
-                      className="text-xs font-semibold uppercase tracking-wider"
-                      style={{ color: "var(--terra)" }}
-                    >
-                      Coalition Check with {challenge.n}
-                    </span>
-                  </div>
-                  <span
-                    className="text-lg font-bold tabular-nums"
-                    style={{ color: "var(--terra)" }}
-                  >
-                    {coalition.score}%
-                  </span>
-                </div>
-                <p
-                  className="font-serif text-xl"
-                  style={{ color: "var(--text)" }}
-                >
-                  {POLITICIAN_MAP[challenge.p].shortName} +{" "}
-                  {activeResult.primary.shortName}: {coalition.ticketTitle}
-                </p>
-                <p className="text-sm" style={{ color: "var(--text-dim)" }}>
-                  {coalition.verdict}
-                </p>
-              </div>
-            )}
 
             {/* Share & Download Toolbar */}
             <div

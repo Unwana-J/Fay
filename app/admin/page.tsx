@@ -609,18 +609,18 @@ export default function AdminPage() {
               <AdminCampaignsTab
                 range={range}
                 onRangeChange={setRange}
-                isBannerLive={features?.enablePoliticianQuiz ?? true}
-                isTogglingBanner={featureUpdatingKey === "enablePoliticianQuiz"}
-                onToggleBanner={async (nextEnabled) => {
-                  setFeatureUpdatingKey("enablePoliticianQuiz");
-                  const ok = await setFeature("enablePoliticianQuiz", nextEnabled);
+                features={features}
+                updatingFeatureKey={featureUpdatingKey}
+                onToggleFeature={async (key, nextEnabled, campaignName) => {
+                  setFeatureUpdatingKey(key);
+                  const ok = await setFeature(key, nextEnabled);
                   setFeatureUpdatingKey(null);
                   setFeatureToast({
                     message: ok
                       ? nextEnabled
-                        ? "Politician campaign banner is now live in The Parlor."
-                        : "Politician campaign banner hidden from The Parlor."
-                      : "Could not update campaign banner flag.",
+                        ? `${campaignName} is now live in The Parlor.`
+                        : `${campaignName} hidden from The Parlor.`
+                      : "Could not update campaign visibility.",
                     type: ok ? "success" : "info",
                   });
                 }}

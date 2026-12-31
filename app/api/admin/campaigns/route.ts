@@ -5,16 +5,46 @@ import {
   getInMemoryCampaignEvents,
   type StoredCampaignEvent,
 } from "@/app/api/campaigns/track/route";
-import { POLITICIANS } from "@/lib/politician-quiz";
+import {
+  CAMPAIGNS_REGISTRY,
+  getCampaignDefinition,
+  type CampaignStatus,
+} from "@/lib/campaigns-registry";
+import type { FeatureFlags } from "@/lib/feature-flags";
 import type { AdminRange } from "@/lib/admin-engagement";
 
 export const dynamic = "force-dynamic";
 
-export interface CampaignAnalyticsPayload {
+export interface CampaignSummaryItem {
+  slug: string;
+  name: string;
+  subtitle: string;
+  route: string;
+  status: CampaignStatus;
+  windowLabel: string;
+  featureFlagKey?: keyof FeatureFlags;
+  shareUrl: string;
+  views: number;
+  starts: number;
+  completions: number;
+  signups: number;
+  shares: number;
+  cardExports: number;
+  challengeVisits: number;
+  completionRate: number;
+  signupRate: number;
+}
+
+export interface CampaignDetailPayload {
   campaignSlug: string;
+  name: string;
+  subtitle: string;
+  route: string;
+  status: CampaignStatus;
+  windowLabel: string;
+  featureFlagKey?: keyof FeatureFlags;
+  shareUrl: string;
   range: AdminRange;
-  storageMode: "supabase" | "memory_fallback";
-  tableMissing: boolean;
   totals: {
     views: number;
     uniqueVisitors: number;
@@ -38,7 +68,7 @@ export interface CampaignAnalyticsPayload {
   sources: Array<{ source: string; count: number }>;
   shareChannels: Array<{ channel: string; count: number }>;
   cardFormats: Array<{ format: string; count: number }>;
-  politicianBreakdown: Array<{
+  resultBreakdown: Array<{
     id: string;
     name: string;
     shortName: string;
@@ -56,6 +86,22 @@ export interface CampaignAnalyticsPayload {
   }>;
 }
 
+export interface MultiCampaignAnalyticsResponse {
+  range: AdminRange;
+  storageMode: "supabase" | "memory_fallback";
+  tableMissing: boolean;
+  rollup: {
+    totalCampaigns: number;
+    views: number;
+    completions: number;
+    signups: number;
+    shares: number;
+    challengeVisits: number;
+  };
+  campaigns: CampaignSummaryItem[];
+  selected: CampaignDetailPayload;
+}
+
 function getRangeCutoff(range: AdminRange): Date | null {
   if (range === "all") return null;
   const now = new Date();
@@ -69,59 +115,25 @@ function pct(num: number, den: number): number {
   return Math.round((num / den) * 100);
 }
 
-export async function GET(req: NextRequest) {
-  if (!isAdminAuthorized(req)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+function formatFallbackSlugName(slug: string): string {
+  return slug
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
 
-  const campaignSlug =
-    req.nextUrl.searchParams.get("campaign")?.trim() || "politician_2027";
-  const rangeParam = req.nextUrl.searchParams.get("range");
-  const range: AdminRange =
-    rangeParam === "7d" || rangeParam === "30d" ? rangeParam : "all";
-  const cutoff = getRangeCutoff(range);
+function buildDetailForSlug(
+  slug: string,
+  slugEvents: StoredCampaignEvent[],
+  range: AdminRange
+): CampaignDetailPayload {
+  const def = getCampaignDefinition(slug);
+  const name = def?.name ?? formatFallbackSlugName(slug);
+  const subtitle = def?.subtitle ?? "Custom tracked campaign";
+  const route = def?.route ?? "/games";
+  const status: CampaignStatus = def?.status ?? "active";
+  const windowLabel = def?.windowLabel ?? "Campaign";
+  const shareUrl = def?.shareUrl ?? "https://fey.lokinlabs.com.ng/games";
 
-  let events: StoredCampaignEvent[] = [];
-  let storageMode: "supabase" | "memory_fallback" = "memory_fallback";
-  let tableMissing = false;
-
-  if (isSupabaseConfigured && supabase) {
-    let query = supabase
-      .from("campaign_events")
-      .select(
-        "campaign_slug, event_type, session_id, matched_result, channel, source, metadata, created_at"
-      )
-      .eq("campaign_slug", campaignSlug)
-      .order("created_at", { ascending: false })
-      .limit(10000);
-
-    if (cutoff) {
-      query = query.gte("created_at", cutoff.toISOString());
-    }
-
-    const { data, error } = await query;
-    if (!error && Array.isArray(data)) {
-      events = data as StoredCampaignEvent[];
-      storageMode = "supabase";
-    } else {
-      tableMissing = Boolean(
-        error && /relation .* does not exist|42P01|schema cache/i.test(error.message)
-      );
-      events = getInMemoryCampaignEvents().filter((e) => {
-        if (e.campaign_slug !== campaignSlug) return false;
-        if (cutoff && new Date(e.created_at) < cutoff) return false;
-        return true;
-      });
-    }
-  } else {
-    events = getInMemoryCampaignEvents().filter((e) => {
-      if (e.campaign_slug !== campaignSlug) return false;
-      if (cutoff && new Date(e.created_at) < cutoff) return false;
-      return true;
-    });
-  }
-
-  // Aggregate metrics
   let views = 0;
   let starts = 0;
   let completions = 0;
@@ -136,13 +148,12 @@ export async function GET(req: NextRequest) {
   const sourceCounts = new Map<string, number>();
   const shareChannelCounts = new Map<string, number>();
   const cardFormatCounts = new Map<string, number>();
-  const polCounts = new Map<string, number>();
+  const resultCounts = new Map<string, number>();
   const dailyMap = new Map<
     string,
     { views: number; completions: number; shares: number; signups: number }
   >();
 
-  // Pre-seed last 14 days so the trend chart is always smooth
   for (let i = 13; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
@@ -150,13 +161,11 @@ export async function GET(req: NextRequest) {
     dailyMap.set(key, { views: 0, completions: 0, shares: 0, signups: 0 });
   }
 
-  for (const ev of events) {
+  for (const ev of slugEvents) {
     const dayKey = (ev.created_at || "").slice(0, 10);
     const dayBucket = dailyMap.get(dayKey);
 
-    if (ev.session_id) {
-      uniqueVisitorSet.add(ev.session_id);
-    }
+    if (ev.session_id) uniqueVisitorSet.add(ev.session_id);
 
     switch (ev.event_type) {
       case "view": {
@@ -174,9 +183,9 @@ export async function GET(req: NextRequest) {
         completions++;
         if (dayBucket) dayBucket.completions++;
         if (ev.matched_result) {
-          polCounts.set(
+          resultCounts.set(
             ev.matched_result,
-            (polCounts.get(ev.matched_result) || 0) + 1
+            (resultCounts.get(ev.matched_result) || 0) + 1
           );
         }
         break;
@@ -207,24 +216,49 @@ export async function GET(req: NextRequest) {
   }
 
   const effectiveViews = Math.max(views, starts);
-  const politicianBreakdown = POLITICIANS.map((p) => {
-    const count = polCounts.get(p.id) || 0;
-    return {
-      id: p.id,
-      name: p.name,
-      shortName: p.shortName,
-      initials: p.initials,
-      accentColor: p.accentColor,
+
+  // Merge registered result options with any dynamically discovered result IDs
+  const seenResultIds = new Set<string>();
+  const resultBreakdown: CampaignDetailPayload["resultBreakdown"] = [];
+
+  if (def?.resultOptions) {
+    for (const opt of def.resultOptions) {
+      seenResultIds.add(opt.id);
+      const count = resultCounts.get(opt.id) || 0;
+      resultBreakdown.push({
+        ...opt,
+        count,
+        pct: pct(count, completions),
+      });
+    }
+  }
+
+  for (const [resId, count] of resultCounts.entries()) {
+    if (seenResultIds.has(resId)) continue;
+    const pretty = formatFallbackSlugName(resId);
+    resultBreakdown.push({
+      id: resId,
+      name: pretty,
+      shortName: pretty,
+      initials: pretty.slice(0, 2).toUpperCase(),
+      accentColor: "#444E2C",
       count,
       pct: pct(count, completions),
-    };
-  }).sort((a, b) => b.count - a.count);
+    });
+  }
 
-  const payload: CampaignAnalyticsPayload = {
-    campaignSlug,
+  resultBreakdown.sort((a, b) => b.count - a.count);
+
+  return {
+    campaignSlug: slug,
+    name,
+    subtitle,
+    route,
+    status,
+    windowLabel,
+    featureFlagKey: def?.featureFlagKey,
+    shareUrl,
     range,
-    storageMode,
-    tableMissing,
     totals: {
       views: effectiveViews,
       uniqueVisitors: uniqueVisitorSet.size,
@@ -255,12 +289,141 @@ export async function GET(req: NextRequest) {
     cardFormats: Array.from(cardFormatCounts.entries())
       .map(([format, count]) => ({ format, count }))
       .sort((a, b) => b.count - a.count),
-    politicianBreakdown,
+    resultBreakdown,
     dailyTrend: Array.from(dailyMap.entries()).map(([date, vals]) => ({
       date,
       ...vals,
     })),
   };
+}
 
-  return NextResponse.json({ success: true, campaign: payload });
+export async function GET(req: NextRequest) {
+  if (!isAdminAuthorized(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const requestedSlug = req.nextUrl.searchParams.get("campaign")?.trim() || "";
+  const rangeParam = req.nextUrl.searchParams.get("range");
+  const range: AdminRange =
+    rangeParam === "7d" || rangeParam === "30d" ? rangeParam : "all";
+  const cutoff = getRangeCutoff(range);
+
+  let allEvents: StoredCampaignEvent[] = [];
+  let storageMode: "supabase" | "memory_fallback" = "memory_fallback";
+  let tableMissing = false;
+
+  if (isSupabaseConfigured && supabase) {
+    let query = supabase
+      .from("campaign_events")
+      .select(
+        "campaign_slug, event_type, session_id, matched_result, channel, source, metadata, created_at"
+      )
+      .order("created_at", { ascending: false })
+      .limit(20000);
+
+    if (cutoff) {
+      query = query.gte("created_at", cutoff.toISOString());
+    }
+
+    const { data, error } = await query;
+    if (!error && Array.isArray(data)) {
+      allEvents = data as StoredCampaignEvent[];
+      storageMode = "supabase";
+    } else {
+      tableMissing = Boolean(
+        error && /relation .* does not exist|42P01|schema cache/i.test(error.message)
+      );
+      allEvents = getInMemoryCampaignEvents().filter((e) => {
+        if (cutoff && new Date(e.created_at) < cutoff) return false;
+        return true;
+      });
+    }
+  } else {
+    allEvents = getInMemoryCampaignEvents().filter((e) => {
+      if (cutoff && new Date(e.created_at) < cutoff) return false;
+      return true;
+    });
+  }
+
+  // Group events by campaign_slug
+  const eventsBySlug = new Map<string, StoredCampaignEvent[]>();
+  for (const reg of CAMPAIGNS_REGISTRY) {
+    eventsBySlug.set(reg.slug, []);
+  }
+  for (const ev of allEvents) {
+    const list = eventsBySlug.get(ev.campaign_slug) ?? [];
+    list.push(ev);
+    eventsBySlug.set(ev.campaign_slug, list);
+  }
+
+  const allSlugs = Array.from(eventsBySlug.keys());
+  const detailsBySlug = new Map<string, CampaignDetailPayload>();
+  for (const slug of allSlugs) {
+    detailsBySlug.set(
+      slug,
+      buildDetailForSlug(slug, eventsBySlug.get(slug) ?? [], range)
+    );
+  }
+
+  const selectedSlug =
+    requestedSlug && detailsBySlug.has(requestedSlug)
+      ? requestedSlug
+      : CAMPAIGNS_REGISTRY[0]?.slug || allSlugs[0] || "politician_2027";
+
+  const selected =
+    detailsBySlug.get(selectedSlug) ??
+    buildDetailForSlug(selectedSlug, [], range);
+
+  const campaigns: CampaignSummaryItem[] = allSlugs.map((slug) => {
+    const d = detailsBySlug.get(slug)!;
+    return {
+      slug: d.campaignSlug,
+      name: d.name,
+      subtitle: d.subtitle,
+      route: d.route,
+      status: d.status,
+      windowLabel: d.windowLabel,
+      featureFlagKey: d.featureFlagKey,
+      shareUrl: d.shareUrl,
+      views: d.totals.views,
+      starts: d.totals.starts,
+      completions: d.totals.completions,
+      signups: d.totals.signups,
+      shares: d.totals.shares,
+      cardExports: d.totals.cardExports,
+      challengeVisits: d.totals.challengeVisits,
+      completionRate: d.rates.completionRate,
+      signupRate: d.rates.signupRate,
+    };
+  });
+
+  const rollup = campaigns.reduce(
+    (acc, c) => {
+      acc.views += c.views;
+      acc.completions += c.completions;
+      acc.signups += c.signups;
+      acc.shares += c.shares;
+      acc.challengeVisits += c.challengeVisits;
+      return acc;
+    },
+    {
+      totalCampaigns: campaigns.length,
+      views: 0,
+      completions: 0,
+      signups: 0,
+      shares: 0,
+      challengeVisits: 0,
+    }
+  );
+
+  const payload: MultiCampaignAnalyticsResponse = {
+    range,
+    storageMode,
+    tableMissing,
+    rollup,
+    campaigns,
+    selected,
+  };
+
+  return NextResponse.json({ success: true, data: payload });
 }

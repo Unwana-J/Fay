@@ -2,53 +2,21 @@
 
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { ChevronRight, Landmark, Sparkles, Target, CheckCircle2 } from "lucide-react";
+import { useEffect } from "react";
+import { ChevronRight, Sparkles, Target, CheckCircle2 } from "lucide-react";
 import { useFeatureStore } from "@/store/useFeatureStore";
 import { useAppStore } from "@/store/useAppStore";
 import { shortCategoryName } from "@/lib/quant-plan";
 import { todayStr } from "@/lib/utils";
 import ActiveArenasShowcase from "@/components/games/ActiveArenasShowcase";
+import CampaignBannersCarousel from "@/components/games/CampaignBannersCarousel";
 import GameSeoGuide from "@/components/seo/GameSeoGuide";
 import JsonLd, { breadcrumbJsonLd, faqJsonLd, gamesJsonLd } from "@/components/seo/JsonLd";
 import { GAME_SEO_CONTENT } from "@/lib/seo";
-import {
-  POLITICIAN_LAST_RESULT_KEY,
-  POLITICIAN_STORAGE_EVENT,
-  parseSavedPoliticianRecord,
-} from "@/lib/politician-quiz";
-
-function subscribePoliticianResult(callback: () => void) {
-  if (typeof window === "undefined") return () => {};
-  window.addEventListener("storage", callback);
-  window.addEventListener(POLITICIAN_STORAGE_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(POLITICIAN_STORAGE_EVENT, callback);
-  };
-}
-
-function getPoliticianResultRaw(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(POLITICIAN_LAST_RESULT_KEY);
-  } catch {
-    return null;
-  }
-}
 
 export default function GamesHub() {
   const { features, fetchFeatures } = useFeatureStore();
   const quantPlan = useAppStore((s) => s.quantPlan);
-  const savedPoliticianRaw = useSyncExternalStore(
-    subscribePoliticianResult,
-    getPoliticianResultRaw,
-    () => null
-  );
-  const savedPolitician = useMemo(
-    () => parseSavedPoliticianRecord(savedPoliticianRaw),
-    [savedPoliticianRaw]
-  );
   useEffect(() => {
     fetchFeatures();
   }, [fetchFeatures]);
@@ -159,105 +127,8 @@ export default function GamesHub() {
         <p style={{ color: "var(--text-dim)" }}>Take a break, challenge friends, or compete in daily tournament drops.</p>
       </div>
 
-      {/* ── Limited-Time Viral Acquisition Special ── */}
-      {(features?.enablePoliticianQuiz ?? true) && (
-        <div
-          className="mb-8 rounded-3xl p-5 sm:p-6 surface border shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
-          style={{
-            borderColor: "rgba(122, 28, 46, 0.28)",
-            backgroundColor: "rgba(122, 28, 46, 0.04)",
-          }}
-        >
-          {savedPolitician ? (
-            <>
-              <div className="min-w-0 flex-1 flex items-center gap-3.5 sm:gap-4">
-                <div
-                  className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center font-serif font-bold text-base border-2"
-                  style={{
-                    backgroundColor: savedPolitician.result.primary.accentColor,
-                    borderColor: "rgba(250, 248, 242, 0.7)",
-                    color: "#FAF8F2",
-                  }}
-                >
-                  {savedPolitician.result.primary.initials}
-                </div>
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <Landmark className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--terra)" }} />
-                    <span
-                      className="text-[11px] font-semibold uppercase tracking-wider"
-                      style={{ color: "var(--terra)" }}
-                    >
-                      Your Last Match · {savedPolitician.result.matchPct}%
-                    </span>
-                  </div>
-                  <h2 className="font-serif text-lg sm:text-xl font-normal leading-snug" style={{ color: "var(--text)" }}>
-                    {savedPolitician.result.primary.name}
-                  </h2>
-                  <p className="text-xs leading-relaxed" style={{ color: "var(--text-dim)" }}>
-                    {savedPolitician.result.primary.archetype} · Running Mate: {savedPolitician.result.runningMate.shortName}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
-                <Link
-                  href="/games/politician?retake=1"
-                  className="px-3.5 py-2.5 rounded-xl text-xs font-semibold border text-center transition-opacity hover:opacity-85"
-                  style={{
-                    borderColor: "var(--border-dim)",
-                    color: "var(--text)",
-                    backgroundColor: "var(--bg)",
-                  }}
-                >
-                  Retake
-                </Link>
-                <Link
-                  href="/games/politician"
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-center transition-opacity hover:opacity-90"
-                  style={{
-                    backgroundColor: "var(--terra)",
-                    color: "#ffffff",
-                  }}
-                >
-                  View Details
-                </Link>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Landmark className="w-4 h-4 shrink-0" style={{ color: "var(--terra)" }} />
-                  <span
-                    className="text-[11px] font-semibold uppercase tracking-wider"
-                    style={{ color: "var(--terra)" }}
-                  >
-                    Limited-Time Special · 12 Scenarios · 90s
-                  </span>
-                </div>
-                <h2 className="font-serif text-lg sm:text-xl font-normal" style={{ color: "var(--text)" }}>
-                  Which Nigerian Politician Are You?
-                </h2>
-                <p className="text-xs sm:text-sm" style={{ color: "var(--text-dim)" }}>
-                  From ₦18,500 Bolt surges to VI group dinner bills — discover your Electoral Match, Running Mate, and Coalition score with friends.
-                </p>
-              </div>
-
-              <Link
-                href="/games/politician"
-                className="w-full sm:w-auto text-center px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 transition-opacity hover:opacity-90"
-                style={{
-                  backgroundColor: "var(--terra)",
-                  color: "#ffffff",
-                }}
-              >
-                Take the Test
-              </Link>
-            </>
-          )}
-        </div>
-      )}
+      {/* ── Limited-Time Viral Acquisition Campaigns Carousel ── */}
+      <CampaignBannersCarousel features={features} />
 
       {/* ── Active Live Games (hidden when empty so the 4 game cards sit cleanly above the fold) ── */}
       <ActiveArenasShowcase showParlorLinks={false} hideWhenEmpty={true} className="mb-8" />
