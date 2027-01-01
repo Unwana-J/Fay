@@ -1705,3 +1705,20 @@
   3. **Short Share Links (`/p/[id]`), Referral Chaining & Canopy Page (`app/p/[id]/page.tsx`, `app/api/og/politician/route.tsx`, `app/games/politician/PoliticianQuizClient.tsx`, `app/games/politician/tree/page.tsx`, `app/games/politician/tree/PoliticianTreeClient.tsx`, `components/admin/AdminCampaignsTab.tsx`)**: Replaced scary 115-character `?c=...` base64 share URLs with clean 38-character `/p/<nodeId>` links that resolve directly from `campaign_tree_nodes` on the server (preserving full dynamic OG previews, instant Coalition Checks, and automatic tree chaining while keeping older `?c=...` links 100% backward-compatible).
 - **"Building in Public" Content Takeaway**:
   > *"Don't show users a boring '3 friends invited' counter. Turn their share chain into a living botanical tree where every friend blooms as a leaf colored by their quiz result—suddenly people check back to watch their branch grow and screenshot their group's canopy."*
+
+
+---
+
+## Unified Trivia "Questions Explored" Counter Across Solo & History (Store v13)
+
+- **Date / Phase**: 1 Jan 2027 — Phase 2, Trivia Stats Integrity
+- **The Problem / Context**:
+  Users saw conflicting "Questions Explored" counts between Naija Trivia's **History** tab and **Solo** setup tab. Three bugs caused the drift: (1) `saveTriviaRound` in `store/useAppStore.ts` never merged `round.questionIds` into `seenTriviaQuestionIds`, so League Drops and 1v1 Challenges incremented History without updating Solo's explored bank counter; (2) Solo marked questions seen on round start rather than completion, allowing abandoned runs to inflate Solo ahead of History; and (3) History summed raw `h.total` across all rounds (double-counting replayed decks) while Solo counted unique curated bank IDs in `seenTriviaQuestionIds`.
+- **User Insight & Guiding Philosophy**:
+  If two screens show the same metric ("Questions Explored"), they must read from the same single source of truth and tally cleanly—including questions answered in Leagues and 1v1 Challenges.
+- **Architectural & Product Landing**:
+  1. **Single-Write Seen Tracking & v13 Backfill (`store/useAppStore.ts`)**: Merged `round.questionIds` into `seenTriviaQuestionIds` inside `saveTriviaRound` (mirroring Mathletics) and added a one-time `v12 → v13` store migration to backfill `seenTriviaQuestionIds` from existing `triviaHistory` entries without overriding future manual resets.
+  2. **Completion-Only Marking (`app/games/trivia/TriviaGameClient.tsx`, `app/games/trivia/league/[code]/LeagueArenaClient.tsx`)**: Removed premature start-of-round `markTriviaQuestionsSeen` calls in Solo so abandoned runs don't burn fresh questions, and added `markTriviaQuestionsSeen` to the league background-expiry recovery path.
+  3. **Aligned History Stat (`components/games/TriviaHistoryView.tsx`)**: Computed `Questions Explored` from unique curated `TRIVIA_QUESTIONS` present in `seenTriviaQuestionIds` (matching Solo's counter), with a subtle `{totalAnswered} total answered` subtext whenever replayed/custom questions make total attempts exceed unique bank questions.
+- **"Building in Public" Content Takeaway**:
+  > *"Users notice immediately when two tabs disagree on the same number. Never compute 'Questions Explored' by summing round totals on one screen and deduplicating a separate seen-IDs array on another—derive both from one store-level write path and backfill legacy users in a one-time migration."*

@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAppStore, type TriviaHistoryItem } from "@/store/useAppStore";
+import { TRIVIA_QUESTIONS } from "@/lib/trivia-questions";
 import ShareTriviaModal from "@/components/games/ShareTriviaModal";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,7 @@ interface TriviaHistoryViewProps {
 }
 
 export default function TriviaHistoryView({ onPlayDeck, onNewGame }: TriviaHistoryViewProps) {
-  const { triviaHistory = [], clearTriviaHistory } = useAppStore();
+  const { triviaHistory = [], seenTriviaQuestionIds = [], clearTriviaHistory } = useAppStore();
   const [selectedForShare, setSelectedForShare] = useState<TriviaHistoryItem | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -33,7 +34,9 @@ export default function TriviaHistoryView({ onPlayDeck, onNewGame }: TriviaHisto
   const totalGames = triviaHistory.length;
   const bestPct = totalGames > 0 ? Math.max(...triviaHistory.map((h) => h.pct)) : 0;
   const totalXP = triviaHistory.reduce((acc, h) => acc + (h.xpEarned || 0), 0);
-  const totalQuestions = triviaHistory.reduce((acc, h) => acc + (h.total || 0), 0);
+  const totalAnswered = triviaHistory.reduce((acc, h) => acc + (h.total || 0), 0);
+  const seenSet = new Set(seenTriviaQuestionIds);
+  const questionsExplored = TRIVIA_QUESTIONS.filter((q) => seenSet.has(q.id)).length;
 
   function formatDate(timestamp: number) {
     try {
@@ -75,8 +78,13 @@ export default function TriviaHistoryView({ onPlayDeck, onNewGame }: TriviaHisto
             Questions Explored
           </span>
           <div className="font-space font-extrabold tabular-nums text-2xl" style={{ color: "var(--olive)" }}>
-            {totalQuestions}
+            {questionsExplored}
           </div>
+          {totalAnswered > questionsExplored && (
+            <span className="text-[11px] font-medium text-[var(--text-mute)] block mt-0.5 tabular-nums">
+              {totalAnswered} total answered
+            </span>
+          )}
         </div>
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-mute)] block mb-1">

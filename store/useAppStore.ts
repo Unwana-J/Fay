@@ -1520,9 +1520,13 @@ export const useAppStore = create<AppState>()(
           date: today,
         };
         const existing = Array.isArray(state.triviaHistory) ? state.triviaHistory : [];
+        const seenMerged = Array.from(
+          new Set([...(state.seenTriviaQuestionIds || []), ...(round.questionIds || [])])
+        );
         const updatedStreak = advanceStreakState(state.streak, today);
         set({
           triviaHistory: [item, ...existing].slice(0, 100),
+          seenTriviaQuestionIds: seenMerged,
           streak: updatedStreak,
         });
         if (state.authUserId) {
@@ -2201,7 +2205,7 @@ export const useAppStore = create<AppState>()(
 
     {
       name: "fey-app-store",
-      version: 12,
+      version: 13,
       storage: createJSONStorage(() => safeLocalStorage),
       partialize: (state) => {
         const rest = { ...state };
@@ -2362,6 +2366,22 @@ export const useAppStore = create<AppState>()(
             ...INITIAL_QUANT_PLAN_STATE,
             ...(state?.quantPlan ?? {}),
           };
+        }
+
+        // v12 → v13: Backfill seenTriviaQuestionIds from triviaHistory (including league drops & challenges)
+        if (fromVersion === undefined || fromVersion < 13) {
+          const existingSeen: string[] = Array.isArray(state?.seenTriviaQuestionIds)
+            ? state.seenTriviaQuestionIds
+            : [];
+          const historyIds: string[] = [];
+          if (Array.isArray(state?.triviaHistory)) {
+            for (const item of state.triviaHistory) {
+              if (Array.isArray(item?.questionIds)) {
+                historyIds.push(...item.questionIds);
+              }
+            }
+          }
+          state.seenTriviaQuestionIds = Array.from(new Set([...existingSeen, ...historyIds]));
         }
 
         state.hasSeenArticulateGuide = typeof state?.hasSeenArticulateGuide === "boolean" ? state.hasSeenArticulateGuide : false;

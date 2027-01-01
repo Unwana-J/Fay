@@ -87,7 +87,7 @@ export default function LeagueArenaClient({
   initialLeaderboard,
 }: LeagueArenaClientProps) {
   const router = useRouter();
-  const { profile, streak, settings, addXP, saveTriviaRound, reconcileTriviaHistoryWithOverrides, openClaimAccountPrompt } = useAppStore();
+  const { profile, streak, settings, addXP, saveTriviaRound, markTriviaQuestionsSeen, reconcileTriviaHistoryWithOverrides, openClaimAccountPrompt } = useAppStore();
 
   const [league, setLeague] = useState<FriendshipLeague>(initialLeague);
   const [scores, setScores] = useState<LeagueDailyScore[]>(initialScores);
@@ -311,6 +311,7 @@ export default function LeagueArenaClient({
                     finalizedScore,
                   ];
                   localStorage.setItem(`fey_league_scores_${leagueCode}`, JSON.stringify(localScores));
+                  markTriviaQuestionsSeen(mergedResults.map((q) => q.questionId));
 
                   fetch("/api/trivia/league/score", {
                     method: "POST",

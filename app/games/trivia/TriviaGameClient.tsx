@@ -1838,7 +1838,6 @@ export default function TriviaGameClient({
     profile,
     addXP,
     seenTriviaQuestionIds = [],
-    markTriviaQuestionsSeen,
     resetSeenTriviaQuestions,
     triviaHistory = [],
     saveTriviaRound,
@@ -2032,8 +2031,6 @@ export default function TriviaGameClient({
       selectedQuestions = freshQuestions;
     }
 
-    markTriviaQuestionsSeen(selectedQuestions.map((q) => q.id));
-
     setLastSoloMinutes(minutes);
     setCurrentDifficulty(difficulty);
     setQuestions(selectedQuestions);
@@ -2061,7 +2058,6 @@ export default function TriviaGameClient({
     if (wasReset) {
       resetSeenTriviaQuestions();
     }
-    markTriviaQuestionsSeen(freshQuestions.map((q) => q.id));
     setQuestions(freshQuestions);
     setTotalSeconds(lastSoloMinutes * 60);
     setLastChallengeResult(null);
