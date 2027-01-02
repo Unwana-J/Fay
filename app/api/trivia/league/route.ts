@@ -388,6 +388,7 @@ export async function GET(req: NextRequest) {
 
       // Hydrate all discovered leagues with any sync metadata rows from league_scores
       const allLeagueCodes = Array.from(leaguesMap.keys());
+      const scoresByCode: Record<string, LeagueDailyScore[]> = {};
       if (allLeagueCodes.length > 0) {
         const { data: allLeagueScoreRows } = await supabase
           .from("league_scores")
@@ -405,6 +406,7 @@ export async function GET(req: NextRequest) {
           for (const [c, baseL] of leaguesMap.entries()) {
             const hydrated = hydrateLeagueFromScoreRows(baseL, rowsByCode.get(c) || []);
             leaguesMap.set(c, hydrated.league);
+            scoresByCode[c.toUpperCase()] = hydrated.scores;
           }
         }
       }
@@ -413,6 +415,7 @@ export async function GET(req: NextRequest) {
         success: true,
         leagues: Array.from(leaguesMap.values()),
         userScores,
+        scoresByCode,
       });
     }
 

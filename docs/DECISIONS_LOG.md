@@ -1722,3 +1722,20 @@
   3. **Aligned History Stat (`components/games/TriviaHistoryView.tsx`)**: Computed `Questions Explored` from unique curated `TRIVIA_QUESTIONS` present in `seenTriviaQuestionIds` (matching Solo's counter), with a subtle `{totalAnswered} total answered` subtext whenever replayed/custom questions make total attempts exceed unique bank questions.
 - **"Building in Public" Content Takeaway**:
   > *"Users notice immediately when two tabs disagree on the same number. Never compute 'Questions Explored' by summing round totals on one screen and deduplicating a separate seen-IDs array on another—derive both from one store-level write path and backfill legacy users in a one-time migration."*
+
+
+---
+
+## Completed Multi-Day Drop History, Final Standings & Post-Completion Extensions
+
+- **Date / Phase**: 2 Jan 2027 — Phase 2, Multi-Day Trivia Leagues & History Retention
+- **The Problem / Context**:
+  When a player completed the final drop of a multi-day league (such as a 14-day drop) after its scheduled calendar window had elapsed, `computeUserLeagueSummary` flipped `isOngoing` to `false` and `isCompleted` to `true`, causing the league to vanish immediately from Active Arenas and the Active Leagues tab. Worse, the Trivia **History** tab (`TriviaHistoryView`) only displayed solo rounds and ignored completed leagues completely—leaving no game summary, no final standings, and no obvious path to extend a concluded tournament. In addition, extending a concluded `host_controlled` league incremented `durationDays` without unlocking the first newly added drop, leaving it stuck in the concluded state.
+- **User Insight & Guiding Philosophy**:
+  Finishing a 14-day drop should feel like an earned milestone, not a disappearing act. Players should immediately find their completed multi-day games in **History** (and the **Concluded** lounge tab) with a clear game summary, full final standings, and one-click host extensions to keep the momentum going.
+- **Architectural & Product Landing**:
+  1. **Full Standings Hydration (`app/api/trivia/league/route.ts`, `lib/trivia-league.ts`)**: Extended `GET /api/trivia/league?userId=...&username=...` to include `scoresByCode` (already hydrated via `hydrateLeagueFromScoreRows` for every league), and added `saveLocalLeagueScores`, `isLeagueHost`, and `buildExtendedLeagueState` helpers in `lib/trivia-league.ts`. Extending a concluded or closed league now deterministically generates missing day seeds, recalculates `endDate`, reopens closed leagues, and unlocks the first newly added drop (`prevDuration + 1`) so it immediately returns to Active play.
+  2. **Reusable Concluded League Card (`components/trivia/ConcludedLeagueCard.tsx`)**: Built a shared summary card displaying status, date span, 4-stat summary strip (Winner, Your Finish, Your Accuracy, Drops Completed), expandable Final Standings (top 3 with inline toggle for all players), and inline Host Extension controls (`+1 Drop`, `+3 Drops`, `+7 Drops`, or `+ Add Custom Drop` via `?addDrop=1`).
+  3. **History, Lounge & Arena Integration (`components/games/TriviaHistoryView.tsx`, `components/trivia/TriviaLeagueLounge.tsx`, `app/games/trivia/TriviaGameClient.tsx`, `app/games/trivia/league/[code]/LeagueArenaClient.tsx`)**: Surfaced completed multi-day drops in the Trivia **History** tab with section filters (`All`, `Completed Drops`, `Solo Rounds`), updated the History tab badge count to include concluded leagues, upgraded the Lounge's **Concluded** tab to use `ConcludedLeagueCard`, and unified Arena extension logic around `buildExtendedLeagueState`.
+- **"Building in Public" Content Takeaway**:
+  > *"Never let a 14-day tournament vanish the second a player submits Drop 14. Archive it directly into History with final standings and one-click extensions—and make sure extending a concluded host-paced game also unlocks the first new drop so it actually comes back to life."*

@@ -74,6 +74,7 @@ import {
   type RecordScoreResult,
 } from "@/lib/trivia-challenge";
 import { getTriviaPerformanceRemark, type TriviaRemark } from "@/lib/trivia-remarks";
+import { computeUserLeagueSummary, getAllLocalLeagues } from "@/lib/trivia-league";
 
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -2369,12 +2370,25 @@ export default function TriviaGameClient({
     );
   }
 
+  const concludedLeaguesCount = useMemo(() => {
+    if (!storeHydrated) return 0;
+    try {
+      const local = getAllLocalLeagues();
+      return local.filter((league) => {
+        const s = computeUserLeagueSummary(league, profile.id, profile.username || "Scholar");
+        return s.status.isCompleted;
+      }).length;
+    } catch {
+      return 0;
+    }
+  }, [storeHydrated, profile.id, profile.username, setupTab]);
+
   return (
     <>
       <SetupScreen
         activeTab={setupTab}
         onTabChange={setSetupTab}
-        historyCount={triviaHistory.length}
+        historyCount={triviaHistory.length + concludedLeaguesCount}
         onStartSolo={handleStartSolo}
         onPlayDeck={handlePlayDeck}
         seenQuestionIds={seenTriviaQuestionIds}

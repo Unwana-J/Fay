@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import CreateLeagueModal from "@/components/trivia/CreateLeagueModal";
+import ConcludedLeagueCard from "@/components/trivia/ConcludedLeagueCard";
 import { useAppStore } from "@/store/useAppStore";
 import { useFeatureStore } from "@/store/useFeatureStore";
 import {
@@ -36,10 +37,12 @@ import {
   computeUserLeagueSummary,
   removeLocalLeague,
   saveLocalLeague,
+  saveLocalLeagueScores,
   getDeletedLocalLeagues,
   unmarkLocalLeagueDeleted,
   getLeagueShareUrl,
   type FriendshipLeague,
+  type LeagueDailyScore,
 } from "@/lib/trivia-league";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
@@ -53,6 +56,7 @@ export default function TriviaLeagueLounge() {
   const [inputCode, setInputCode] = useState("");
   const [joinError, setJoinError] = useState("");
   const [leagues, setLeagues] = useState<FriendshipLeague[]>([]);
+  const [scoresByCode, setScoresByCode] = useState<Record<string, LeagueDailyScore[]>>({});
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [filterTab, setFilterTab] = useState<"active" | "concluded">("active");
 
@@ -73,6 +77,13 @@ export default function TriviaLeagueLounge() {
       fetch(`/api/trivia/league?${q.toString()}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
+          if (data?.scoresByCode && typeof data.scoresByCode === "object") {
+            const incoming = data.scoresByCode as Record<string, LeagueDailyScore[]>;
+            Object.entries(incoming).forEach(([code, rows]) => {
+              saveLocalLeagueScores(code, rows);
+            });
+            setScoresByCode(incoming);
+          }
           if (data?.leagues && Array.isArray(data.leagues)) {
             const deletedList = getDeletedLocalLeagues();
             data.leagues.forEach((l: FriendshipLeague) => {
@@ -92,11 +103,12 @@ export default function TriviaLeagueLounge() {
       const summary = computeUserLeagueSummary(
         league,
         profile.id,
-        profile.username || "Scholar"
+        profile.username || "Scholar",
+        scoresByCode[league.code.toUpperCase()]
       );
       return { league, summary };
     });
-  }, [leagues, profile.id, profile.username]);
+  }, [leagues, scoresByCode, profile.id, profile.username]);
 
   const activeLeagues = useMemo(() => {
     return leagueSummaries.filter(
@@ -620,78 +632,24 @@ export default function TriviaLeagueLounge() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3.5">
-                {concludedLeagues.map(({ league, summary }) => {
-                  const isHost =
-                    (league.creatorId && profile.id && league.creatorId === profile.id) ||
-                    (league.creatorName &&
-                      (league.creatorName || "").trim().toLowerCase() ===
-                        (profile.username || "").trim().toLowerCase());
-
-                  return (
-                  <div
+                {concludedLeagues.map(({ league, summary }) => (
+                  <ConcludedLeagueCard
                     key={league.code}
-                    onClick={() => router.push(`/games/trivia/league/${league.code}`)}
-                    className="p-4 sm:p-5 rounded-2xl border surface transition-all hover:shadow-sm cursor-pointer group"
-                    style={{ borderColor: "var(--border-dim)" }}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[var(--bg-input)] text-[var(--text-dim)] border border-[var(--border-dim)]">
-                            {summary.isClosed ? "Closed by Host" : "Concluded Tournament"}
-                          </span>
-                          <span className="text-[10px] font-mono font-bold text-[var(--text-dim)]">
-                            Code: {league.code}
-                          </span>
-                        </div>
-
-                        <h4 className="font-space font-bold text-base sm:text-lg text-[var(--text)] group-hover:text-[var(--terra)] transition-colors">
-                          {league.title}
-                        </h4>
-
-                        <div className="text-xs text-[var(--text-dim)]">
-                          {summary.totalDrops} Drops · {Math.max(1, summary.elapsedDays)} {summary.elapsedDays === 1 ? "Day" : "Days"} • {summary.leaderboard.length} Contenders
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {summary.userRank <= 3 && summary.userDaysCompleted > 0 && (
-                          <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-mono font-bold">
-                            <Crown size={14} className="text-amber-500" />
-                            <span>Finished #{summary.userRank} ({summary.userTotalPoints} pts)</span>
-                          </div>
-                        )}
-                        {isHost && summary.isClosed ? (
-                          <button
-                            type="button"
-                            onClick={(e) => handleToggleClose(league, false, e)}
-                            className="px-3 py-1.5 rounded-xl border border-[var(--border-dim)] text-xs font-bold text-[var(--text-dim)] hover:text-[var(--text)] hover:border-[var(--olive)] cursor-pointer bg-[var(--bg-input)] transition-all flex items-center gap-1.5"
-                            title="Reopen Game"
-                            aria-label="Reopen Game"
-                          >
-                            <RotateCcw size={12} />
-                            <span>Reopen</span>
-                          </button>
-                        ) : !isHost ? (
-                          <button
-                            type="button"
-                            onClick={(e) => handleRemove(league, e)}
-                            className="p-2 rounded-xl border border-[var(--border-dim)] text-[var(--text-mute)] hover:text-rose-600 hover:border-rose-300/60 hover:bg-rose-500/10 cursor-pointer bg-[var(--bg-input)] transition-all"
-                            title="Remove League"
-                            aria-label="Remove League"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        ) : null}
-                        <div className="btn-secondary px-3 py-1.5 rounded-xl font-space font-bold text-xs flex items-center gap-1">
-                          <span>Podium</span>
-                          <ChevronRight size={13} />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  );
-                })}
+                    league={league}
+                    summary={summary}
+                    userId={profile.id}
+                    username={profile.username}
+                    onExtended={() => {
+                      refreshLeagues();
+                      setFilterTab("active");
+                    }}
+                    onReopen={(l) => {
+                      handleToggleClose(l, false, { stopPropagation: () => {} } as React.MouseEvent);
+                      setFilterTab("active");
+                    }}
+                    onRemove={(l) => handleRemove(l, { stopPropagation: () => {} } as React.MouseEvent)}
+                  />
+                ))}
               </div>
             )
           )}

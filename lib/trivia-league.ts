@@ -887,6 +887,130 @@ export function getLocalLeagueScores(code: string): LeagueDailyScore[] {
 }
 
 /**
+ * Merge and persist cloud/local scores for a league in localStorage so
+ * History and Concluded views have up-to-date final standings offline too.
+ */
+export function saveLocalLeagueScores(code: string, incomingScores: LeagueDailyScore[]) {
+  if (typeof window === "undefined" || !code || !Array.isArray(incomingScores)) return;
+  try {
+    const cleanCode = code.toUpperCase();
+    const existing = getLocalLeagueScores(cleanCode);
+    const merged = new Map<string, LeagueDailyScore>();
+
+    const keyFor = (s: LeagueDailyScore) =>
+      `${(s.username || s.userId || "anon").trim().toLowerCase()}__${s.dayNumber}`;
+
+    for (const row of existing) {
+      const norm = normalizeLeagueScoreRow(row);
+      merged.set(keyFor(norm), norm);
+    }
+
+    for (const row of incomingScores) {
+      const norm = normalizeLeagueScoreRow(row);
+      const k = keyFor(norm);
+      const prev = merged.get(k);
+      if (
+        !prev ||
+        (norm.questionResults?.length || 0) > (prev.questionResults?.length || 0) ||
+        norm.points >= prev.points
+      ) {
+        merged.set(k, norm);
+      }
+    }
+
+    localStorage.setItem(
+      `fey_league_scores_${cleanCode}`,
+      JSON.stringify(Array.from(merged.values()))
+    );
+  } catch {}
+}
+
+/**
+ * Consistent host ownership check across Arena, Lounge, and History views.
+ */
+export function isLeagueHost(
+  league: FriendshipLeague,
+  userId?: string | null,
+  username?: string | null
+): boolean {
+  const cleanUsername = (username || "").trim().toLowerCase();
+  const creatorUser = (league.creatorName || "").trim().toLowerCase();
+  if (league.creatorId && userId && league.creatorId === userId) return true;
+  if (cleanUsername && creatorUser && creatorUser === cleanUsername) return true;
+  if (league.creatorId === "anonymous" || league.creatorId === "creator") return true;
+  return false;
+}
+
+/**
+ * Build the updated FriendshipLeague object when extending a league by `extraDrops`.
+ * Automatically generates missing day question seeds, recalculates `endDate`,
+ * reopens closed leagues, and unlocks the first newly added drop so a concluded
+ * league immediately becomes active and playable again.
+ */
+export function buildExtendedLeagueState(
+  league: FriendshipLeague,
+  extraDrops: number
+): {
+  updatedLeague: FriendshipLeague;
+  newDuration: number;
+  nextUnlocked: number;
+} {
+  const prevDuration = Math.max(1, league.durationDays || 1);
+  const count = Math.max(1, Math.floor(extraDrops));
+  const newDuration = prevDuration + count;
+  const nowIso = new Date().toISOString();
+
+  const updatedSeedMap: Record<string, unknown> = { ...(league.dailySeedMap || {}) };
+  for (let d = prevDuration + 1; d <= newDuration; d++) {
+    if (!updatedSeedMap[`day_${d}`]) {
+      const extraMap = generateDailyLeagueQuestions(
+        1,
+        league.questionsPerDay || 5,
+        league.difficulty || "mixed",
+        league.category || "all",
+        `${league.code}_DAY_${d}`
+      );
+      updatedSeedMap[`day_${d}`] = extraMap["day_1"] || [];
+    }
+  }
+
+  const currentUnlocked = Number(
+    league.unlockedUpToDay || updatedSeedMap._unlockedUpToDay || 1
+  );
+  const nextUnlocked =
+    league.attemptPolicy === "flexible" || league.attemptPolicy === "unlimited"
+      ? newDuration
+      : Math.min(newDuration, Math.max(currentUnlocked, prevDuration + 1));
+
+  updatedSeedMap._unlockedUpToDay = nextUnlocked;
+  updatedSeedMap._closed = false;
+  updatedSeedMap._closedAt = null;
+  updatedSeedMap._closedUpdatedAt = nowIso;
+
+  let nextEndDate = league.endDate;
+  if (league.startDate) {
+    const start = new Date(`${league.startDate}T00:00:00Z`);
+    if (!Number.isNaN(start.getTime())) {
+      start.setUTCDate(start.getUTCDate() + (newDuration - 1));
+      nextEndDate = start.toISOString().split("T")[0];
+    }
+  }
+
+  const updatedLeague: FriendshipLeague = {
+    ...league,
+    durationDays: newDuration,
+    endDate: nextEndDate,
+    unlockedUpToDay: nextUnlocked,
+    isClosed: false,
+    closedAt: null,
+    closedUpdatedAt: nowIso,
+    dailySeedMap: updatedSeedMap as FriendshipLeague["dailySeedMap"],
+  };
+
+  return { updatedLeague, newDuration, nextUnlocked };
+}
+
+/**
  * Compute comprehensive status & user progress for a league.
  */
 export function computeUserLeagueSummary(

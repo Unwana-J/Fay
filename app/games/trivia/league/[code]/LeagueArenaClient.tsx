@@ -51,6 +51,7 @@ import {
   removeLocalLeague,
   getLeagueShareUrl,
   normalizeLeagueScoreRow,
+  buildExtendedLeagueState,
 } from "@/lib/trivia-league";
 import {
   startAnswerOverridesSync,
@@ -620,30 +621,10 @@ export default function LeagueArenaClient({
     }
     setIsUpdatingLeague(true);
     try {
-      const newDuration = league.durationDays + count;
-      const updatedSeedMap: Record<string, string[]> = { ...(league.dailySeedMap || {}) };
-
-      for (let d = league.durationDays + 1; d <= newDuration; d++) {
-        if (!updatedSeedMap[`day_${d}`]) {
-          const extraMap = generateDailyLeagueQuestions(
-            1,
-            league.questionsPerDay || 5,
-            league.difficulty || "mixed",
-            league.category || "all",
-            `${league.code}_DAY_${d}`
-          );
-          updatedSeedMap[`day_${d}`] = extraMap["day_1"] || [];
-        }
-      }
-
-      const updatedLeague: FriendshipLeague = {
-        ...league,
-        durationDays: newDuration,
-        dailySeedMap: updatedSeedMap,
-      };
+      const { updatedLeague, newDuration, nextUnlocked } = buildExtendedLeagueState(league, count);
 
       setLeague(updatedLeague);
-      saveLocalLeague(updatedLeague);
+      saveLocalLeague(updatedLeague, true);
 
       await fetch("/api/trivia/league", {
         method: "PATCH",
@@ -652,17 +633,30 @@ export default function LeagueArenaClient({
           code: league.code,
           extraDrops: count,
           newDuration,
-          attemptPolicy: league.attemptPolicy,
+          unlockedUpToDay: nextUnlocked,
+          attemptPolicy: updatedLeague.attemptPolicy,
+          isClosed: false,
         }),
       });
 
-      setAttemptFeedback(`🎉 Added ${count} extra drop${count > 1 ? "s" : ""}! Tournament expanded to ${newDuration} drops.`);
+      setAttemptFeedback(`Added ${count} extra drop${count > 1 ? "s" : ""}! Tournament expanded to ${newDuration} drops.`);
     } catch (err) {
       console.error("Failed to add extra drops:", err);
     } finally {
       setIsUpdatingLeague(false);
     }
   }
+
+  useEffect(() => {
+    if (!isCreator || !isCustomLeague || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("addDrop") === "1") {
+      setShowAddCustomDropModal(true);
+      params.delete("addDrop");
+      const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
+      window.history.replaceState({}, "", nextUrl);
+    }
+  }, [isCreator, isCustomLeague]);
 
   async function handleSaveCustomDrop(newQuestions: CustomTriviaDraftQuestion[]) {
     if (isUpdatingLeague || newQuestions.length === 0) return;
